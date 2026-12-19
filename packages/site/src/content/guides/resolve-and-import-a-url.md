@@ -143,13 +143,11 @@ The Event ID survives path moves, host moves and migrations, so a migration keep
 
 Record the previous source, the confirming URL or response, the new source, its time and the outcome. Keep the same ID and the provenance history. If the old source is unreachable and no continuity evidence exists, keep the claim as a visible conflict. When introducing `id` to a previously id-less event, use the previous effective Event URL, not a fresh UUID ([Spec §5.1](/spec/#51-identity)).
 
-### Feed provenance stays separate
+### Feeds and conflicting claims
 
-A directory feed or publisher feed is discovery provenance. Record the feed URL, entry `id`, entry `updated` and retrieval time separately from the Document URL, Document origin and Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). A feed entry or copied ID does not authenticate the linked document or prove organizer authority. The saved event binds to the document source it followed, keeps refreshing that source directly, and keeps the feed record as its discovery history. If a feed later points the same Event ID at another origin, require continuity from the previously followed source before switching.
+A feed entry is discovery provenance. Record the feed URL, entry `id`, entry `updated` and retrieval time apart from the Document URL, Document origin and Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). A feed entry or copied ID does not authenticate the linked document.
 
-### Conflicting claims
-
-Two documents with the same effective Event ID from different sources are not automatically revisions of one event. Keep both claims with their provenance and do not silently overwrite an established source, especially when registration or ticket URLs differ. Record the conflict, keep the competing claim for review, and require continuity from the previously followed source before switching. If a user explicitly chooses another direct import, keep that new binding visible and preserve the earlier record and conflict history ([Spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh)).
+Two documents with the same effective Event ID from different sources are not automatically revisions of one event. Keep both claims with their provenance and do not silently overwrite the source you already follow, especially when registration or ticket URLs differ ([Spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh)). [Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts) covers how to hold and resolve the conflict.
 
 ### Worked source-trust scenarios
 
