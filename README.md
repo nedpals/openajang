@@ -186,9 +186,21 @@ may find it easier to maintain one small, prescribed event document with direct
 registration fields and a predictable URL-import contract. It chooses one shape
 for common information and keeps specialized features outside the core.
 
-That does not mean existing standards cannot be handwritten, or that a Schema.org
-profile could never meet the same need. A simpler authoring experience is a design
-goal that needs testing with organizers, not a proven adoption advantage.
+OpenAjang models public event announcements rather than calendar commitments. An
+announcement can publish a known date before clock times are set, a physical venue
+that is still to be announced, or a postponed event that retains its last scheduled
+start without calling it confirmed attendance. The 0.1 core deliberately requires a
+known calendar date and a known attendance mode. Announcements whose dates or
+attendance mode are not yet known stay outside the format, with no draft or
+placeholder state ([SPEC §1.2](SPEC.md#12-publication-threshold-for-01), [representability guide](https://openajang.nedpals.xyz/docs/why-openajang/#what-incomplete-announcements-are-supported)).
+
+Existing standards can represent many of the same facts; the difference is the fixed
+set of authoring and integration decisions OpenAjang asks for. Whether that shape
+actually reduces effort is a hypothesis to test with real organizers and developers.
+A smaller document is not proof of less work. The repository includes a repeatable
+[authoring trial task script](AUTHORING-TRIAL.md), without completed trial results
+yet. Live third-party interoperability and independent consumer evidence also
+remain open.
 
 OpenAjang can be the editable source for generated Schema.org markup, supported
 JSCalendar outputs, and single-event iCalendar files. Services read OpenAjang directly; they do not need to convert
@@ -256,6 +268,9 @@ npm install @openajang/core@next @openajang/resolver@next
 - [Example events](examples/)
 - [Optional Atom feed profile](FEEDS.md)
 - [Conversion guide](CONVERSIONS.md)
+- [Source trust, provenance and verification](https://openajang.nedpals.xyz/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)
+- [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
+- [Authoring trial task script](AUTHORING-TRIAL.md)
 - [Test report](TEST-REPORT.md)
 
 ## Help test the draft
