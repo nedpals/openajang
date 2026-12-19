@@ -71,5 +71,7 @@
   {"name":"visible title with NEL and BOM","valid":true,"changes":{"title":"\u0085Build Night\ufeff"}},
   {"name":"URL invalid UTF-8 percent escape in host","valid":false,"changes":{"url":"https://example%ff.org/event"}},
   {"name":"URL incomplete UTF-8 percent escape in host","valid":false,"changes":{"url":"https://example%C3.org/event"}},
-  {"name":"URL invalid UTF-8 surrogate escape in host","valid":false,"changes":{"url":"https://example%ED%A0%80.org/event"}}
+  {"name":"URL invalid UTF-8 surrogate escape in host","valid":false,"changes":{"url":"https://example%ED%A0%80.org/event"}},
+  {"name":"URL Unicode whitespace in host","valid":false,"changes":{"url":"https://exa%C2%A0mple.org/event"}},
+  {"name":"URL Unicode control in host","valid":false,"changes":{"url":"https://example%C2%85.org/event"}}
 ]
