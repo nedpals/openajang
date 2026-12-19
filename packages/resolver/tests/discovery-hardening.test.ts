@@ -115,6 +115,8 @@ test('discovery rejects credential-bearing, whitespace, and malformed alternate 
     '///@example.org/event.json',
     '///user:pass@example.org/event.json',
     'event%zz.json',
+    'event[1].json',
+    'event.json?filter[year]=2027',
     'event with spaces.json',
     ' https://example.org/event.json',
     'https://example.org/event.json\n',
@@ -127,6 +129,13 @@ test('discovery rejects credential-bearing, whitespace, and malformed alternate 
       ResolverDiscoveryError,
       `expected ${href} to be rejected`
     );
+  }
+});
+
+test('malformed canonical links do not prevent valid alternate discovery', () => {
+  for (const href of ['mailto:example@example.org', '/some path', '/event[1].json']) {
+    const html = `<head><link rel="canonical" href="${href}">${LINK}</head>`;
+    assert.equal(discoverOpenAjangUrl(html, 'https://example.org/events/page'), 'https://example.org/events/event.json');
   }
 });
 

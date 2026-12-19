@@ -370,6 +370,7 @@ def discovery_reference_issue(raw):
     authority=DISCOVERY_AUTHORITY_RE.match(raw)
     if authority and '@' in authority.group(1):return 'credentials'
     if not DISCOVERY_REFERENCE_RE.fullmatch(raw):return 'malformed'
+    if re.search(r'[\[\]]',raw[authority.end() if authority else 0:]):return 'malformed'
     scheme=DISCOVERY_SCHEME_RE.match(raw)
     if scheme:
         name=scheme.group(1).lower()

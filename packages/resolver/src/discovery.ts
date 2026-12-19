@@ -173,7 +173,11 @@ export function discoverLinks(html: string, finalHtmlUrl: string, maxHtmlBytes =
       const type = (attributes.get('type') ?? '').split(';')[0].trim().toLowerCase();
 
       if (rel.includes('canonical')) {
-        canonicals.add(normalizeDiscoveryUrl(resolveDiscoveryReference(href, finalHtmlUrl)));
+        try {
+          canonicals.add(normalizeDiscoveryUrl(resolveDiscoveryReference(href, finalHtmlUrl)));
+        } catch (error) {
+          if (!(error instanceof ResolverDiscoveryError)) throw error;
+        }
       }
       if (rel.includes('alternate') && type === MEDIA_TYPE) {
         candidates.add(normalizeDiscoveryUrl(resolveDiscoveryReference(href, finalHtmlUrl)));

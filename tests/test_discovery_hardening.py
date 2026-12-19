@@ -75,6 +75,8 @@ class DiscoveryHardeningTest(unittest.TestCase):
             '///@example.org/event.json',
             '///user:pass@example.org/event.json',
             'event%zz.json',
+            'event[1].json',
+            'event.json?filter[year]=2027',
             'event with spaces.json',
             ' https://example.org/event.json',
             'https://example.org/event.json ',

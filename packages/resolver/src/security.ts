@@ -4,19 +4,9 @@ import { ResolverSecurityError } from './types.js';
 
 const RAW_REFERENCE_CHARS = /^(?:[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=]|%[0-9A-Fa-f]{2})+$/;
 const SCHEME_PREFIX = /^([A-Za-z][A-Za-z0-9+.-]*):/;
+const AUTHORITY_PREFIX = /^(?:[A-Za-z][A-Za-z0-9+.-]*:)?\/\/([^/?#]*)/;
 
 export type RawUrlIssue = 'credentials' | 'scheme' | 'malformed' | null;
-
-function rawAuthorityHasUserinfo(raw: string): boolean {
-  const absolute = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/.exec(raw);
-  if (absolute) return absolute[1].includes('@');
-  if (raw.startsWith('//')) {
-    const rest = raw.slice(2);
-    const end = rest.search(/[/?#]|$/);
-    return rest.slice(0, end).includes('@');
-  }
-  return false;
-}
 
 /**
  * Checks a raw absolute HTTP(S) URL or relative URL reference before WHATWG URL
@@ -29,8 +19,10 @@ export function inspectRawHttpReference(raw: string): RawUrlIssue {
   // WHATWG treats extra leading slashes as an authority too; reject these
   // ambiguous network-path references instead of letting parser repairs decide.
   if (raw.startsWith('///')) return 'malformed';
-  if (rawAuthorityHasUserinfo(raw)) return 'credentials';
+  const authority = AUTHORITY_PREFIX.exec(raw);
+  if (authority?.[1].includes('@')) return 'credentials';
   if (!RAW_REFERENCE_CHARS.test(raw)) return 'malformed';
+  if (/[\[\]]/.test(raw.slice(authority?.[0].length ?? 0))) return 'malformed';
 
   const scheme = SCHEME_PREFIX.exec(raw);
   if (scheme) {
