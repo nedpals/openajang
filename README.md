@@ -285,6 +285,21 @@ participant app are possible implementations, not shipped services in this
 repository. The immediate goal is a small contract that independent publishers
 and consumers can implement and test.
 
+### Controlled live interoperability check
+
+Local fixtures and tests do not cover live hosting or an independent consumer. For that #44 evidence, follow the [static publisher example](examples/static-publisher/README.md) to build and deploy a controlled copy on an HTTPS host you own and run its `npm run verify -- <event-page-url>` check. Capture the served headers and validate the downloaded document:
+
+```sh
+mkdir -p artifacts
+BASE_URL=https://your-controlled-host.example/
+curl -fsS -D artifacts/headers.txt "$BASE_URL/event.openajang.json" -o artifacts/live.openajang.json
+grep -iE '^(content-type|etag|last-modified|cache-control):' artifacts/headers.txt
+.venv/bin/python tools/openajang.py validate artifacts/live.openajang.json
+curl -fsS "$BASE_URL/" | grep -i 'application/vnd.openajang+json'
+```
+
+Exercise that base URL with two consumer paths, at least one not importing the `@openajang` packages. Cover direct JSON and HTML discovery, a conditional `304` and a same-ID venue change, cancellation with an old registration URL, invalid `200`, `404` rediscovery, `410`, `5xx` or timeout, and a same-ID competing source. Record commands, artifacts, independence limits and discrepancies in issue #44. A local fixture or a second wrapper around the same SDK is not live independent evidence.
+
 ## License
 
 - Specification and documentation (`SPEC.md`, `README.md`, `FEEDS.md`, and other `.md` files): [CC BY 4.0](LICENSE-docs). Copyright © 2026 Ned Palacios.
