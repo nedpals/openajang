@@ -117,11 +117,11 @@ function classifyDateOnly(starts: string, ends: unknown, now: Date, zone: unknow
   }
   let current = localDateInZone(now, zone);
   if (!current) {
-    const latest = shiftedUtcDate(now, -12);
-    const earliest = shiftedUtcDate(now, 14);
-    if (!latest || !earliest) return 'unknown';
-    if (latest > lastDate) return 'ended';
-    if (earliest < starts) return 'upcoming';
+    const earliestLocalDate = shiftedUtcDate(now, -12);
+    const latestLocalDate = shiftedUtcDate(now, 14);
+    if (!earliestLocalDate || !latestLocalDate) return 'unknown';
+    if (earliestLocalDate > lastDate) return 'ended';
+    if (latestLocalDate < starts) return 'upcoming';
     return 'date-only';
   }
   if (current > lastDate) return 'ended';
@@ -217,12 +217,13 @@ export function eventActionPolicy(
       return suppressed;
     }
   }
+  if (closes !== null && closes <= 0) return suppressed;
   if (published === 'not_yet_open') {
     return opens !== null && opens <= 0
       ? suppressed
       : { action: null, displayState: 'not_yet_open', allowActivePrompts };
   }
-  if ((opens !== null && opens > 0) || (closes !== null && closes <= 0)) {
+  if (opens !== null && opens > 0) {
     return suppressed;
   }
 
