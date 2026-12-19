@@ -70,7 +70,14 @@ if (validation.valid && validation.event) {
 
 JSCalendar declines date-only events, timed events without `ends_at`, and `postponed` events, because converting them would mean inventing clock hours, durations or active dates. The rules are in the [JSCalendar conversion guide](/conversions/#2-jscalendar); the [Schema.org mapping](/conversions/#1-schemaorg-json-ld) is in the same document. `toICalendar` follows the same rules, returns `.ics` text, and accepts an optional `{ sequence }` for stateful exporters ([iCalendar profile](/conversions/#3-icalendar-and-reminders)). The package also exports the bundled schema and the event types.
 
-`registrationAction(event)` is the deterministic lifecycle and registration-status helper used by the Schema.org conversion. It does not read the clock, check deadlines or evaluate source freshness, so do not use it alone for live availability claims. For live UI, call `eventActionPolicy(event, { now, freshness })` from `@openajang/core/adapters`. Supply the current instant as a `Date` or epoch milliseconds and a freshness value of `fresh`, `stale` or `unknown`. The result contains `action`, `displayState` and `allowActivePrompts`; stale or unknown freshness, past timing, and cancelled, postponed or completed statuses suppress active prompts. [Display an imported event](/docs/display-an-imported-event/#registration-actions) explains how to map those results into UI.
+### Registration actions
+
+Two helpers in `@openajang/core/adapters` decide what a Register or ticket control should do. They answer different questions.
+
+- `registrationAction(event)` applies lifecycle and registration status only. It does not read the clock, check deadlines or consider source freshness, so it is not enough for a live availability claim. The Schema.org conversion uses it.
+- `eventActionPolicy(event, { now, freshness })` is the one to call for live UI. Pass the current time as a `Date` or epoch milliseconds, and `freshness` as `fresh`, `stale` or `unknown`. It returns `action`, `displayState` and `allowActivePrompts`. Stale or unknown freshness, past timing, and cancelled, postponed or completed statuses suppress active prompts.
+
+[Display an imported event](/docs/display-an-imported-event/#registration-actions) shows how to map the result into UI.
 
 ### @openajang/resolver
 
@@ -84,27 +91,31 @@ const { event, provenance, relationshipWarnings } = await resolveOpenAjang(
 );
 ```
 
-What the README says about its limits:
+#### Provenance
+
+Provenance keeps three URLs apart. `finalFetchedUrl` is the supplied URL after redirects. `documentUrl` is the retrieved JSON endpoint. `declaredEventUrl` is the event page URL the document claims. For direct JSON the first two are the same. A declared URL does not by itself establish authority or endorsement. Provenance also includes `validators` (`ETag` and `Last-Modified`) for the final JSON response at `documentUrl`. Validators from an HTML discovery page are ignored.
+
+#### Refreshing a saved event
+
+```ts
+import { refreshOpenAjang } from '@openajang/resolver';
+
+const result = await refreshOpenAjang(saved.provenance.documentUrl, {
+  validators: saved.provenance.validators
+});
+```
+
+`refreshOpenAjang` sends conditional headers on the first request and returns an `outcome`: `updated` (a valid `200` candidate), `unchanged` (`304`), `not_found` (`404`), `gone` (`410`) or `failed` (invalid response, HTTP error, network failure or security rejection). The resolver does not store events or verify source continuity. Your app checks an `updated` candidate before replacing a saved event, and owns storage, removal and notification. [Store and refresh events](/docs/store-and-refresh-events/) covers what to do with each outcome, and [Resolve and import a URL](/docs/resolve-and-import-a-url/) covers import.
+
+#### Security and runtime limits
+
+The package README documents these limits:
 
 - It restricts destinations, so private-IP destinations are blocked by default. The `allowPrivateIps` option permits them, and the README says to use it only in trusted environments.
 - It follows bounded redirects, and it limits response size and retrieval time. Defaults are a 1 MiB document limit, five redirects, and a 10-second deadline covering DNS, redirects, and the response body. The specification's network rules, including its recommended 1 MiB JSON limit, are in [section 10](/spec/#10-security-and-operational-requirements).
 - In Node, the default entry pins DNS and verifies the connected socket, the same protections as earlier releases. The portable Fetch entry used by Deno, Bun, Workers, and browsers cannot pin DNS. It checks URL literals and any `dnsLookup` answers before the request, and the host platform's egress controls must block private network access. The two entries do not offer the same protection.
 - Browser clients also need the remote host to allow cross-origin reads, and browsers cannot follow redirects with `redirect: 'manual'`. A redirect in a browser context returns a clear error. A server-side resolver is usually the better choice for arbitrary URLs.
 - The package says additional security testing is planned for network retrieval. Treat it as a starting point, and test your own deployment's network isolation.
-
-Provenance keeps three URLs apart. `finalFetchedUrl` is the supplied URL after redirects. `documentUrl` is the retrieved JSON endpoint. `declaredEventUrl` is the event page URL the document claims. For direct JSON the first two are the same. A declared URL does not by itself establish authority or endorsement. Provenance also includes `validators` for the final JSON response at `documentUrl`; validators from an HTML discovery page are ignored.
-
-For a saved event, revalidate with `refreshOpenAjang(provenance.documentUrl, { validators: provenance.validators })`. It sends conditional headers on the first request to the Document URL and returns typed outcomes: `updated` (a valid `200` candidate), `unchanged` (`304`), `not_found` (`404`), `gone` (`410`), or `failed` (invalid response, HTTP error, network failure or security rejection). Result provenance includes the validators to retain. The resolver still does not store events or verify Event ID and source continuity between revisions; an `updated` candidate needs your continuity check before replacing a saved event, and your app owns storage, removal and notification policies. The [resolve and import guide](/docs/resolve-and-import-a-url/) and the [store and refresh guide](/docs/store-and-refresh-events/) cover those parts.
-
-## Known limits
-
-These limits apply to the SDK and to anyone checking documents with other tools:
-
-- The schema uses custom `oa-*` format annotations. Generic JSON Schema tools ignore them unless you add the procedural checks, so a pass from a generic validator is not a full document check.
-- Time-zone checks in `@openajang/core` use the JavaScript runtime's standard [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) API.
-- JSON numbers use IEEE 754 precision, so very large values may lose precision.
-- Validation equivalence between the Python reference validator and the TypeScript SDK is still in progress. URI, email and language-tag checks share a conformance corpus, but the two are not yet proven equivalent.
-- `@openajang/resolver` provides retrieval and conditional refresh helpers, not event storage or source-continuity decisions; it is not a storing consumer.
 
 ## Browser validator
 
@@ -159,6 +170,16 @@ The eight documents on the [examples page](/examples/) and the sample feeds are 
 - Five of the eight fixtures use date-only dates, and the JSCalendar converter declines them. The per-file notes are in [`generated/conversion-diagnostics.json`](/generated/conversion-diagnostics.json).
 
 Passing the repository's conformance suite verifies local reference behavior. It is not independent interoperability testing or certification by a target validator. [TEST-REPORT.md](https://github.com/nedpals/openajang/blob/master/TEST-REPORT.md) has the results.
+
+## Known limits
+
+These limits apply to the SDK and to anyone checking documents with other tools:
+
+- The schema uses custom `oa-*` format annotations. Generic JSON Schema tools ignore them unless you add the procedural checks, so a pass from a generic validator is not a full document check.
+- Time-zone checks in `@openajang/core` use the JavaScript runtime's standard [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) API.
+- JSON numbers use IEEE 754 precision, so very large values may lose precision.
+- Validation equivalence between the Python reference validator and the TypeScript SDK is still in progress. URI, email and language-tag checks share a conformance corpus, but the two are not yet proven equivalent.
+- `@openajang/resolver` provides retrieval and conditional refresh helpers, not event storage or source-continuity decisions; it is not a storing consumer.
 
 ## Next
 
