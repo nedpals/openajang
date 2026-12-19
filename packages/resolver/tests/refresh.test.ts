@@ -376,6 +376,60 @@ test('refresh keeps URL safety and redirect validation on its transport seam', a
   }
 });
 
+test('malformed ETag validators are discarded and valid entity tags are preserved', async () => {
+  const seen: Record<string, string>[] = [];
+  const transport: Transport = {
+    async request(req) {
+      seen.push(req.headers);
+      if (seen.length === 1) {
+        return {
+          status: 200,
+          headers: {
+            'content-type': MEDIA_TYPE,
+            etag: '*',
+            'last-modified': 'Wed, 21 Oct 2015 07:28:00 GMT'
+          },
+          text: JSON.stringify(EVENT)
+        };
+      }
+      return {
+        status: 200,
+        headers: { 'content-type': MEDIA_TYPE, etag: 'W/"v2"' },
+        text: JSON.stringify(EVENT)
+      };
+    }
+  };
+
+  const resolved = await resolveOpenAjang('https://example.org/event.json', { transport });
+  assert.deepEqual(resolved.provenance.validators, {
+    lastModified: 'Wed, 21 Oct 2015 07:28:00 GMT'
+  });
+
+  const refreshed = await refreshOpenAjang('https://example.org/event.json', {
+    transport,
+    validators: { etag: '*', lastModified: 'Wed, 21 Oct 2015 07:28:00 GMT' }
+  });
+  assert.equal(headerValue(seen[1], 'If-None-Match'), undefined);
+  assert.equal(headerValue(seen[1], 'If-Modified-Since'), 'Wed, 21 Oct 2015 07:28:00 GMT');
+  assert.deepEqual(refreshed.provenance.validators, { etag: 'W/"v2"' });
+
+  let sentHeaders: Record<string, string> = {};
+  await refreshOpenAjang('https://example.org/event.json', {
+    transport: {
+      async request(req) {
+        sentHeaders = req.headers;
+        return {
+          status: 200,
+          headers: { 'content-type': MEDIA_TYPE },
+          text: JSON.stringify(EVENT)
+        };
+      }
+    },
+    validators: refreshed.provenance.validators
+  });
+  assert.equal(headerValue(sentHeaders, 'If-None-Match'), 'W/"v2"');
+});
+
 test('refresh returns failed outcome for transport errors and security errors', async () => {
   const security = await refreshOpenAjang('https://example.org/event.json', {
     transport: {

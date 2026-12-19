@@ -70,7 +70,7 @@ switch (result.outcome) {
 
 `refreshOpenAjang` returns typed outcomes for a valid `200`, `304`, `404`, `410`, and failures such as an invalid `200`, an unsupported media type, HTTP errors, network failures, or security rejections. A failed outcome includes a typed `reason`, a serializable `errorName` and `message`, and schema `diagnostics` when validation failed. `provenance.validators` always contains the validators to retain: new response validators after a valid `200`, merged validators after `304`, and the supplied validators after `404`, `410`, or a failure.
 
-Conditional headers (`If-None-Match` and `If-Modified-Since`) are sent only on the first request to the stored Document URL. If that URL redirects, redirect targets do not receive the validators. A `304` is accepted only when conditional headers were actually sent; an unsolicited `304` returns a failed outcome.
+Conditional headers (`If-None-Match` and `If-Modified-Since`) are sent only on the first request to the stored Document URL. If that URL redirects, redirect targets do not receive the validators. A `304` is accepted only when conditional headers were actually sent; an unsolicited `304` returns a failed outcome. Valid ETags, including weak tags, are preserved exactly. Malformed ETags such as `*` from a response or from stored validators are discarded and never sent as `If-None-Match`.
 
 The resolver still does not store events or check identity and source continuity. Your application keeps the last valid event, compares Event IDs and provenance, and decides whether to accept a replacement. Rediscovery after `404` or a provenance change is a separate `resolveOpenAjang(eventPageUrl)` call using the same safety rules.
 

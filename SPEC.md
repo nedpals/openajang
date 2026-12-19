@@ -464,6 +464,9 @@ whose validators they hold and MUST NOT be forwarded to unrelated redirect targe
 Publishers SHOULD provide HTTP cache controls and `ETag` and/or `Last-Modified`.
 Stored-event consumers MUST use available validators on revalidation, honoring
 HTTP precedence rules. A conditional response `304` retains the existing document.
+Entity-tag validators MUST be single valid HTTP entity-tags (weak tags allowed);
+malformed values such as `*` MUST NOT be sent as `If-None-Match` or retained as
+validators.
 
 | Refresh response | Required behavior for a storing consumer |
 | --- | --- |

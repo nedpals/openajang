@@ -43,11 +43,16 @@ function requestHeaders(): Record<string, string> {
   };
 }
 
-function cleanValidatorValue(value: unknown, label: string): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string' || /[\r\n\0]/.test(value)) {
-    throw new ResolverSecurityError(`Invalid ${label} validator`);
-  }
+const ENTITY_TAG_RE = /^(?:W\/)?"[\x21\x23-\x7E\x80-\xFF]*"$/;
+
+function extractEntityTag(value: unknown): string | undefined {
+  if (typeof value !== 'string' || /[\r\n\0]/.test(value)) return undefined;
+  const trimmed = value.trim();
+  return ENTITY_TAG_RE.test(trimmed) ? trimmed : undefined;
+}
+
+function extractLastModified(value: unknown): string | undefined {
+  if (typeof value !== 'string' || /[\r\n\0]/.test(value)) return undefined;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
@@ -55,9 +60,9 @@ function cleanValidatorValue(value: unknown, label: string): string | undefined 
 function normalizeValidators(validators?: HttpValidators): HttpValidators {
   if (!validators) return {};
   const out: HttpValidators = {};
-  const etag = cleanValidatorValue(validators.etag, 'ETag');
+  const etag = extractEntityTag(validators.etag);
   if (etag !== undefined) out.etag = etag;
-  const lastModified = cleanValidatorValue(validators.lastModified, 'Last-Modified');
+  const lastModified = extractLastModified(validators.lastModified);
   if (lastModified !== undefined) out.lastModified = lastModified;
   return out;
 }
@@ -71,9 +76,9 @@ function conditionalRequestHeaders(validators: HttpValidators): Record<string, s
 
 function extractValidators(headers: Record<string, string>): HttpValidators {
   const validators: HttpValidators = {};
-  const etag = cleanValidatorValue(headers['etag'], 'ETag');
+  const etag = extractEntityTag(headers['etag']);
   if (etag !== undefined) validators.etag = etag;
-  const lastModified = cleanValidatorValue(headers['last-modified'], 'Last-Modified');
+  const lastModified = extractLastModified(headers['last-modified']);
   if (lastModified !== undefined) validators.lastModified = lastModified;
   return validators;
 }
@@ -478,12 +483,7 @@ export async function refreshOpenAjang(
     provenance
   });
 
-  let storedValidators: HttpValidators;
-  try {
-    storedValidators = normalizeValidators(options.validators);
-  } catch (error) {
-    return failed(null, 'security', error, refreshProvenance(documentUrlString, {}, null));
-  }
+  const storedValidators = normalizeValidators(options.validators);
 
   try {
     const fetched = await fetchWithRedirects(
