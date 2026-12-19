@@ -37,15 +37,22 @@ test('typed names are sanitized, keep one suffix, and fall back when empty', () 
   assert.equal(normalizeFilename('???', fallback), fallback);
 });
 
-test('suggested names use a stable identity token to avoid collisions', () => {
+test('suggested names use canonical UUID tokens and hashed exact identities', () => {
   const first = 'urn:uuid:3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93';
   const second = 'urn:uuid:3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c94';
   const buildNight = eventFilename('Build Night', '2026-11-14T18:00:00+08:00', first);
   assert.equal(buildNight, '2026-11-14-build-night-3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93.openajang.json');
   assert.equal(buildNight, eventFilename('Build Night', '2026-11-14', first));
   assert.equal(stableIdSuffix(first), '3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93');
-  assert.equal(stableIdSuffix(first.toUpperCase()), stableIdSuffix(first));
   assert.notEqual(buildNight, eventFilename('Build Night', '2026-11-14', second));
+
+  const uppercase = first.toUpperCase();
+  const uppercaseHex = `urn:uuid:${first.slice('urn:uuid:'.length).toUpperCase()}`;
+  for (const variant of [uppercase, uppercaseHex, first.slice('urn:uuid:'.length), ` ${first}`]) {
+    assert.match(stableIdSuffix(variant), /^[0-9a-f]{16}$/);
+    assert.notEqual(stableIdSuffix(variant), stableIdSuffix(first));
+  }
+  assert.notEqual(stableIdSuffix(uppercase), stableIdSuffix(first.toUpperCase().replace('URN:UUID:', 'urn:uuid:')));
 
   const tokyo = eventFilename('東京ミートアップ', '2026-11-14', first);
   const seoul = eventFilename('서울 모임', '2026-11-14', second);
@@ -57,6 +64,7 @@ test('suggested names use a stable identity token to avoid collisions', () => {
   const urlIdentity = 'https://example.org/events/build-night';
   assert.match(stableIdSuffix(urlIdentity), /^[0-9a-f]{16}$/);
   assert.equal(stableIdSuffix(urlIdentity), stableIdSuffix(urlIdentity));
+  assert.notEqual(stableIdSuffix(urlIdentity), stableIdSuffix(urlIdentity.toUpperCase()));
   assert.notEqual(stableIdSuffix(urlIdentity), stableIdSuffix(`${urlIdentity}-2027`));
   assert.equal(stableIdSuffix(''), '');
   assert.equal(stableIdSuffix(undefined), '');

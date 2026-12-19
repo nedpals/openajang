@@ -74,6 +74,22 @@ test('distinct occurrences with identical or non-Latin titles get distinct stabl
   assert.notEqual(id(firstId, '東京ミートアップ', '2026-11-14'), id(firstId, '東京ミートアップ', '2026-11-15'));
 });
 
+test('exact event identity strings stay distinct in suggested paths', () => {
+  const base = 'https://example.org/community/';
+  const lower = 'urn:uuid:3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93';
+  const upper = lower.toUpperCase();
+  const upperHex = `urn:uuid:${lower.slice('urn:uuid:'.length).toUpperCase()}`;
+  const names = [lower, upper, upperHex].map((identity) =>
+    eventFilename('Build Night', '2026-11-14', identity),
+  );
+  assert.equal(new Set(names).size, 3);
+  assert.equal(new Set(names.map((name) => publisherEventUrl(base, name))).size, 3);
+  assert.notEqual(
+    eventFilename('Build Night', '2026-11-14', 'https://example.org/events/build-night'),
+    eventFilename('Build Night', '2026-11-14', 'https://example.org/events/Build-Night'),
+  );
+});
+
 test('imported and manual paths are honored and migrations are explicit with guidance', () => {
   const id = 'urn:uuid:3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93';
   const suggestion = eventFilename('Build Night', '2026-11-14', id);
