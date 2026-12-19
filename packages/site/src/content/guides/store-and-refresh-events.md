@@ -24,10 +24,10 @@ Keep one record per saved event, keyed on the effective Event ID. Alongside it, 
 | Last valid representation | The most recent document that passed validation. Failed refreshes leave it in place. |
 | Refresh state | Last failure, stale marker, last attempted and successful check, retry or backoff state, and whether a manual refresh is pending. |
 | The original HTML Event URL | Needed for rediscovery when the Document URL stops working, if the event was found through an HTML page ([§8.3](/spec/#83-redirects-caching-and-refresh)). |
-| Validators from the last response | The `ETag` and `Last-Modified` values, so the next refresh can be conditional. |
+| Validators from the last response | The `ETag` and `Last-Modified` values exposed as `provenance.validators` for the final JSON response, so the next refresh can be conditional. |
 | Local change summary | The meaningful fields last shown to the user and the last revision or notification deduplication key, so unchanged rebuilds and repeated deliveries do not create false alerts. |
 
-The retrieval fields that `@openajang/resolver` returns (`finalFetchedUrl`, `documentUrl` and `declaredEventUrl`) are the raw material for the provenance record. The resolver does not store events, cache responses, perform conditional refresh or verify source continuity between revisions, so your app implements those parts ([`@openajang/resolver` README](https://github.com/nedpals/openajang/blob/master/packages/resolver/README.md)).
+The retrieval fields that `@openajang/resolver` returns (`finalFetchedUrl`, `documentUrl`, `declaredEventUrl` and `validators`) are the raw material for the provenance record. `provenance.validators` belongs to the final JSON response at `documentUrl`; validators from an HTML discovery page are ignored. Call `refreshOpenAjang(provenance.documentUrl, { validators: provenance.validators })` to revalidate a saved event. It sends conditional headers on the first request to the stored Document URL and returns typed outcomes: `updated`, `unchanged`, `not_found`, `gone` or `failed`. The result provenance supplies the validators to retain. The resolver still does not store events or check Event ID and source continuity, so your app decides whether to accept an `updated` candidate before replacing the saved representation ([`@openajang/resolver` README](https://github.com/nedpals/openajang/blob/master/packages/resolver/README.md)).
 
 Do not use the title, the dates or the venue to decide that two documents are the same event. [Spec §5.1](/spec/#51-identity) says titles, dates, venues and matching IDs from unrelated sources are not proof of identity or continuity.
 
@@ -49,7 +49,33 @@ Feed discovery is separate provenance. A directory or publisher feed entry can p
 
 ## Refresh outcomes
 
-Refresh a saved event by requesting its Document URL again. [Spec §8.3](/spec/#83-redirects-caching-and-refresh) sets the required behavior for each response.
+Refresh a saved event by requesting its Document URL again. [Spec §8.3](/spec/#83-redirects-caching-and-refresh) sets the required behavior for each response. `refreshOpenAjang` maps those responses to `outcome: 'updated'` for a valid `200`, `'unchanged'` for `304`, `'not_found'` for `404`, `'gone'` for `410` and `'failed'` for an invalid `200`, other HTTP errors, network failures or security rejections. An `updated` outcome is a candidate revision: check the same Event ID and source continuity before accepting it, then store the returned event, provenance and validators.
+
+```ts
+import { refreshOpenAjang } from '@openajang/resolver';
+
+const result = await refreshOpenAjang(saved.provenance.documentUrl, {
+  validators: saved.provenance.validators
+});
+
+switch (result.outcome) {
+  case 'updated':
+    // Check Event ID and source continuity before replacing saved.event.
+    break;
+  case 'unchanged':
+    // Keep saved.event and retain result.provenance.validators.
+    break;
+  case 'not_found':
+    // Rediscover from the saved HTML Event URL.
+    break;
+  case 'gone':
+    // Apply the removal policy; this is not a cancellation.
+    break;
+  case 'failed':
+    // Keep the last valid event and validators; inspect reason and diagnostics.
+    break;
+}
+```
 
 | Refresh response | Required behavior for a storing consumer | What to store or show |
 | --- | --- | --- |
@@ -90,7 +116,7 @@ The spec does not say how long to retry, what a removal policy contains, or what
 
 A documented removal policy decides what happens after `410` or after a `404` where rediscovery finds no replacement. You might mark the listing removed or unavailable, hide it from upcoming lists, or keep a tombstone with source history. Record the decision and keep provenance. Removal is not cancellation: a `410 Gone`, a failed `404` rediscovery or a feed omission must not produce a Cancelled banner, because none of them is a `status: "cancelled"` document ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation), [§8.3](/spec/#83-redirects-caching-and-refresh)).
 
-On an invalid `200`, a network error, a timeout or a `5xx`, keep the last valid representation and mark it stale visibly. Show when the app last successfully retrieved it, and avoid presenting registration or ticket availability as current until a refresh succeeds. Your app must not replace the saved event with an error body or scrape the page for a fallback ([§8.1](/spec/#81-inputs-and-direct-json)).
+On an invalid `200`, a network error, a timeout or a `5xx`, keep the last valid representation and mark it stale visibly. A `failed` refresh outcome leaves the last valid event and validators in place; inspect its `reason`, `status`, `message` and `diagnostics` when present. Show when the app last successfully retrieved the document, and avoid presenting registration or ticket availability as current until a refresh succeeds. Your app must not replace the saved event with an error body or scrape the page for a fallback ([§8.1](/spec/#81-inputs-and-direct-json)).
 
 Retry failures with backoff. OpenAjang sets no intervals or retry counts; reduce polling after repeated failures and for ended events, and keep the schedule in your own policy ([§8.3](/spec/#83-redirects-caching-and-refresh)). A manual refresh action lets a saved-event user retry immediately through the same validation, identity and source-continuity checks. It must not bypass those checks. Store the last failure, last attempt, next retry and stale state so the UI can explain what happened.
 
@@ -134,7 +160,7 @@ Redirects apply here as they do for first retrieval. Consumers should follow at 
 
 Publishers should send cache controls and `ETag` or `Last-Modified` ([§8.3](/spec/#83-redirects-caching-and-refresh)). On your side the rule is firmer: a stored-event consumer must use the validators that are available when it revalidates, honoring HTTP precedence rules in RFC 9110 and RFC 9111 ([§11](/spec/#11-references-and-companion-status)).
 
-Standard [HTTP conditional requests](https://developer.mozilla.org/en-US/docs/Web/HTTP/Conditional_requests) avoid re-transferring unchanged documents. Concretely, save the [`ETag`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/ETag) and [`Last-Modified`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Last-Modified) values from each valid `200 OK`. On the next refresh, send them back using [`If-None-Match`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-None-Match) and [`If-Modified-Since`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Modified-Since). If the server returns [`304 Not Modified`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/304), keep your stored copy without reprocessing. If it returns a fresh `200 OK`, validate the body and apply the update table above.
+Standard [HTTP conditional requests](https://developer.mozilla.org/en-US/docs/Web/HTTP/Conditional_requests) avoid re-transferring unchanged documents. Concretely, save the [`ETag`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/ETag) and [`Last-Modified`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Last-Modified) values from each valid `200 OK` as `provenance.validators`. On the next refresh, send them back using [`If-None-Match`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-None-Match) and [`If-Modified-Since`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Modified-Since); `refreshOpenAjang` builds and merges these headers for you. If the server returns [`304 Not Modified`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/304), keep your stored copy without reprocessing and retain the returned validators. If it returns a fresh `200 OK`, validate the body and apply the update table above.
 
 Validators and `updated_at` do different jobs. Publishers must advance `updated_at` for material changes even when they serve validators, and consumers must not skip a fetch solely because a stored timestamp is recent ([§8.3](/spec/#83-redirects-caching-and-refresh)).
 

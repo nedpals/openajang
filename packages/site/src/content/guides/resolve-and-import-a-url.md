@@ -107,6 +107,7 @@ Keep a source record with every imported document. [Spec §10](/spec/#10-securit
 | Document URL | The URL the JSON was retrieved from, kept separate from the Final Event URL. |
 | Retrieval time | When your app fetched it. This is a different clock from the document's `updated_at`. |
 | Declared Event URL | The `url` value inside the document. |
+| HTTP validators | `provenance.validators` from the final JSON response at the Document URL, used for conditional refresh. Validators from an HTML discovery page are ignored. |
 
 For a directory, [§10](/spec/#10-security-and-operational-requirements) also names the source host and useful redirect and verification history. Retain both origins when cross-origin JSON is explicitly linked ([§8.2](/spec/#82-html-discovery)). These records feed the refresh decisions described in [Store and refresh events](/docs/store-and-refresh-events/).
 
@@ -189,7 +190,7 @@ In browser environments, [Cross-Origin Resource Sharing (CORS)](https://develope
 
 ## What the reference tools cover
 
-The repository's Python helper for HTML discovery is bounded and reads explicit `<head>` links, but it is not a complete HTML5 parser. [`PUBLISHING.md`](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) says a production service still needs integration-tested fetching, conditional requests, redirects, caching, SSRF and DNS rebinding protection, isolation, moderation and notification behavior. For the TypeScript resolver and its known limits, see [SDKs and tools](/docs/sdks-and-tools/).
+The repository's Python helper for HTML discovery is for local bounded checks. [`PUBLISHING.md`](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) says a production service still needs integration-tested fetching, conditional requests, redirects, caching, SSRF and DNS rebinding protection, isolation, moderation and notification behavior. For the TypeScript resolver's conditional refresh helper and known limits, see [SDKs and tools](/docs/sdks-and-tools/).
 
 ## URL resolver checklist
 
@@ -219,7 +220,7 @@ The repository's Python helper for HTML discovery is bounded and reads explicit 
 | Recheck actual connection destinations on redirects and discovered links (must). | [§10](/spec/#10-security-and-operational-requirements) |
 | Omit ambient cookies and credentials, and isolate retrieval from internal networks (must). | [§10](/spec/#10-security-and-operational-requirements) |
 | Configure redirect, timeout, compressed and decompressed byte limits. Use a bounded HTML scan limit. A 1 MiB JSON limit is recommended. | [§10](/spec/#10-security-and-operational-requirements) |
-| Record supplied URL, final Event URL, Document URL, retrieval time and declared Event URL. Directories also keep source host and redirect or verification history. | [§10](/spec/#10-security-and-operational-requirements) |
+| Record supplied URL, final Event URL, Document URL, retrieval time, declared Event URL and HTTP validators for the final JSON response. Directories also keep source host and redirect or verification history. | [§10](/spec/#10-security-and-operational-requirements) |
 | Keep validity, source relationship and organizer verification separate in provenance and UI copy. | [§2](/spec/#2-terminology), [§10](/spec/#10-security-and-operational-requirements) |
 | Accept direct unverified imports visibly, bind the saved event to the followed source, and require continuity from that source before switching. | [§8.3](/spec/#83-redirects-caching-and-refresh) |
 | Treat a same-ID document from another source as a conflict, not an automatic replacement. | [§5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh) |

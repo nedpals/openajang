@@ -89,7 +89,7 @@ Classify the event as past from its dates, separately from its status, which the
 - For a date-only event, the inclusive last date has to be over. The spec says this classification should use the event's zone context where available and be conservative near day boundaries, so do not mark it past while the last date may still be under way at the venue.
 - Without `ends_at`, the spec does not say when the event ends. Once the start has passed, do not present it as upcoming; a label such as "Started 14 November 2026" avoids claiming more.
 
-We suggest hiding the Register action on an event you classified as past, even if `registration.status` still says `open`. The spec says past-event handling in section 5 takes precedence over registration state ([Spec §7.1](/spec/#71-registration)), but its mandatory suppression covers only `cancelled`, `postponed` and `completed` events, so this is a display recommendation.
+We suggest hiding the Register action on an event you classified as past, even if `registration.status` still says `open`. The spec says past-event handling in section 5 takes precedence over registration state ([Spec §7.1](/spec/#71-registration)), but its mandatory suppression covers only `cancelled`, `postponed` and `completed` events, so this is a display recommendation. For live UI, `eventActionPolicy` applies a conservative timing check from your supplied `now` and `time_zone`.
 
 What not to do:
 
@@ -120,6 +120,8 @@ Pick the action from `status` and the presence of `url`:
 | `not_yet_open` | The state, for example "Registration not yet open", with `opens_at` if published. A plain link to the source may remain. |
 
 The spec permits the first three labels; it does not require them. `not_yet_open` and `closed` are different states, so do not merge them into one "unavailable" label.
+
+With `@openajang/core`, call `eventActionPolicy(event, { now, freshness })` from `@openajang/core/adapters` for live decisions. Supply a `Date` or epoch milliseconds for `now`, and `freshness` as `fresh` after a successful refresh, `stale` while showing the last valid copy after a failed refresh, or `unknown` before a verified refresh. The result contains `action`, `displayState` and `allowActivePrompts`. Show `action` when present and gate registration and ticket prompts on `allowActivePrompts`. Stale or unknown freshness, ended or started timing, and `cancelled`, `postponed` or `completed` status suppress active prompts. Use `displayState` (`open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed` or `none`) to label the state. `registrationAction(event)` remains the deterministic lifecycle and registration-status helper used by conversions; it ignores the clock, deadlines and freshness, so it is not a live availability decision ([SDKs and tools](/docs/sdks-and-tools/#openajangcore)).
 
 Without a `url`, registration may be offline. Show `instructions` as text and no action. When `registration` is omitted entirely, the information is not published; it does not mean registration is not required. When `required` is `false`, the document says registration is not required, and you can say so.
 
@@ -244,7 +246,7 @@ Wherever someone decides to attend or buy, show how fresh the information is ([S
 <p>Checked 2 hours ago.</p>
 ```
 
-Your app should refresh before it shows a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
+Your app should refresh before it shows a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked and pass `freshness: "stale"` to `eventActionPolicy` so active prompts are suppressed ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
 
 What not to do:
 
