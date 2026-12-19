@@ -121,7 +121,7 @@ Pick the action from `status` and the presence of `url`:
 
 The spec permits the first three labels; it does not require them. `not_yet_open` and `closed` are different states, so do not merge them into one "unavailable" label.
 
-With `@openajang/core`, call `eventActionPolicy(event, { now, freshness })` from `@openajang/core/adapters` for live decisions. Supply a `Date` or epoch milliseconds for `now`, and `freshness` as `fresh` after a successful refresh, `stale` while showing the last valid copy after a failed refresh, or `unknown` before a verified refresh. The result contains `action`, `displayState` and `allowActivePrompts`. Show `action` when present and gate registration and ticket prompts on `allowActivePrompts`. Stale or unknown freshness, ended or started timing, and `cancelled`, `postponed` or `completed` status suppress active prompts. Use `displayState` (`open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed` or `none`) to label the state. `registrationAction(event)` remains the deterministic lifecycle and registration-status helper used by conversions; it ignores the clock, deadlines and freshness, so it is not a live availability decision ([SDKs and tools](/docs/sdks-and-tools/#openajangcore)).
+With `@openajang/core`, call `eventActionPolicy(event, { now, freshness })` for live decisions. Set `freshness` to `fresh` after a successful refresh, `stale` while showing the last valid copy after a failed one, or `unknown` before a verified refresh. Show the returned `action` when present, gate registration and ticket prompts on `allowActivePrompts`, and use `displayState` (`open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed` or `none`) for the label. Stale or unknown freshness, ended or started timing, and `cancelled`, `postponed` or `completed` status suppress prompts. `registrationAction(event)` ignores the clock, deadlines and freshness, so it is not a live availability decision ([SDKs and tools](/docs/sdks-and-tools/#registration-actions)).
 
 Without a `url`, registration may be offline. Show `instructions` as text and no action. When `registration` is omitted entirely, the information is not published; it does not mean registration is not required. When `required` is `false`, the document says registration is not required, and you can say so.
 
@@ -246,7 +246,7 @@ Wherever someone decides to attend or buy, show how fresh the information is ([S
 <p>Checked 2 hours ago.</p>
 ```
 
-Your app should refresh before it shows a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked and pass `freshness: "stale"` to `eventActionPolicy` so active prompts are suppressed ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
+Your app should refresh before it shows a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked and pass `freshness: "stale"` to `eventActionPolicy` so active prompts are suppressed ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
 
 What not to do:
 

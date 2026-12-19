@@ -194,11 +194,6 @@ known calendar date and a known attendance mode. Announcements whose dates or
 attendance mode are not yet known stay outside the format, with no draft or
 placeholder state ([SPEC §1.2](SPEC.md#12-publication-threshold-for-01), [representability guide](https://openajang.nedpals.xyz/docs/why-openajang/#what-incomplete-announcements-are-supported)).
 
-Existing standards can represent many of the same facts. OpenAjang fixes the
-shape of the common fields to reduce the decisions authors and integrators have
-to make. How much work this saves remains a hypothesis to test with organizers
-and developers.
-
 OpenAjang can be the editable source for generated Schema.org markup, supported
 JSCalendar outputs, and single-event iCalendar files. Services read OpenAjang directly; they do not need to convert
 it to Schema.org before importing or distributing it. Conversion limitations are

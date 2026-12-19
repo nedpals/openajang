@@ -21,9 +21,9 @@ Those choices are:
 - Strict HTML discovery: an optional `<link rel="alternate">` in the event page `head`, with fixed resolution rules so resolvers agree, and more than one candidate treated as an error ([Spec §8.2](/spec/#82-html-discovery)).
 - Strict refresh rules for saved events: what a storing app does on each kind of response, and saved events keep refreshing from their source after they leave a feed ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)).
 
-Those rules describe calendar scheduling less and public announcements more. A calendar entry usually commits to an interval, while an announcement can publish what is known today and leave the rest unstated. Calendar formats can also carry that information; the difference here is the fixed small set of authoring and reading decisions OpenAjang asks for.
+A calendar entry usually commits to an interval, while an announcement can publish what is known today and leave the rest unstated. Calendar formats can carry that information too. OpenAjang differs in asking for a small, fixed set of authoring and reading decisions.
 
-The fixed shape aims to reduce the number of decisions authors and developers make. Whether it actually saves effort needs testing with organizers and developers.
+The fixed shape is meant to reduce the decisions authors and developers make. That has not yet been tested with organizers.
 
 The registration fields look like this in a document:
 
@@ -54,7 +54,7 @@ OpenAjang is a small contract between independent publishers and consumers. Seve
 
 ## What incomplete announcements are supported
 
-The 0.1 boundary is deliberate. A known calendar date and a known attendance mode give a consumer enough to present a public listing and interpret attendance claims. The supported forms preserve the uncertainty the format can express truthfully. Extensions do not change that core reading, and the records stay useful when every extension is removed ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation), [Spec §9](/spec/#9-extensions-versions-and-conformance)).
+A known calendar date and a known attendance mode give a consumer enough to present a public listing and interpret attendance claims. The supported forms preserve the uncertainty the format can express truthfully. Extensions do not change that core reading, and the records stay useful when every extension is removed ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation), [Spec §9](/spec/#9-extensions-versions-and-conformance)).
 
 | Announcement state | Decision and representation | Consumer fallback and display |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ The 0.1 boundary is deliberate. A known calendar date and a known attendance mod
 | Reschedule versus precision improvement | Supported: adding clock times on an unchanged date is an information update. Status stays `scheduled` and `previous_starts_at` is not required ([minimal example](#precision-refinement-on-an-unchanged-date)). | Show the published time without a Rescheduled banner. Advance `updated_at` because the added time is material. |
 | New edition of a recurring event | Supported: a new edition gets a distinct `id`; optional `series` only groups listings ([minimal example](#new-annual-edition)). | Keep the old and new editions separate. A changed Event ID is not an update to the saved event. |
 
-Extension removal does not change any supported row. The core dates, location fields and text remain truthful on their own, and consumers that ignore extensions need no extra handling ([Spec §9](/spec/#9-extensions-versions-and-conformance)). [Display an imported event](/docs/display-an-imported-event/#consumer-action-policy-matrix) covers the app action and fallback rules in more detail. Local boundary fixtures for these cases live in `tests/fixtures/representability/`.
+Extension removal does not change any supported row ([Spec §9](/spec/#9-extensions-versions-and-conformance)). [Display an imported event](/docs/display-an-imported-event/#consumer-action-policy-matrix) covers the app action and fallback rules in more detail.
 
 ### Date known, hours unpublished
 
@@ -249,7 +249,7 @@ OpenAjang provides no mapping to or from Open Evnt or OpenTechEvents. Whether to
 
 ## What has not been shown yet
 
-You can help test the specification by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into an independent tool.
+The specification is implementable, with a validator, examples, and conversion adapters in the repository. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into an independent tool.
 
 ## Related
 

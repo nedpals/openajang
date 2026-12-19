@@ -7,7 +7,7 @@ order: 1
 
 Adding OpenAjang export to an event platform gives every hosted event a public, machine-readable document linked directly from its event page. Attendees can paste the page URL into compatible calendar apps or directories, which discover the document and refresh updates automatically.
 
-Exporting from the records you already store also moves semantic mapping decisions into one place. Your platform maps publication status, uncertainty, registration and stable identity to one public announcement contract, and downstream readers do not each invent their own mapping from your records. Whether that reduces integration effort compared with another format is a goal to evaluate, not a proven result. Some choices still belong to your product, such as distinguishing unpublished clock times from a midnight instant or an attendance mode that is not yet decided.
+Exporting also puts the mapping decisions in one place. Your platform maps publication status, uncertainty, registration and stable identity once, and downstream readers do not each invent their own mapping from your records. Some choices stay with your product, such as telling unpublished clock times from a midnight instant, or an attendance mode that is not yet decided.
 
 ## What changes in your product
 
