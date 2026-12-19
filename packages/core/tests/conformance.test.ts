@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseJsonStrict, validate } from '../dist/index.js';
+import { OpenAjangValidationError, parseJsonStrict, validate } from '../dist/index.js';
 
 const cases = JSON.parse(readFileSync('tests/conformance/cases.json', 'utf8'));
 const baseline = JSON.parse(readFileSync('examples/pycon-davao-2026.openajang.json', 'utf8'));
@@ -20,7 +20,9 @@ for (const fixture of cases) {
       }
       validate(event);
       accepted = true;
-    } catch {}
+    } catch (error) {
+      if (!(error instanceof OpenAjangValidationError)) throw error;
+    }
     assert.equal(accepted, fixture.valid);
   });
 }

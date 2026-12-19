@@ -2,12 +2,12 @@
 """Local OpenAjang validator, bounded discovery helper and output adapters.
 No network fetches. This is not an SSRF-safe production URL resolver.
 """
-import argparse, copy, datetime as dt, json, re, sys
-from decimal import Decimal
+import argparse, copy, datetime as dt, json, math, re, sys
+from decimal import Decimal, localcontext
 from email.headerregistry import Address
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import jsonschema, pycountry
 from rfc3986_validator import validate_rfc3986
@@ -17,6 +17,8 @@ ROOT=Path(__file__).resolve().parents[1]
 MEDIA='application/vnd.openajang+json'
 DATE_RE=re.compile(r'^\d{4}-\d{2}-\d{2}$')
 STAMP_RE=re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$')
+URI_ASCII_RE=re.compile(r'^[\x21-\x7e]+$')
+FORBIDDEN_HOST_CHARS=set('\x00\t\n\r #/:<>?@[\\]^|%')
 class Invalid(ValueError):pass
 
 def parse_stamp(value):
@@ -24,21 +26,41 @@ def parse_stamp(value):
     if not m or m[3]=='-00:00':raise Invalid('Expected known-offset date-time')
     if m[3]!='Z' and (int(m[3][1:3])>23 or int(m[3][4:])>59):raise Invalid('Invalid offset')
     base=dt.datetime.fromisoformat(m[1]+('+00:00' if m[3]=='Z' else m[3]))
-    return Decimal(int(base.timestamp()))+Decimal(m[2] or '0')
+    offset=base.utcoffset() or dt.timedelta(0)
+    delta=base.replace(tzinfo=None)-dt.datetime(1970,1,1)
+    epoch=delta.days*86400+delta.seconds-int(offset.total_seconds())
+    frac=(m[2] or '')[1:]
+    if not frac:return Decimal(epoch)
+    # Add the fraction with enough precision to keep every published digit.
+    with localcontext() as ctx:
+        ctx.prec=max(28,len(str(abs(epoch)))+len(frac)+4)
+        return Decimal(epoch)+Decimal('0.'+frac)
 
 def parse_date(value):
     if not DATE_RE.fullmatch(value):raise Invalid('Expected full-date')
     return dt.date.fromisoformat(value)
 
 def uri_ok(value):
+    if not isinstance(value,str) or not URI_ASCII_RE.fullmatch(value):return False
     return validate_rfc3986(value,rule='URI') is not None
 
 def url_ok(value):
-    if not uri_ok(value) or '\\' in value:return False
+    if not isinstance(value,str) or not uri_ok(value) or '\\' in value:return False
+    match=re.match(r'^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)',value)
+    if not match or match[1].lower() not in ('http','https'):return False
+    authority=match[2]
+    if not authority or '@' in authority:return False
     try:
         p=urlsplit(value)
-        return p.scheme.lower() in ('http','https') and bool(p.hostname) and p.username is None and p.password is None and (p.port is None or 0<p.port<65536)
-    except ValueError:return False
+        if p.scheme.lower() not in ('http','https') or not p.hostname:return False
+        if p.username is not None or p.password is not None:return False
+        port=p.port
+        if port is not None and not (0<port<65536):return False
+        if not authority.startswith('['):
+            hostname=unquote(p.hostname)
+            if any(ord(ch)<0x20 or ord(ch)==0x7f or ch in FORBIDDEN_HOST_CHARS for ch in hostname):return False
+        return True
+    except (ValueError,UnicodeError):return False
 
 def email_ok(value):
     try:
@@ -77,8 +99,26 @@ def pairs(items):
         out[k]=v
     return out
 
+def _json_number(raw):
+    try:
+        number=float(raw)
+    except (OverflowError,ValueError):
+        raise Invalid('JSON number is not finite: '+raw)
+    if not math.isfinite(number):raise Invalid('JSON number is not finite: '+raw)
+    return raw
+
+def _json_int(raw):
+    _json_number(raw)
+    return int(raw)
+
+def _json_float(raw):
+    _json_number(raw)
+    return float(raw)
+
 def loads(text):
-    return json.loads(text,object_pairs_hook=pairs,parse_constant=lambda s:(_ for _ in ()).throw(Invalid('Invalid JSON constant '+s)))
+    result=json.loads(text,object_pairs_hook=pairs,parse_constant=lambda s:(_ for _ in ()).throw(Invalid('Invalid JSON constant '+s)),parse_int=_json_int,parse_float=_json_float)
+    unicode_check(result)
+    return result
 
 def validate(d):
     unicode_check(d)

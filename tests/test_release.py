@@ -35,17 +35,23 @@ class Documents(unittest.TestCase):
     d=baseline();d[field]=value
     with self.assertRaises(oa.Invalid):oa.validate(d)
  def test_strict_json(self):
-  for source in ['{"title":"a","title":"b"}','{"x":NaN}','{"x":Infinity}']:
-   with self.subTest(source=source):
+  for source in ['{"title":"a","title":"b"}','{"x":NaN}','{"x":Infinity}','{"x":-Infinity}','{"x":1e400}','{"x":'+'9'*310+'}','{"title":"\ud800"}']:
+   with self.subTest(source=source[:30]):
     with self.assertRaises((oa.Invalid,ValueError)):oa.loads(source)
   d=baseline();d['title']='\ud800'
   with self.assertRaises(oa.Invalid):oa.validate(d)
  def test_uri_syntax(self):
-  for value in ['https://example.org/<script>','https://example.org/%broken','https://example.org/a#b#c','https://example.org/é']:
+  for value in ['https://example.org/<script>','https://example.org/%broken','https://example.org/a#b#c','https://example.org/é','https:example.org/event','https:/example.org/event','https:///event','https://example.org/event\n','https://example.org/%2','https://example.org/%zz','https://example.org%2f/event','https://example.org/a b','https://user:@example.org/event','https://@example.org/event','https://[2001:db8:::1]/event']:
    with self.subTest(url=value):
     d=baseline();d['url']=value
     with self.assertRaises(oa.Invalid):oa.validate(d)
-  d=baseline();d['url']='https://example.org/%C3%A9';oa.validate(d)
+  for value in ['https://example.org/%C3%A9','https://example.org:/event','https://example.org:080/event','https://[2001:db8::1]:443/event']:
+   with self.subTest(url=value):
+    d=baseline();d['url']=value;oa.validate(d)
+  for value in ['urn:example:event\n','urn:example:%zz']:
+   with self.subTest(id=value):
+    d=baseline();d['id']=value
+    with self.assertRaises(oa.Invalid):oa.validate(d)
  def test_date_rules(self):
   for bad in ['2026-02-30','2026-11-14T18:00:00','2026-11-14T18:00:60Z','2026-11-14t18:00:00z','2026-11-14T18:00:00-00:00','2026-11-14T18:00:00+08:99']:
    with self.subTest(value=bad):
@@ -69,6 +75,13 @@ class Documents(unittest.TestCase):
   d=baseline();d['starts_at']='2026-11-14T10:00:00.0000001Z';d['ends_at']='2026-11-14T10:00:00.0000002Z';oa.validate(d)
   d['ends_at']='2026-11-14T10:00:00.0000000Z'
   with self.assertRaises(oa.Invalid):oa.validate(d)
+  d['starts_at']='2026-11-14T10:00:00.00000000000000000001Z';d['ends_at']='2026-11-14T10:00:00.00000000000000000002Z';oa.validate(d)
+  self.assertGreater(oa.parse_stamp(d['ends_at']),oa.parse_stamp(d['starts_at']))
+  d['ends_at']='2026-11-14T10:00:00.00000000000000000001Z'
+  with self.assertRaises(oa.Invalid):oa.validate(d)
+ def test_year_boundary_offsets(self):
+  d=baseline();d['starts_at']='0001-01-01T00:00:00+01:00';d['ends_at']='0001-01-01T00:00:00Z';oa.validate(d)
+  d['starts_at']='9999-12-31T23:59:59Z';d['ends_at']='9999-12-31T23:59:59-01:00';oa.validate(d)
  def test_location_rules(self):
   cases=[{'type':'physical','physical':{}},{'type':'physical','physical':{'name':'TBA'}},{'type':'virtual','virtual':{'url':'https://example.org/info'},'physical':{'name':'Hall'}},{'type':'hybrid','physical':{'name':'Hall'}},{'type':'physical','physical':{'name':'Hall','coordinates':{'latitude':91,'longitude':0}}},{'type':'physical','physical':{'name':'Hall','address':{'country':'ZZ'}}}]
   for loc in cases:
