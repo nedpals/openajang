@@ -8,7 +8,8 @@ import path from 'node:path';
 import { MEDIA_TYPE } from '@openajang/core';
 import {
   normalizeDiscoveryUrl,
-  resolveOpenAjang
+  resolveOpenAjang,
+  refreshOpenAjang
 } from '../dist/node.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +17,7 @@ const EVENT = JSON.parse(
   readFileSync(path.resolve(__dirname, '../../../examples/pycon-davao-2026.openajang.json'), 'utf8')
 );
 
-test('direct, HTML discovery, and redirect retain the URL actually requested', async () => {
+test('direct, HTML discovery, refresh, and redirect retain the URL actually requested', async () => {
   const requestedPaths: string[] = [];
   let port = 0;
   const base = () => `http://127.0.0.1:${port}`;
@@ -35,6 +36,11 @@ test('direct, HTML discovery, and redirect retain the URL actually requested', a
     }
 
     if (requestUrl === '/event.json') {
+      if (req.headers['if-none-match'] === '"v1"') {
+        res.writeHead(304, { etag: '"v1"' });
+        res.end();
+        return;
+      }
       res.writeHead(200, { 'content-type': MEDIA_TYPE, etag: '"v1"' });
       res.end(JSON.stringify(eventForPage()));
       return;
@@ -65,6 +71,7 @@ test('direct, HTML discovery, and redirect retain the URL actually requested', a
     assert.equal(direct.provenance.suppliedUrl, directSupplied);
     assert.equal(direct.provenance.finalFetchedUrl, `${base()}/event.json`);
     assert.equal(direct.provenance.documentUrl, `${base()}/event.json`);
+    assert.deepEqual(direct.provenance.validators, { etag: '"v1"' });
 
     requestedPaths.length = 0;
     const page = await resolveOpenAjang(`${base()}/events/page`, { allowPrivateIps: true });
@@ -73,6 +80,17 @@ test('direct, HTML discovery, and redirect retain the URL actually requested', a
     assert.equal(page.provenance.documentUrl, `${base()}/event.json`);
     assert.deepEqual(page.relationshipWarnings, []);
     assert.equal(page.provenance.viaDiscovery, true);
+
+    requestedPaths.length = 0;
+    const refreshed = await refreshOpenAjang(`${base()}/a/%2e%2e/event.json`, {
+      allowPrivateIps: true,
+      validators: page.provenance.validators
+    });
+    assert.deepEqual(requestedPaths, ['/event.json']);
+    assert.equal(refreshed.outcome, 'unchanged');
+    assert.equal(refreshed.provenance.suppliedUrl, `${base()}/a/%2e%2e/event.json`);
+    assert.equal(refreshed.provenance.finalFetchedUrl, `${base()}/event.json`);
+    assert.equal(refreshed.provenance.documentUrl, `${base()}/event.json`);
 
     requestedPaths.length = 0;
     const redirected = await resolveOpenAjang(`${base()}/a/%2e%2e/redirect-start`, {

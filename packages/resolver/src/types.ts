@@ -1,4 +1,4 @@
-import type { OpenAjangEvent } from '@openajang/core';
+import type { Diagnostic, OpenAjangEvent } from '@openajang/core';
 import type { DnsLookup, Transport } from './transport.js';
 
 export type { DnsEntry, DnsLookup, Transport, TransportRequest, TransportResponse } from './transport.js';
@@ -54,6 +54,20 @@ export interface ResolverOptions {
   validateRedirect?: (from: URL, to: URL) => void;
 }
 
+export interface HttpValidators {
+  etag?: string;
+  lastModified?: string;
+}
+
+export interface RefreshOptions extends ResolverOptions {
+  /**
+   * HTTP validators stored from the last valid representation. When present,
+   * the request to the stored Document URL is conditional; redirect targets do
+   * not receive these headers.
+   */
+  validators?: HttpValidators;
+}
+
 export interface RetrievalProvenance {
   suppliedUrl: string;
   /** Final URL fetched from the supplied URL, after redirects. */
@@ -66,6 +80,8 @@ export interface RetrievalProvenance {
   redirectHistory: string[];
   viaDiscovery: boolean;
   contentType: string;
+  /** Validators belonging to the final JSON representation. */
+  validators: HttpValidators;
 }
 
 export interface ResolvedEvent {
@@ -73,6 +89,61 @@ export interface ResolvedEvent {
   provenance: RetrievalProvenance;
   relationshipWarnings: string[];
 }
+
+export interface RefreshProvenance {
+  suppliedUrl: string;
+  finalFetchedUrl: string | null;
+  documentUrl: string | null;
+  retrievedAt: string;
+  sourceHost: string | null;
+  redirectHistory: string[];
+  httpStatus: number | null;
+  contentType: string | null;
+  /** Validators to retain for the last valid representation. */
+  validators: HttpValidators;
+  /** Whether conditional headers were sent on the final request hop. */
+  conditionalRequestSent: boolean;
+}
+
+export type RefreshFailureReason =
+  | 'http-status'
+  | 'invalid-content-type'
+  | 'invalid-document'
+  | 'security'
+  | 'request-failed';
+
+export type RefreshOutcome =
+  | {
+      outcome: 'updated';
+      status: 200;
+      event: OpenAjangEvent;
+      provenance: RetrievalProvenance;
+      relationshipWarnings: string[];
+    }
+  | {
+      outcome: 'unchanged';
+      status: 304;
+      provenance: RefreshProvenance;
+    }
+  | {
+      outcome: 'not_found';
+      status: 404;
+      provenance: RefreshProvenance;
+    }
+  | {
+      outcome: 'gone';
+      status: 410;
+      provenance: RefreshProvenance;
+    }
+  | {
+      outcome: 'failed';
+      status: number | null;
+      reason: RefreshFailureReason;
+      errorName: string;
+      message: string;
+      diagnostics?: Diagnostic[];
+      provenance: RefreshProvenance;
+    };
 
 export class ResolverSecurityError extends Error {
   constructor(message: string) {
