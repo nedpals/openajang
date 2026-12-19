@@ -401,6 +401,14 @@ test('jscalendar conversion instant preservation and declines', () => {
   }
 });
 
+test('jscalendar ignores unknown address properties', () => {
+  const d: any = baseline();
+  d.location.physical.address = { locality: 'Davao City', future_property: 'THIS IS NOT AN ADDRESS FIELD' };
+  const { result } = toJSCalendar(d);
+  assert.ok(result);
+  assert.equal(result.locations.venue.description, 'Davao City');
+});
+
 function parseIcs(text: string) {
   const comp = new ICAL.Component(ICAL.parse(text));
   const vevent = comp.getFirstSubcomponent('vevent');

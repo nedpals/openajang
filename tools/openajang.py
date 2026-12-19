@@ -239,7 +239,8 @@ def jscalendar(d):
     if 'physical' in d['location']:
         p=d['location']['physical'];loc={'@type':'Location'}
         if 'name' in p:loc['name']=p['name']
-        parts=[p.get('instructions',''),' '.join(p.get('address',{}).values())]
+        address=p.get('address',{})
+        parts=[p.get('instructions',''),' '.join(str(address[k]) for k in ('street','locality','region','postal_code','country') if k in address)]
         if p.get('status','confirmed')!='confirmed':parts.append('Venue status: '+p['status']);notes.append('Venue certainty preserved descriptively only')
         if any(parts):loc['description']='\n'.join(filter(None,parts))
         if 'coordinates' in p:loc['coordinates']='geo:'+str(p['coordinates']['latitude'])+','+str(p['coordinates']['longitude'])

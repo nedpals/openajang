@@ -173,6 +173,9 @@ class Outputs(unittest.TestCase):
    if not oa.DATE_RE.fullmatch(d['starts_at']):
     out,notes=oa.jscalendar(d);self.assertEqual(oa.parse_stamp(out['start']+'Z'),oa.parse_stamp(d['starts_at']));self.assertEqual(out['uid'],oa.event_id(d))
     seconds=oa.parse_stamp(d['ends_at'])-oa.parse_stamp(d['starts_at']);self.assertEqual(out['duration'],'PT'+format(seconds,'f')+'S')
+ def test_jscalendar_ignores_unknown_address_properties(self):
+  d=baseline();d['location']['physical']['address']={'locality':'Davao City','future_property':'THIS IS NOT AN ADDRESS FIELD'}
+  out,_=oa.jscalendar(d);self.assertEqual(out['locations']['venue']['description'],'Davao City')
  def test_dst_transition_and_fraction(self):
   d=baseline();d['starts_at']='2026-11-01T01:30:00-04:00';d['ends_at']='2026-11-01T02:30:00-05:00'
   out,_=oa.jscalendar(d);self.assertEqual(out['duration'],'PT7200S');self.assertEqual(out['start'],'2026-11-01T05:30:00')
