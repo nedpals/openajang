@@ -429,8 +429,9 @@ Consumers SHOULD follow at most five redirects and SHOULD reject HTTPS-to-HTTP
 downgrades unless explicitly configured. Validate each raw redirect `Location`
 reference before resolving it, rejecting credentials (including empty userinfo),
 malformed syntax, and malformed percent escapes, and apply retrieval safety to
-every target. Publishers SHOULD provide HTTP cache controls and `ETag` and/or
-`Last-Modified`.
+every target. Conditional request headers belong to the representation whose
+validators they hold and MUST NOT be forwarded to unrelated redirect targets.
+Publishers SHOULD provide HTTP cache controls and `ETag` and/or `Last-Modified`.
 Stored-event consumers MUST use available validators on revalidation, honoring
 HTTP precedence rules. A conditional response `304` retains the existing document.
 
