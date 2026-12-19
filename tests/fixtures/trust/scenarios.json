@@ -1,0 +1,78 @@
+{
+  "description": "Worked source-trust scenarios for #6. These are decision-table fixtures, not evidence of real-world organizer verification.",
+  "scenarios": [
+    {
+      "id": "same-site-github-pages",
+      "title": "Legitimate same-site static publisher",
+      "event_page_url": "https://community.example.org/events/build-night-2026/",
+      "html": "<!doctype html><html><head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.openajang.json\"></head><body>Event page</body></html>",
+      "fixture": "prior-event.openajang.json",
+      "document_url": "https://community.example.org/events/build-night-2026/event.openajang.json",
+      "expected_discovered_json_url": "https://community.example.org/events/build-night-2026/event.openajang.json",
+      "expected_source_relationship": "source-linked",
+      "identity_policy": "Organizer identity remains directory policy; same-site hosting and validation do not prove who organized the event.",
+      "consumer_decision": "Accept the document as source-linked to the explicit page link and record the same-origin binding. Show the source host; do not show a generic verified badge as organizer verification."
+    },
+    {
+      "id": "cross-origin-json-linked-from-event-page",
+      "title": "Cross-origin JSON explicitly linked from an organizer-controlled page",
+      "event_page_url": "https://community.example.org/events/build-night-2026/",
+      "html": "<!doctype html><html><head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://cdn.example.net/events/build-night-2026.openajang.json\"></head><body>Event page</body></html>",
+      "fixture": "prior-event.openajang.json",
+      "document_url": "https://cdn.example.net/events/build-night-2026.openajang.json",
+      "expected_discovered_json_url": "https://cdn.example.net/events/build-night-2026.openajang.json",
+      "expected_source_relationship": "source-linked",
+      "identity_policy": "The explicit link verifies a publishing relationship between the page and the JSON, not organizer identity.",
+      "consumer_decision": "Accept as source-linked while retaining both the event-page origin and the JSON origin. Check the declared URL relationship and warnings; do not downgrade valid cross-origin JSON solely because the origins differ."
+    },
+    {
+      "id": "direct-import-third-party-event-url",
+      "title": "Direct import of a valid document for a third-party Event URL without endorsement",
+      "event_page_url": "https://example.org/events/community-meetup",
+      "html": "<!doctype html><html><head><title>Example Org</title></head><body>No OpenAjang discovery link</body></html>",
+      "fixture": "direct-third-party.openajang.json",
+      "document_url": "https://mirror.example.net/openajang/community-meetup.json",
+      "expected_discovered_json_url": null,
+      "expected_source_relationship": "unverified",
+      "identity_policy": "No evidence connects the mirror to example.org or to the claimed organizer; organizer verification remains directory policy.",
+      "consumer_decision": "Accept a user-requested direct import visibly as an unverified source, show the document host as source, label the link to the declared Event URL unverified, and bind the saved event to the followed document source."
+    },
+    {
+      "id": "unauthorized-same-id-copy-altered-registration",
+      "title": "Unauthorized same-ID copy with an altered registration URL",
+      "event_page_url": "https://community.example.org/events/build-night-2026/",
+      "fixture": "prior-event.openajang.json",
+      "incoming_fixture": "same-id-altered-registration.openajang.json",
+      "incoming_origin": "https://copy.example.com/events/build-night-2026.openajang.json",
+      "source_continuity": false,
+      "expected_decision": "unverified-source-conflict",
+      "expected_source_relationship": "conflict",
+      "identity_policy": "A matching Event ID and valid document do not transfer authority or establish organizer identity.",
+      "consumer_decision": "Do not overwrite the established source or its registration URL. Retain the last valid representation, record the competing claim and provenance, quarantine it for review, and require continuity confirmation from the previously followed source before switching."
+    },
+    {
+      "id": "host-path-migration-with-continuity",
+      "title": "Host or path migration with demonstrable source continuity",
+      "event_page_url": "https://community.example.org/events/build-night-2026/",
+      "fixture": "prior-event.openajang.json",
+      "incoming_fixture": "migrated-host.openajang.json",
+      "continuity_evidence": "The previous source controls a redirect from its document URL, or a changed representation at the previous source, confirming the new host while preserving the same Event ID.",
+      "source_continuity": true,
+      "expected_decision": "replace",
+      "expected_source_relationship": "source-linked-continuity",
+      "identity_policy": "Continuity proves a migration relationship, not organizer identity.",
+      "consumer_decision": "After confirming the same effective Event ID and continuity from the previous source, accept the replacement, record redirect and verification history, and retain old provenance. Matching IDs alone without that confirmation stay a conflict."
+    },
+    {
+      "id": "directory-feed-listing-separate-provenance",
+      "title": "Directory or publisher feed listing does not authenticate the document",
+      "event_page_url": "https://community.example.org/events/build-night-2026/",
+      "fixture": "prior-event.openajang.json",
+      "feed_url": "https://directory.example.net/events.atom",
+      "feed_entry_id": "https://community.example.org/events/build-night-2026",
+      "expected_source_relationship": "feed-discovery-only",
+      "identity_policy": "A feed entry, directory link or copied feed ID does not establish source authority or organizer identity.",
+      "consumer_decision": "Record feed URL, entry ID, entry updated and retrieval time separately from source provenance. Resolve the linked document under its own rules, bind saved events to the followed document source, and keep refreshing it directly after feed expiry."
+    }
+  ]
+}

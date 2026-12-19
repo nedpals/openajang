@@ -265,6 +265,8 @@ npm install @openajang/core@next @openajang/resolver@next
 - [Example events](examples/)
 - [Optional Atom feed profile](FEEDS.md)
 - [Conversion guide](CONVERSIONS.md)
+- [Source trust, provenance and verification](https://openajang.nedpals.xyz/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)
+- [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
 - [Test report](TEST-REPORT.md)
 
 ## Help test the draft

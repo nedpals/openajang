@@ -89,7 +89,7 @@ Classify the event as past from its dates, separately from its status, which the
 - For a date-only event, the inclusive last date has to be over. The spec says this classification should use the event's zone context where available and be conservative near day boundaries, so do not mark it past while the last date may still be under way at the venue.
 - Without `ends_at`, the spec does not say when the event ends. Once the start has passed, do not present it as upcoming; a label such as "Started 14 November 2026" avoids claiming more.
 
-We suggest hiding the Register action on an event you classified as past, even if `registration.status` still says `open`. The spec says past-event handling in section 5 takes precedence over registration state ([Spec §7.1](/spec/#71-registration)), but its mandatory suppression covers only `cancelled`, `postponed` and `completed` events, so this is a display recommendation.
+We suggest hiding the Register action on an event you classified as past, even if `registration.status` still says `open`. The spec says past-event handling in section 5 takes precedence over registration state ([Spec §7.1](/spec/#71-registration)), but its mandatory suppression covers only `cancelled`, `postponed` and `completed` events, so this is a display recommendation. For live UI, `eventActionPolicy` applies a conservative timing check from your supplied `now` and `time_zone`.
 
 What not to do:
 
@@ -120,6 +120,8 @@ Pick the action from `status` and the presence of `url`:
 | `not_yet_open` | The state, for example "Registration not yet open", with `opens_at` if published. A plain link to the source may remain. |
 
 The spec permits the first three labels; it does not require them. `not_yet_open` and `closed` are different states, so do not merge them into one "unavailable" label.
+
+With `@openajang/core`, call `eventActionPolicy(event, { now, freshness })` from `@openajang/core/adapters` for live decisions. Supply a `Date` or epoch milliseconds for `now`, and `freshness` as `fresh` after a successful refresh, `stale` while showing the last valid copy after a failed refresh, or `unknown` before a verified refresh. The result contains `action`, `displayState` and `allowActivePrompts`. Show `action` when present and gate registration and ticket prompts on `allowActivePrompts`. Stale or unknown freshness, ended or started timing, and `cancelled`, `postponed` or `completed` status suppress active prompts. Use `displayState` (`open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed` or `none`) to label the state. `registrationAction(event)` remains the deterministic lifecycle and registration-status helper used by conversions; it ignores the clock, deadlines and freshness, so it is not a live availability decision ([SDKs and tools](/docs/sdks-and-tools/#openajangcore)).
 
 Without a `url`, registration may be offline. Show `instructions` as text and no action. When `registration` is omitted entirely, the information is not published; it does not mean registration is not required. When `required` is `false`, the document says registration is not required, and you can say so.
 
@@ -244,7 +246,7 @@ Wherever someone decides to attend or buy, show how fresh the information is ([S
 <p>Checked 2 hours ago.</p>
 ```
 
-Your app should refresh before it shows a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
+Your app should refresh before it shows a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked and pass `freshness: "stale"` to `eventActionPolicy` so active prompts are suppressed ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
 
 What not to do:
 
@@ -274,6 +276,25 @@ What not to do:
 - Do not show a Cancelled banner because the document returned `410 Gone` or `404`. `410` is not evidence the event was cancelled, and `404` means currently unavailable ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)).
 - Do not show a Cancelled banner because the event dropped out of a directory feed. Omission from a feed means neither cancellation nor deletion ([Feeds §3](/feeds/#3-changes-cancellation-and-disappearance)).
 
+## Consumer action policy matrix
+
+The sections above describe individual fields. These combinations are where an app most easily overstates what a document supports. The document asserts facts as of `updated_at`; your app still evaluates elapsed deadlines, past dates and freshness before showing an action or alert. Information certainty, such as unpublished hours or an unannounced venue, is separate from lifecycle status.
+
+| Scenario | What the data asserts | What the consumer may show |
+| --- | --- | --- |
+| `scheduled` with `registration.status: "open"`, future date and fresh source | The event is scheduled and registration is marked open with a URL as of `updated_at`. | Show Register after checking freshness, elapsed deadlines and pastness. Do not claim the form is open right now. |
+| `scheduled` with registration `unknown` or omitted status | Registration state is not published; a URL may be present. | Show a neutral View registration link when a URL exists. If `registration` is omitted, say details are not published, not that no registration is needed. |
+| `scheduled` date-only event with open registration | Dates are known, hours are unpublished, and registration says open. | Show the inclusive dates and say exact hours are not published. Do not imply midnight or an all-day block or offer an all-day calendar export. Actions still follow lifecycle, pastness and freshness. |
+| `scheduled` with venue `to_be_announced` or `tentative` | Attendance mode is physical; the venue name is not published or is tentative. | Show venue to be announced with known area, or the named venue as tentative. Do not add a placeholder venue name or geocode the area into a venue. Actions follow lifecycle and freshness. |
+| `postponed` with `registration.status: "open"` and an old URL | The event is postponed; the retained start is the last scheduled start, not confirmed attendance; older fields may remain. | Show Postponed with `status_note`, label the retained start as previous or unconfirmed, and suppress registration and purchase actions. Do not export confirmed calendar attendance. |
+| `cancelled` with an open registration URL or available tickets | The event is cancelled; old registration and ticket fields may remain. | Show Cancelled with `status_note`, keep the listing reachable, and suppress actions. Do not display an unqualified open registration assertion beside the cancellation; a neutral source link may remain. |
+| `rescheduled` with `previous_starts_at` | A replacement time is confirmed and earlier starts are retained in publisher order. | Show the new dates and earlier starts as written. Actions follow registration state and freshness. Do not re-sort the history or show a reschedule alert for a precision refinement. |
+| Past date-only event still marked `scheduled` | Publisher status is scheduled; the dates are past; exact hours were never published. | Classify as past from the dates using event-zone context where available and be conservative near day boundaries. Do not present it as upcoming or relabel the publisher status as completed. Hide or downgrade action buttons as recommended above. |
+| Stale source after a failed refresh | The app holds the last valid document; the latest refresh failed or was invalid. | Keep showing the last valid version with its retrieval time and a visible stale indicator. Suppress or downgrade time-sensitive claims until refresh succeeds. Offer manual refresh. |
+| Stale ticket information or an elapsed deadline | Availability is current only as of `updated_at`; a deadline or sales window may have passed. | Show the as-of timestamp, refresh before prominent availability or purchase claims, and do not guarantee live inventory. If an open claim contradicts an elapsed deadline after refresh, drop the actionable button and show a source link with the published deadline. |
+
+Across these rows, lifecycle and past-event handling take precedence over registration and ticket fields. Avoid encouraging attendance, registration or purchase for cancelled, postponed or completed events, or for events your app has classified as past. Registration links and forms remain authoritative at submission time.
+
 ## Source attribution
 
 Provenance comes from where you retrieved the document. Control of a host establishes provenance of its assertions, not organizer identity ([Spec §2](/spec/#2-terminology)). `organizer` and `publisher` are claims made by the document.
@@ -285,12 +306,19 @@ Show the source host, the host of the Document URL your app retrieved. If the ev
 <p>Found via directory.example.net</p>
 ```
 
-Sometimes the document's `url` points to a page on another host and that page does not link back to the document, as with a direct JSON import or a link from a third-party feed. A direct document's claim to another site does not establish authority ([Spec §8.2](/spec/#82-html-discovery)), and a third-party feed's link or a copied ID does not prove organizer authority. Say that the link between the listing and the event page is unverified, for example "The link between this listing and example.org has not been verified." The same applies when HTML discovery reported a relationship warning. If you use `@openajang/resolver`, its provenance separates `documentUrl` from `declaredEventUrl` for this purpose.
+Keep three labels distinct in your UI and records ([Resolve and import a URL](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)):
+
+- **Unverified source:** a valid document with no established relationship to its declared Event URL. Direct JSON imports can land here, and they are still accepted visibly when the user requests them.
+- **Source-linked:** the event page explicitly links to this document, a controlled redirect confirms the move, or continuity from a previously followed source is confirmed. Your UI can say the listing is linked from the event page without saying the organizer is verified.
+- **Organizer verified:** optional, directory-specific evidence that the publishing source represents the suggested organizer. State what was checked and do not apply this label from JSON validity, a domain name or a matching ID alone.
+
+Sometimes the document's `url` points to a page on another host and that page does not link back to the document, as with a direct JSON import or a link from a third-party feed. A direct document's claim to another site does not establish authority ([Spec §8.2](/spec/#82-html-discovery)), and a third-party feed's link or a copied ID does not prove organizer authority. Say that the link between the listing and the event page is unverified, for example "The link between this listing and example.org has not been verified." The same applies when HTML discovery reported a relationship warning. Keep the direct import visible, bind it to the source the user followed, and do not silently replace it with a same-ID document from another origin ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts)). If you use `@openajang/resolver`, its provenance separates `documentUrl` from `declaredEventUrl` for this purpose.
 
 What not to do:
 
-- Do not show "Official" or "Verified" because a document passed validation. Validity is not inclusion, endorsement, organizer verification, or live inventory ([Spec §10](/spec/#10-security-and-operational-requirements)).
+- Do not show "Official", "Organizer verified" or a generic "Verified event" badge because a document passed validation or is source-linked. Validity is not inclusion, endorsement, organizer verification, or live inventory ([Spec §10](/spec/#10-security-and-operational-requirements)).
 - Do not treat `organizer.name` or a matching `id` as proof of who published the event ([Spec §5.1](/spec/#51-identity)).
+- Do not hide a valid direct unverified import or present it as endorsed by the declared Event URL's host. Show its source and unverified relationship plainly.
 
 ## Related
 

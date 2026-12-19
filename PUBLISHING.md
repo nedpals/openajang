@@ -11,6 +11,8 @@ in [SPEC.md](SPEC.md); filenames remain stable between releases.
 - [Document schema](schema/0.1/event.json)
 - [Experimental example extensions](experimental-extensions.md)
 - [Validation and scenario report](TEST-REPORT.md)
+- [Source trust, provenance and verification](https://openajang.nedpals.xyz/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)
+- [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
 
 `examples/` contains eight event fixtures and illustrative Atom/RSS feeds.
 `examples/static-publisher/` builds a single-event page and JSON from one document.
@@ -69,6 +71,13 @@ TypeScript resolver's WHATWG URL handling. The refresh-decision helper assumes i
 caller has checked source continuity and HTTP behavior. Production services need
 integration-tested fetching, conditional requests, redirects, caching, SSRF/DNS
 rebinding protection, isolation, moderation, and notification behavior.
+
+Source trust labels are application metadata, not event fields. Validity, a
+source-linked relationship and organizer verification are separate decisions, and
+`@openajang/resolver` does not store events or verify continuity between revisions.
+The site guides cover provenance, saved-event refresh and change notification;
+`tests/test_consumer_contract.py` and `tests/fixtures/` hold local boundary and
+decision-scenario fixtures rather than live interoperability evidence.
 
 ## Publish the specification
 

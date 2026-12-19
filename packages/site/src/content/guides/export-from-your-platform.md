@@ -295,7 +295,7 @@ if (validation.valid && validation.event) {
 
 ### Schema.org JSON-LD
 
-Date-only values stay dates, without midnight. Registration becomes a generic `Action` with `identifier: "registration"`, emitted only when registration is open (or labelled `Join waitlist` or `View registration` for those states), and never for cancelled, postponed or completed events. `completed` has no exact Schema.org status, so it is omitted and reported. No `dateModified` is invented, and generated markup does not guarantee search eligibility ([conversion guide §1](/conversions/#1-schemaorg-json-ld)).
+Date-only values stay dates, without midnight. Registration becomes a generic `Action` with `identifier: "registration"`, emitted only when registration is open (or labelled `Join waitlist` or `View registration` for those states), and never for cancelled, postponed or completed events. `completed` has no exact Schema.org status, so it is omitted and reported. No `dateModified` is invented, and generated markup does not guarantee search eligibility ([conversion guide §1](/conversions/#1-schemaorg-json-ld)). This conversion uses the deterministic lifecycle helper and does not check the clock, deadlines or freshness; [Display an imported event](/docs/display-an-imported-event/#registration-actions) covers live action decisions.
 
 JSON-LD in your page does not replace the alternate link. OpenAjang discovery uses the `<link>` in `<head>`; inline data blocks are outside the discovery contract.
 

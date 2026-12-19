@@ -79,6 +79,15 @@ certainty.
 - **Seller:** the party offering an admission option.
 - **Consumer:** software parsing, validating, resolving, displaying, or storing events.
 - **Directory:** a consumer indexing events from several publishers.
+- **Source relationship:** evidence that the source serving a document is connected
+  to its declared Event URL, such as an explicit HTML discovery link, a redirect
+  controlled by the previous source, or confirmed continuity from a source the
+  consumer already follows. The relationship may be cross-origin. It does not
+  establish organizer identity.
+- **Organizer verification:** optional, directory-specific evidence that a
+  publishing source represents the claimed organizer. Validity, a domain name,
+  a matching Event ID, a feed entry, or a source relationship do not by themselves
+  establish organizer verification.
 
 Control of a host establishes provenance of its assertions, not organizer identity.
 
@@ -462,6 +471,7 @@ validators.
 | Refresh response | Required behavior for a storing consumer |
 | --- | --- |
 | Valid `200`, same ID and verified source continuity | Replace current representation; record retrieval time. |
+| Valid `200`, same ID, source continuity not established | Do not overwrite the established representation; record the conflict and retain both claims with provenance. |
 | Invalid `200` | Retain last valid representation; record failure. |
 | `200`, different effective ID | Do not overwrite the old event as an update. |
 | `404` at a previously discovered Document URL | Repeat discovery from the original HTML Event URL before removal where that page remains safely retrievable; otherwise record unavailability and apply a documented removal policy. |
@@ -472,6 +482,13 @@ Consumers SHOULD occasionally rediscover retained HTML Event URLs and SHOULD do
 so after a document's relationship/provenance changes. If the HTML alternate changes,
 require the same ID and source continuity before switching. Do not refresh a new
 unrelated origin as authoritative solely because it copied an ID.
+
+A direct JSON document may be imported even when its declared Event URL does not
+link back. Such an import has an unverified source relationship. The consumer
+records the source the user followed as the saved event's binding, keeps the
+unverified relationship visible, and does not treat a same-ID document from a
+different source as an update without continuity confirmed by the previous source.
+This matters most when a competing copy changes registration or ticket URLs.
 
 Publishers MUST advance `updated_at` for material changes even when using HTTP
 validators. Consumers MUST NOT skip fetching solely because a stored timestamp is
@@ -593,6 +610,9 @@ Directories retain supplied URL, final Event URL, Document URL, retrieval time,
 source host, and useful redirect/verification history. Apply moderation and rate
 limits. Validity is not inclusion, endorsement, organizer verification, or live
 inventory. Report freshness where attendance or purchase decisions depend on it.
+A source-linked label records evidence of a relationship between the document and
+its Event URL; organizer verification is separate directory policy. A feed listing
+establishes neither.
 
 ## 11. References and companion status
 
