@@ -13,13 +13,14 @@ failures show up even when the schema would otherwise accept the decoded object.
 Unknown properties and unsupported extension values appear in valid entries to
 cover forward compatibility.
 
-## Known URL differences
+## Stable-0.1 URL limitations
 
 Both validators reject a missing `//` authority, userinfo, whitespace, control
-characters, malformed percent escapes, and ports outside `1` to `65535`. The
-Python validator uses `urllib.parse.urlsplit` with RFC 3986 validation, while the
-TypeScript validator delegates host and port parsing to the WHATWG `URL`
-constructor. These forms differ between the two implementations:
+characters, malformed or non-UTF-8 percent escapes in hosts, and ports outside
+`1` to `65535`. The Python validator uses `urllib.parse.urlsplit` with RFC 3986
+validation, while the TypeScript validator delegates host and port parsing to
+the WHATWG `URL` constructor. A few host forms still diverge and remain open
+limitations for a stable 0.1 contract:
 
 - TypeScript rejects bracketed IPvFuture literals and dotted numeric hosts that
   the WHATWG parser treats as invalid IPv4 addresses, such as
@@ -28,5 +29,6 @@ constructor. These forms differ between the two implementations:
   and IDNA forms. Python checks percent-decoded hosts for forbidden host
   characters without normalizing IDNA labels.
 
-The shared corpus omits those cases and uses host forms that both validators
-handle the same way.
+The shared corpus covers host forms that both validators handle the same way.
+The divergent forms above still need a shared host policy or an explicit
+nonblocking decision before 0.1 can be called stable.
