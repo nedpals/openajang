@@ -56,25 +56,22 @@ export function removeDotSegments(path: string): string {
 
 function discoveryUrlError(rawUrl: string, issue: 'credentials' | 'scheme' | 'malformed'): never {
   if (issue === 'credentials') {
-    throw new ResolverDiscoveryError(`URL credentials are forbidden in discovery URL: ${rawUrl}`);
+    throw new ResolverDiscoveryError('URL credentials are forbidden in discovery URL');
   }
   if (issue === 'scheme') {
     const scheme = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(rawUrl)?.[1].toLowerCase() ?? 'unknown';
     throw new ResolverDiscoveryError(`Invalid scheme in discovery URL: ${scheme}`);
   }
-  throw new ResolverDiscoveryError(`Invalid discovery URL: ${rawUrl}`);
+  throw new ResolverDiscoveryError('Invalid discovery URL');
 }
 
 /**
  * Normalizes a URL for OpenAjang discovery comparisons according to SPEC section 8.2:
  * - Strictly validates the raw HTTP(S) URL before normalization
- * - Lowercase scheme and host
- * - Remove default ports (80 for http, 443 for https)
- * - Resolve literal dot segments in path (percent-encoded dots are preserved)
- * - Use '/' for empty HTTP path
- * - Remove fragments
- * - Preserve query order, path case, and percent-encoding as written
- * - Do not equate HTTP and HTTPS or strip trailing slashes
+ * - Uses WHATWG URL serialization for scheme, host, port, path, and query
+ * - Resolves dot segments, including percent-encoded dot segments, like fetches do
+ * - Uses '/' for empty HTTP path, removes fragments, and preserves query order
+ * - Does not equate HTTP and HTTPS or strip trailing slashes
  */
 export function normalizeDiscoveryUrl(rawUrl: string): string {
   const issue = inspectRawHttpUrl(rawUrl);
@@ -84,51 +81,10 @@ export function normalizeDiscoveryUrl(rawUrl: string): string {
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new ResolverDiscoveryError(`Invalid discovery URL: ${rawUrl}`);
+    throw new ResolverDiscoveryError('Invalid discovery URL');
   }
 
-  const scheme = parsed.protocol.toLowerCase();
-  let host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host.includes(':')) host = `[${host}]`;
-  if (parsed.port) host += `:${parsed.port}`;
-
-  // Preserve the raw path and query from the validated URL so encoded dot
-  // segments and percent escapes match the Python helper instead of WHATWG's
-  // encoded-dot collapsing.
-  const schemeEnd = rawUrl.indexOf('://') + 3;
-  const afterScheme = rawUrl.slice(schemeEnd);
-  const pathStart = afterScheme.search(/[/?#]/);
-  const tail = pathStart === -1 ? '' : afterScheme.slice(pathStart);
-  const hashIndex = tail.indexOf('#');
-  const withoutFragment = hashIndex === -1 ? tail : tail.slice(0, hashIndex);
-  const queryIndex = withoutFragment.indexOf('?');
-  const rawPath = queryIndex === -1 ? withoutFragment : withoutFragment.slice(0, queryIndex);
-  const rawQuery = queryIndex === -1 ? '' : withoutFragment.slice(queryIndex + 1);
-
-  const cleanPath = removeDotSegments(rawPath) || '/';
-  return `${scheme}//${host}${cleanPath}${rawQuery ? `?${rawQuery}` : ''}`;
-}
-
-/**
- * Temporarily escapes percent signs in the path/query/fragment so the URL
- * constructor does not decode or collapse percent-encoded dot segments. The
- * authority is left untouched for the constructor to parse.
- */
-function protectReferencePercents(raw: string): string {
-  let authorityStart = -1;
-  const absolute = /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.exec(raw);
-  if (absolute) authorityStart = absolute[0].length;
-  else if (raw.startsWith('//')) authorityStart = 2;
-  if (authorityStart < 0) return raw.replace(/%/g, '%25');
-
-  const rest = raw.slice(authorityStart);
-  const delimiter = rest.search(/[/?#]/);
-  const authorityEnd = authorityStart + (delimiter === -1 ? rest.length : delimiter);
-  return raw.slice(0, authorityEnd) + raw.slice(authorityEnd).replace(/%/g, '%25');
-}
-
-function restoreReferencePercents(value: string): string {
-  return value.replace(/%25/g, '%');
+  return `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`;
 }
 
 function findHtmlHead(document: Parse5Node): Parse5Element | null {
@@ -155,11 +111,9 @@ function resolveDiscoveryReference(href: string, finalHtmlUrl: string): string {
   let resolved: string;
   try {
     // Deliberately resolve against the final HTML URL, ignoring <base>.
-    resolved = restoreReferencePercents(
-      new URL(protectReferencePercents(href), protectReferencePercents(finalHtmlUrl)).toString()
-    );
+    resolved = new URL(href, finalHtmlUrl).toString();
   } catch {
-    throw new ResolverDiscoveryError(`Invalid discovery URL: ${href}`);
+    throw new ResolverDiscoveryError('Invalid discovery URL');
   }
   const resolvedIssue = inspectRawHttpUrl(resolved);
   if (resolvedIssue) discoveryUrlError(resolved, resolvedIssue);

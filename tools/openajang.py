@@ -264,44 +264,67 @@ def jscalendar(d):
         if k in d:notes.append(k+' not preserved structurally')
     return out,notes
 
-class HeadLinks(HTMLParser):
-    HEAD_CONTENT_TAGS=frozenset({'base','basefont','bgsound','link','meta','noframes','noscript','script','style','template','title'})
+class _TemplateStripper(HTMLParser):
+    """Removes inert template contents before passing HTML to html5lib.
+
+    html5lib 1.1 does not implement the HTML5 template insertion mode and moves a
+    head template into the body. This tokenizer pass only drops template elements
+    and their contents; html5lib still owns HTML5 head and implicit-head parsing.
+    """
     def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.phase='before-head'  # before-head, in-head, after-head, body
-        self.in_head=False
+        super().__init__(convert_charrefs=False)
+        self.parts=[]
         self.template_depth=0
-        self.links=[]
-    def _inert(self,tag):
-        if tag=='template':
-            if self.phase in ('before-head','in-head','after-head'):
-                if self.phase=='before-head':self.phase='in-head';self.in_head=True
-                self.template_depth+=1
-            return True
-        return self.template_depth>0
     def handle_starttag(self,tag,attrs):
-        if self._inert(tag):return
-        if tag=='html':return
-        if tag=='head':
-            if self.phase=='before-head':self.phase='in-head';self.in_head=True
+        raw=self.get_starttag_text()
+        if tag=='template':
+            self.template_depth+=1
             return
-        if tag=='body':
-            self.phase='body';self.in_head=False;return
-        if tag in self.HEAD_CONTENT_TAGS:
-            if self.phase=='before-head':self.phase='in-head';self.in_head=True
-            if tag=='link' and self.phase in ('in-head','after-head'):self.links.append(dict(attrs))
+        if self.template_depth==0 and raw is not None:self.parts.append(raw)
+    def handle_startendtag(self,tag,attrs):
+        raw=self.get_starttag_text()
+        if tag=='template':
+            # HTML5 does not treat a self-closing slash as closing template.
+            self.template_depth+=1
             return
-        if self.phase!='body':self.phase='body';self.in_head=False
+        if self.template_depth==0 and raw is not None:self.parts.append(raw)
     def handle_endtag(self,tag):
         if tag=='template':
             if self.template_depth>0:self.template_depth-=1
             return
-        if self.template_depth>0:return
-        if tag=='head' and self.phase=='in-head':self.phase='after-head';self.in_head=False
-        elif tag in ('body','html') and self.phase!='before-head':self.phase='body';self.in_head=False
+        if self.template_depth==0:self.parts.append('</'+tag+'>')
     def handle_data(self,data):
-        if self.template_depth>0:return
-        if self.phase in ('before-head','after-head') and data.strip():self.phase='body';self.in_head=False
+        if self.template_depth==0:self.parts.append(data)
+    def handle_comment(self,data):
+        if self.template_depth==0:self.parts.append('<!--'+data+'-->')
+    def handle_decl(self,decl):
+        if self.template_depth==0:self.parts.append('<!'+decl+'>')
+    def handle_pi(self,data):
+        if self.template_depth==0:self.parts.append('<?'+data+'>')
+    def handle_entityref(self,name):
+        if self.template_depth==0:self.parts.append('&'+name+';')
+    def handle_charref(self,name):
+        if self.template_depth==0:self.parts.append('&#'+name+';')
+    def unknown_decl(self,data):
+        if self.template_depth==0:self.parts.append('<!['+data+']>')
+
+def _head_links(html):
+    import html5lib
+    stripper=_TemplateStripper();stripper.feed(html);stripper.close()
+    document=html5lib.parse(''.join(stripper.parts),treebuilder='etree',namespaceHTMLElements=False)
+    head=next((child for child in list(document) if getattr(child,'tag',None)=='head'),None)
+    if head is None:return []
+    return [dict(child.attrib) for child in list(head) if getattr(child,'tag',None)=='link']
+
+class HeadLinks:
+    def __init__(self):
+        self._html=[]
+        self.links=[]
+    def feed(self,data):
+        self._html.append(data)
+        self.links=_head_links(''.join(self._html))
+    def close(self):
+        self.links=_head_links(''.join(self._html))
 
 def remove_dots(path):
     inp=path;out=''
@@ -319,12 +342,21 @@ def remove_dots(path):
             else:out+=inp[:cut];inp=inp[cut:]
     return out
 
+def normalize_dot_escapes(path):
+    parts=[]
+    for segment in path.split('/'):
+        key=segment.lower()
+        if key=='%2e':parts.append('.')
+        elif key in ('.%2e','%2e.','%2e%2e'):parts.append('..')
+        else:parts.append(segment)
+    return '/'.join(parts)
+
 def normalize_url(url):
     if not url_ok(url):raise Invalid('Invalid discovery URL')
     p=urlsplit(url);host=p.hostname.lower();host='['+host+']' if ':' in host else host
     port=p.port
     if port and not (p.scheme.lower()=='https' and port==443 or p.scheme.lower()=='http' and port==80):host+=':'+str(port)
-    return urlunsplit((p.scheme.lower(),host,remove_dots(p.path) or '/',p.query,''))
+    return urlunsplit((p.scheme.lower(),host,remove_dots(normalize_dot_escapes(p.path)) or '/',p.query,''))
 
 DISCOVERY_REFERENCE_RE=re.compile(r"^(?:[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=]|%[0-9A-Fa-f]{2})+$")
 DISCOVERY_AUTHORITY_RE=re.compile(r'^(?:[A-Za-z][A-Za-z0-9+.-]*:)?//([^/?#]*)')
@@ -332,9 +364,10 @@ DISCOVERY_SCHEME_RE=re.compile(r'^([A-Za-z][A-Za-z0-9+.-]*):')
 
 def discovery_reference_issue(raw):
     if not isinstance(raw,str) or not raw:return 'malformed'
-    if not DISCOVERY_REFERENCE_RE.fullmatch(raw):return 'malformed'
+    if raw.startswith('///'):return 'malformed'
     authority=DISCOVERY_AUTHORITY_RE.match(raw)
     if authority and '@' in authority.group(1):return 'credentials'
+    if not DISCOVERY_REFERENCE_RE.fullmatch(raw):return 'malformed'
     scheme=DISCOVERY_SCHEME_RE.match(raw)
     if scheme:
         name=scheme.group(1).lower()

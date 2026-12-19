@@ -64,10 +64,12 @@ ignore. Full document validation needs the bundled format checker and procedural
 checks. The validator uses installed ISO code and timezone data plus language-tag
 and URI syntax libraries. It does not fetch remote schemas or make network calls.
 
-The bounded HTML discovery helper uses Python's HTMLParser with head-link handling
-for explicit heads, implicit heads, and inert `<template>` content; it is not a
-complete HTML5 parser. The refresh-decision helper assumes its caller has checked
-source continuity and HTTP behavior. Production services need
+The bounded HTML discovery helper uses html5lib's HTML5 parser for head links and
+strips inert template contents before parsing because html5lib 1.1 does not
+implement the template insertion mode. It mirrors encoded-dot path normalization
+but is not a network resolver; host and IDNA URL parsing remain specific to the
+TypeScript resolver's WHATWG URL handling. The refresh-decision helper assumes its
+caller has checked source continuity and HTTP behavior. Production services need
 integration-tested fetching, conditional requests, redirects, caching, SSRF/DNS
 rebinding protection, isolation, moderation, and notification behavior.
 

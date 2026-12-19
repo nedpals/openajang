@@ -76,7 +76,7 @@ The resolver still does not store events or check identity and source continuity
 
 ## SSRF protection differs by runtime
 
-The resolver checks raw discovery links, redirect targets, and supplied URLs before normalization or resolution. It rejects URL credentials (including empty userinfo), malformed syntax, malformed percent escapes, forbidden protocols, private hostnames, and private IP literals on every hop. It uses the shared OpenAjang URL grammar from `@openajang/core`.
+The resolver checks raw discovery links, redirect targets, and supplied URLs before normalization or resolution. It rejects URL credentials (including empty userinfo), malformed syntax, malformed percent escapes, raw whitespace, network-path references with extra leading slashes such as `///@host`, forbidden protocols, private hostnames, and private IP literals on every hop. Error messages do not echo credential-bearing raw URLs. It uses the shared OpenAjang URL grammar from `@openajang/core`.
 
 The Node transport also resolves DNS, rejects every non-public answer, pins the connection to the checked addresses, and verifies the actual socket destination against rebinding. This is the strongest mode and is the default in Node.
 
@@ -92,6 +92,6 @@ The resolver follows bounded redirects, rejects HTTPS-to-HTTP downgrades, and li
 
 HTML discovery uses an HTML5 parser and reads links the parser places in the document `head`. A head created implicitly when the `<head>` tag is omitted counts. Links inside inert `<template>` content and links in the body do not count. `<base>` elements are ignored for OpenAjang discovery, as the specification requires.
 
-Raw `href` values are validated before URL resolution and normalization. Credential-bearing links, malformed percent escapes, and malformed URLs are rejected. Discovery URL normalization preserves percent-encoded path segments and query order, including percent-encoded dot segments such as `%2e%2e`.
+Raw `href` values are validated before URL resolution and normalization. Credential-bearing links, malformed percent escapes, raw whitespace, extra-slash network paths, and malformed URLs are rejected. Discovery resolution and normalization use WHATWG URL serialization, so encoded dot segments such as `%2e%2e` resolve like `..` and match the URL the transport requests. The local Python discovery helper uses html5lib for the same HTML5 head parsing and mirrors encoded-dot path normalization, while host and IDNA URL parsing stay with the resolver's URL constructor.
 
-Provenance distinguishes `finalFetchedUrl` (the supplied URL after redirects), `documentUrl` (the retrieved JSON endpoint), and `declaredEventUrl` (the event page URL claimed by the document). For direct JSON, the first two are the same. A declared URL does not by itself establish authority or endorsement.
+Provenance distinguishes `suppliedUrl` (the caller's input string), `finalFetchedUrl` (the serialized URL actually requested after redirects), `documentUrl` (the retrieved JSON endpoint), and `declaredEventUrl` (the event page URL claimed by the document). For direct JSON, the fetched and document URLs are the same. A declared URL does not by itself establish authority or endorsement.

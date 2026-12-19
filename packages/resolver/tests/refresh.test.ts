@@ -346,7 +346,10 @@ test('refresh keeps URL safety and redirect validation on its transport seam', a
   for (const location of [
     'https://user:pass@example.org/event.json',
     'https://@example.org/event.json',
-    'https://example.org/%zz'
+    '///@example.org/event.json',
+    'https://example.org/%zz',
+    ' https://example.org/event.json',
+    'https://example.org/event.json\n'
   ]) {
     const redirectTransport: Transport = {
       async request() {

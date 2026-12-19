@@ -179,6 +179,8 @@ async function fetchWithRedirects(
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     const validatedUrl = assertSafeUrl(currentUrlString, allowPrivate);
+    validatedUrl.hash = '';
+    const requestedUrl = validatedUrl.toString();
     const headers = { ...baseHeaders };
     let sentConditional = false;
     if (hop === 0) {
@@ -213,14 +215,14 @@ async function fetchWithRedirects(
         throw new ResolverSecurityError('Only HTTP(S) URLs are allowed');
       }
       if (locationIssue === 'malformed') {
-        throw new ResolverDiscoveryError(`Invalid redirect location from ${currentUrlString}`);
+        throw new ResolverDiscoveryError(`Invalid redirect location from ${requestedUrl}`);
       }
 
       let nextUrl: URL;
       try {
-        nextUrl = new URL(location, currentUrlString);
+        nextUrl = new URL(location, requestedUrl);
       } catch {
-        throw new ResolverDiscoveryError(`Invalid redirect location from ${currentUrlString}`);
+        throw new ResolverDiscoveryError(`Invalid redirect location from ${requestedUrl}`);
       }
 
       if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
@@ -234,7 +236,7 @@ async function fetchWithRedirects(
         throw new ResolverSecurityError('Only HTTP(S) URLs are allowed');
       }
       if (resolvedIssue) {
-        throw new ResolverDiscoveryError(`Invalid redirect location from ${currentUrlString}`);
+        throw new ResolverDiscoveryError(`Invalid redirect location from ${requestedUrl}`);
       }
 
       if (validatedUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
@@ -245,14 +247,14 @@ async function fetchWithRedirects(
 
       options.validateRedirect?.(validatedUrl, nextUrl);
 
-      redirectHistory.push(currentUrlString);
+      redirectHistory.push(requestedUrl);
       currentUrlString = nextUrl.toString();
       continue;
     }
 
     if (isRedirectStatus(response.status)) {
       throw new ResolverDiscoveryError(
-        `Redirect response from ${currentUrlString} is missing a Location header`
+        `Redirect response from ${requestedUrl} is missing a Location header`
       );
     }
 
@@ -260,7 +262,7 @@ async function fetchWithRedirects(
       status: response.status,
       headers: response.headers,
       text: response.text,
-      url: currentUrlString,
+      url: requestedUrl,
       redirectHistory,
       conditionalSent: sentConditional
     };

@@ -428,8 +428,9 @@ created implicitly when the `<head>` start tag is omitted. Content inside inert
 OpenAjang discovery**. This deliberate rule avoids discovery disagreement. Absolute
 and relative hrefs are allowed. Ignore a link without href. Validate each raw
 `href` as an HTTP(S)-compatible URL reference before resolution and normalization;
-reject credentials (including empty userinfo), malformed syntax, and malformed
-percent escapes. Deduplicate resolved URLs after the normalization below. Zero
+reject credentials (including empty userinfo), malformed syntax, malformed percent
+escapes, raw whitespace, and network-path references with extra leading slashes
+such as `///@host`. Deduplicate resolved URLs after the normalization below. Zero
 candidates means not found; multiple distinct candidates MUST produce an ambiguity
 error. A linked endpoint MUST directly return JSON; recursive HTML discovery is
 forbidden. A link advertising the vendor type MAY retrieve `application/json`
@@ -437,11 +438,11 @@ successfully.
 
 For discovery URL comparisons: lowercase scheme/host, remove default ports,
 resolve dot segments, use `/` for an empty HTTP path, remove fragments, preserve
-query order and path case. Dot-segment removal applies only to literal `.` and
-`..` segments; percent-encoded path octets are preserved as written and MUST NOT
-be decoded, so `%2e%2e` is not treated as `..`. Do not equate HTTP and HTTPS or
-strip trailing slashes. Event IDs remain opaque exact strings; this normalization
-MUST NOT rewrite IDs.
+query order and path case. Resolve and compare URLs with WHATWG URL parsing so
+percent-encoded dot segments such as `%2e` and `%2e%2e` are resolved like `.` and
+`..`, matching the URL actually retrieved. Do not equate HTTP and HTTPS or strip
+trailing slashes. Event IDs remain opaque exact strings; this normalization MUST
+NOT rewrite IDs.
 
 If discovery starts from HTML, the document `url` SHOULD equal the final HTML URL
 under those rules or an unambiguous head canonical link resolved by the same
@@ -456,8 +457,10 @@ Consumers SHOULD follow at most five redirects and SHOULD reject HTTPS-to-HTTP
 downgrades unless explicitly configured. Validate each raw redirect `Location`
 reference before resolving it, rejecting credentials (including empty userinfo),
 malformed syntax, and malformed percent escapes, and apply retrieval safety to
-every target. Conditional request headers belong to the representation whose
-validators they hold and MUST NOT be forwarded to unrelated redirect targets.
+every target. Keep the supplied URL separate from the serialized URL actually
+requested and fetched, including redirect history, so provenance matches the
+retrieved representation. Conditional request headers belong to the representation
+whose validators they hold and MUST NOT be forwarded to unrelated redirect targets.
 Publishers SHOULD provide HTTP cache controls and `ETag` and/or `Last-Modified`.
 Stored-event consumers MUST use available validators on revalidation, honoring
 HTTP precedence rules. A conditional response `304` retains the existing document.

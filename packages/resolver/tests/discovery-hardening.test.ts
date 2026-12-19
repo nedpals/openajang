@@ -8,18 +8,30 @@ import {
 
 const LINK = '<link rel="alternate" type="application/vnd.openajang+json" href="event.json">';
 
-test('discovery normalization strictly validates raw URLs before normalizing', () => {
+test('discovery normalization strictly validates raw URLs before WHATWG serialization', () => {
   assert.equal(
     normalizeDiscoveryUrl('HTTPS://EXAMPLE.ORG:443/a/../b#part'),
     'https://example.org/b'
   );
   assert.equal(
     normalizeDiscoveryUrl('https://example.org/a/%2e%2e/B?x=%2f&y=1#frag'),
-    'https://example.org/a/%2e%2e/B?x=%2f&y=1'
+    'https://example.org/B?x=%2f&y=1'
   );
   assert.equal(
-    normalizeDiscoveryUrl('https://example.org/a/%7e'),
-    'https://example.org/a/%7e'
+    normalizeDiscoveryUrl('https://example.org/a/%2e./b'),
+    'https://example.org/b'
+  );
+  assert.equal(
+    normalizeDiscoveryUrl('https://example.org/a/.%2e/b'),
+    'https://example.org/b'
+  );
+  assert.equal(
+    normalizeDiscoveryUrl('https://example.org/a/%2e/b'),
+    'https://example.org/a/b'
+  );
+  assert.equal(
+    normalizeDiscoveryUrl('https://example.org/a/%2e%2eb'),
+    'https://example.org/a/%2e%2eb'
   );
 
   for (const raw of [
@@ -28,9 +40,12 @@ test('discovery normalization strictly validates raw URLs before normalizing', (
     'https://example.org/%zz',
     'https://example.org/%broken',
     'https://example.org/a b',
+    ' https://example.org/event.json',
+    'https://example.org/event.json\n',
     'https://example.org/a\\b',
     'https:example.org/event.json',
     'https:///example.org/event.json',
+    '///@example.org/event.json',
     'javascript:alert(1)'
   ]) {
     assert.throws(
@@ -79,13 +94,17 @@ test('discovery uses real HTML head semantics including implicit head and inert 
   );
 });
 
-test('discovery rejects credential-bearing and malformed alternate links', () => {
+test('discovery rejects credential-bearing, whitespace, and malformed alternate links', () => {
   for (const href of [
     'https://user:pass@example.org/event.json',
     'https://@example.org/event.json',
     '//@example.org/event.json',
+    '///@example.org/event.json',
+    '///user:pass@example.org/event.json',
     'event%zz.json',
     'event with spaces.json',
+    ' https://example.org/event.json',
+    'https://example.org/event.json\n',
     'event\\path.json',
     'javascript:alert(1)'
   ]) {
@@ -98,10 +117,32 @@ test('discovery rejects credential-bearing and malformed alternate links', () =>
   }
 });
 
-test('discovery preserves percent-encoded dot segments when resolving links', () => {
+test('discovery errors do not echo credential-bearing raw URLs', () => {
+  const attempts = [
+    () => normalizeDiscoveryUrl('https://user:secret@example.org/%zz'),
+    () => discoverOpenAjangUrl(
+      '<head><link rel="alternate" type="application/vnd.openajang+json" href="https://user:secret@example.org/event.json"></head>',
+      'https://example.org/events/page'
+    ),
+    () => discoverOpenAjangUrl(
+      '<head><link rel="alternate" type="application/vnd.openajang+json" href="event.json"></head>',
+      'https://user:secret@example.org/events/page'
+    )
+  ];
+  for (const attempt of attempts) {
+    assert.throws(attempt, (error: unknown) => {
+      assert.ok(error instanceof ResolverDiscoveryError);
+      assert.equal(error.message.includes('user'), false);
+      assert.equal(error.message.includes('secret'), false);
+      return true;
+    });
+  }
+});
+
+test('discovery resolves percent-encoded dot segments like WHATWG URL retrieval', () => {
   const html = '<head><link rel="alternate" type="application/vnd.openajang+json" href="/a/%2e%2e/event.json"></head>';
   assert.equal(
     discoverOpenAjangUrl(html, 'https://example.org/events/page'),
-    'https://example.org/a/%2e%2e/event.json'
+    'https://example.org/event.json'
   );
 });

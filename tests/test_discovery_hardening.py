@@ -50,14 +50,22 @@ class DiscoveryHardeningTest(unittest.TestCase):
             oa.discover('</head>' + LINK + '<body>Event</body>', 'https://example.org/events/page'),
             'https://example.org/events/event.json',
         )
+        self.assertEqual(
+            oa.discover('<head><template><link rel="alternate" type="application/vnd.openajang+json" href="bad.json"></template></head>', 'https://example.org/'),
+            None,
+        )
 
-    def test_rejects_credentials_and_malformed_raw_references(self):
+    def test_rejects_credentials_whitespace_and_malformed_raw_references(self):
         for href in [
             'https://user:pass@example.org/event.json',
             'https://@example.org/event.json',
             '//@example.org/event.json',
+            '///@example.org/event.json',
+            '///user:pass@example.org/event.json',
             'event%zz.json',
             'event with spaces.json',
+            ' https://example.org/event.json',
+            'https://example.org/event.json ',
             'event\\path.json',
             'https:example.org/event.json',
             'javascript:alert(1)',
@@ -71,22 +79,49 @@ class DiscoveryHardeningTest(unittest.TestCase):
                 with self.assertRaises(oa.Invalid):
                     oa.discover(html, 'https://example.org/events/page')
 
-    def test_percent_encoded_normalization(self):
-        for raw, expected in [
-            ('https://example.org/a/%2e%2e/B?x=%2f&y=1#frag', 'https://example.org/a/%2e%2e/B?x=%2f&y=1'),
-            ('https://example.org/a/%7e', 'https://example.org/a/%7e'),
-            ('https://example.org/a/%2E/b', 'https://example.org/a/%2E/b'),
+    def test_discovery_errors_do_not_echo_credentials(self):
+        for call in [
+            lambda: oa.normalize_url('https://user:secret@example.org/%zz'),
+            lambda: oa.discover(
+                '<head><link rel="alternate" type="application/vnd.openajang+json" href="https://user:secret@example.org/event.json"></head>',
+                'https://example.org/events/page',
+            ),
+            lambda: oa.discover(
+                '<head>' + LINK + '</head>',
+                'https://user:secret@example.org/events/page',
+            ),
         ]:
-            self.assertEqual(oa.normalize_url(raw), expected)
+            with self.assertRaises(oa.Invalid) as caught:
+                call()
+            self.assertNotIn('user', str(caught.exception))
+            self.assertNotIn('secret', str(caught.exception))
+
+    def test_percent_encoded_dot_normalization_matches_whatwg(self):
+        for raw, expected in [
+            ('https://example.org/a/%2e%2e/B?x=%2f&y=1#frag', 'https://example.org/B?x=%2f&y=1'),
+            ('https://example.org/a/%2e./b', 'https://example.org/b'),
+            ('https://example.org/a/.%2e/b', 'https://example.org/b'),
+            ('https://example.org/a/%2e/b', 'https://example.org/a/b'),
+            ('https://example.org/a/%2e%2eb', 'https://example.org/a/%2e%2eb'),
+            ('https://example.org/a/%7e', 'https://example.org/a/%7e'),
+        ]:
+            with self.subTest(raw=raw):
+                self.assertEqual(oa.normalize_url(raw), expected)
         html = '<head><link rel="alternate" type="application/vnd.openajang+json" href="/a/%2e%2e/event.json"></head>'
         self.assertEqual(
             oa.discover(html, 'https://example.org/events/page'),
-            'https://example.org/a/%2e%2e/event.json',
+            'https://example.org/event.json',
         )
 
     def test_rejects_invalid_final_url(self):
-        with self.assertRaises(oa.Invalid):
-            oa.discover('<head>' + LINK + '</head>', 'https://@example.org/events/page')
+        for final_url in [
+            'https://@example.org/events/page',
+            ' https://example.org/events/page',
+            'https://example.org/events/page ',
+        ]:
+            with self.subTest(final_url=final_url):
+                with self.assertRaises(oa.Invalid):
+                    oa.discover('<head>' + LINK + '</head>', final_url)
 
 
 if __name__ == '__main__':
