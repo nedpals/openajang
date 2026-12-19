@@ -21,7 +21,7 @@ Those choices are:
 - Strict HTML discovery: an optional `<link rel="alternate">` in the event page `head`, with fixed resolution rules so resolvers agree, and more than one candidate treated as an error ([Spec §8.2](/spec/#82-html-discovery)).
 - Strict refresh rules for saved events: what a storing app does on each kind of response, and saved events keep refreshing from their source after they leave a feed ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)).
 
-Those rules describe calendar scheduling less and public announcements more. A calendar entry usually commits to an interval, while an announcement can publish what is known today and leave the rest unstated. Calendar formats can also carry that information; the difference here is the fixed small set of authoring and reading decisions OpenAjang asks for.
+A calendar entry usually commits to an interval, while an announcement can publish what is known today and leave the rest unstated. Calendar formats can carry that information too. OpenAjang differs in asking for a small, fixed set of authoring and reading decisions.
 
 The fixed shape aims to reduce the number of decisions authors and developers make. Whether it actually saves effort needs testing with organizers and developers.
 
@@ -54,7 +54,7 @@ OpenAjang is a small contract between independent publishers and consumers. Seve
 
 ## What incomplete announcements are supported
 
-The 0.1 boundary is deliberate. A known calendar date and a known attendance mode give a consumer enough to present a public listing and interpret attendance claims. The supported forms preserve the uncertainty the format can express truthfully. Extensions do not change that core reading, and the records stay useful when every extension is removed ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation), [Spec §9](/spec/#9-extensions-versions-and-conformance)).
+A known calendar date and a known attendance mode give a consumer enough to present a public listing and interpret attendance claims. The supported forms preserve the uncertainty the format can express truthfully. Extensions do not change that core reading, and the records stay useful when every extension is removed ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation), [Spec §9](/spec/#9-extensions-versions-and-conformance)).
 
 | Announcement state | Decision and representation | Consumer fallback and display |
 | --- | --- | --- |
