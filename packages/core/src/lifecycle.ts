@@ -323,7 +323,9 @@ export function toJSCalendar(event: OpenAjangEvent | Record<string, any>): {
     const parts: string[] = [];
     if (p.instructions) parts.push(p.instructions);
     if (p.address) {
-      parts.push(Object.values(p.address).filter(Boolean).join(' '));
+      const address = p.address;
+      const description = [address.street, address.locality, address.region, address.postal_code, address.country].filter(Boolean).join(' ');
+      if (description) parts.push(description);
     }
     if (p.status && p.status !== 'confirmed') {
       parts.push('Venue status: ' + p.status);
