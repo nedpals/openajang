@@ -63,5 +63,10 @@
   {"name":"raw unsupported top-level unknown property","valid":true,"raw":"{\"$schema\":\"https://openajang.nedpals.xyz/schema/0.1/event.json\",\"type\":\"event\",\"url\":\"https://example.org/events/build-night-2026\",\"title\":\"Community Build Night\",\"status\":\"scheduled\",\"starts_at\":\"2026-11-14T18:00:00+08:00\",\"ends_at\":\"2026-11-15T18:00:00+08:00\",\"organizer\":{\"name\":\"Example Community\"},\"location\":{\"type\":\"physical\",\"physical\":{\"name\":\"Community Hall\"}},\"updated_at\":\"2026-10-29T08:00:00Z\",\"future\":{\"any\":[1,2,3]}}"},
   {"name":"raw trailing newline in URL string","valid":false,"raw":"{\"$schema\":\"https://openajang.nedpals.xyz/schema/0.1/event.json\",\"type\":\"event\",\"url\":\"https://example.org/events/build-night-2026\\n\",\"title\":\"Community Build Night\",\"status\":\"scheduled\",\"starts_at\":\"2026-11-14T18:00:00+08:00\",\"ends_at\":\"2026-11-15T18:00:00+08:00\",\"organizer\":{\"name\":\"Example Community\"},\"location\":{\"type\":\"physical\",\"physical\":{\"name\":\"Community Hall\"}},\"updated_at\":\"2026-10-29T08:00:00Z\"}"},
   {"name":"URL percent-encoded unreserved host character","valid":true,"changes":{"url":"https://ex%61mple.org/event"}},
-  {"name":"URL percent-encoded space in host","valid":false,"changes":{"url":"https://exa%20mple.org/event"}}
+  {"name":"URL percent-encoded space in host","valid":false,"changes":{"url":"https://exa%20mple.org/event"}},
+  {"name":"blank title with NEL","valid":false,"changes":{"title":"\u0085"}},
+  {"name":"blank title with BOM","valid":false,"changes":{"title":"\ufeff"}},
+  {"name":"blank title with ASCII information separator","valid":false,"changes":{"title":"\u001c"}},
+  {"name":"blank title with shared blank set","valid":false,"changes":{"title":" \t\n\u000b\f\r\u001c\u001d\u001e\u001f\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"}},
+  {"name":"visible title with NEL and BOM","valid":true,"changes":{"title":"\u0085Build Night\ufeff"}}
 ]
