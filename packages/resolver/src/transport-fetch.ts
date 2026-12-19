@@ -119,6 +119,7 @@ export function createFetchTransport(options: FetchTransportOptions = {}): Trans
           method: 'GET',
           headers: requestHeaders,
           redirect: 'manual',
+          credentials: 'omit',
           signal
         });
       } catch (err) {
