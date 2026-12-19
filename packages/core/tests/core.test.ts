@@ -573,6 +573,14 @@ test('jscalendar ignores unknown address properties', () => {
   const { result } = toJSCalendar(d);
   assert.ok(result);
   assert.equal(result.locations.venue.description, 'Davao City');
+  d.location.physical.address = { future_property: 'THIS IS NOT AN ADDRESS FIELD' };
+  const unknownOnly = toJSCalendar(d).result;
+  assert.ok(unknownOnly);
+  assert.equal(unknownOnly.locations.venue.description, undefined);
+  d.location.physical.status = 'tentative';
+  const tentative = toJSCalendar(d).result;
+  assert.ok(tentative);
+  assert.equal(tentative.locations.venue.description, 'Venue status: tentative');
 });
 
 function parseIcs(text: string) {
@@ -587,6 +595,13 @@ function icsOf(d: any, options?: any) {
   assert.ok(result, diagnostics.join('; '));
   return { text: result as string, diagnostics };
 }
+
+test('icalendar ignores unknown address properties', () => {
+  const d: any = baseline();
+  d.location.physical.address = { locality: 'Davao City', future_property: 'THIS IS NOT AN ADDRESS FIELD' };
+  const { vevent } = parseIcs(icsOf(d).text);
+  assert.equal(vevent.getFirstPropertyValue('location'), 'Community Hall, Davao City');
+});
 
 test('icalendar export maps a timed event to exact UTC instants', () => {
   const d: any = baseline();
