@@ -121,5 +121,6 @@ selected mappings and important semantic-loss cases, not independently certified
 against every target constraint or consumer implementation.
 
 Examples remain illustrative snapshots. Local validator agreement and controlled
-retrieval checks do not establish independent certification. Run the commands in
-README to reproduce the local checks.
+retrieval checks do not establish independent certification. Before a production
+service claims conformance, add production network-isolation and independent-consumer
+tests. Run the commands in README to reproduce the local checks.
