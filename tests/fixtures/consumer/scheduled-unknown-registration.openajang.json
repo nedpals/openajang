@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "type": "event",
+  "id": "https://example.org/events/build-night-2027",
+  "url": "https://example.org/events/build-night-2027",
+  "title": "Community Build Night",
+  "status": "scheduled",
+  "starts_at": "2027-06-12T18:00:00+08:00",
+  "ends_at": "2027-06-12T21:00:00+08:00",
+  "organizer": { "name": "Example Community" },
+  "location": {
+    "type": "physical",
+    "physical": { "name": "Community Hall" }
+  },
+  "registration": {
+    "required": true,
+    "status": "unknown",
+    "url": "https://example.org/events/build-night-2027/register"
+  },
+  "updated_at": "2026-12-01T09:00:00Z"
+}

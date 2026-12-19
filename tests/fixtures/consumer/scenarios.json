@@ -1,0 +1,170 @@
+{
+  "description": "Storing-consumer refresh, lifecycle and freshness decision scenarios for #9 and #6. These fixtures assert local policy expectations, not live availability or independent interoperability.",
+  "reference_now": "2026-12-19T00:00:00Z",
+  "refresh": [
+    {
+      "id": "304-not-modified",
+      "code": 304,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": null,
+      "source_continuity": true,
+      "expected_decision": "retain",
+      "change_class": "none",
+      "consumer_behavior": "Keep the stored document, record successful revalidation, and emit no change notice."
+    },
+    {
+      "id": "valid-200-same-id-venue-change",
+      "code": 200,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": "venue-changed.openajang.json",
+      "source_continuity": true,
+      "expected_decision": "replace",
+      "change_class": "high-impact",
+      "consumer_behavior": "Replace the representation, record retrieval time, compare meaningful fields, and treat a confirmed venue change as high-impact notification material."
+    },
+    {
+      "id": "200-same-id-unverified-source",
+      "code": 200,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": "same-id-altered-registration.openajang.json",
+      "source_continuity": false,
+      "expected_decision": "unverified-source-conflict",
+      "change_class": "conflict",
+      "consumer_behavior": "Do not overwrite the established representation or registration URL. Retain provenance, quarantine the competing claim, and require prior-source continuity before switching."
+    },
+    {
+      "id": "200-different-id",
+      "code": 200,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": "different-id.openajang.json",
+      "source_continuity": true,
+      "expected_decision": "identity-conflict",
+      "change_class": "identity-conflict",
+      "consumer_behavior": "Do not overwrite the old event as an update. Keep the old event, record the conflict, and treat a genuinely new edition or occurrence separately."
+    },
+    {
+      "id": "invalid-200",
+      "code": 200,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": "invalid.openajang.json",
+      "source_continuity": true,
+      "expected_decision": "retain-invalid",
+      "change_class": "failure",
+      "consumer_behavior": "Retain the last valid representation, record the failure, mark the listing stale, and retry with backoff. Do not scrape or fall back."
+    },
+    {
+      "id": "404-document-url",
+      "code": 404,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": null,
+      "source_continuity": true,
+      "expected_decision": "rediscover-before-removal",
+      "change_class": "unavailable",
+      "consumer_behavior": "Keep the last valid representation while rediscovering from the retained HTML Event URL. Require same ID and source continuity before switching; otherwise record unavailability and apply a documented removal policy."
+    },
+    {
+      "id": "410-gone",
+      "code": 410,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": null,
+      "source_continuity": true,
+      "expected_decision": "document-removed-not-cancelled",
+      "change_class": "removal",
+      "consumer_behavior": "Apply the documented removal policy. Do not show a Cancelled banner, do not infer cancellation from the response, and retain provenance and history."
+    },
+    {
+      "id": "network-5xx",
+      "code": 503,
+      "old_fixture": "base-scheduled-open.openajang.json",
+      "new_fixture": null,
+      "source_continuity": true,
+      "expected_decision": "retain-and-backoff",
+      "change_class": "failure",
+      "consumer_behavior": "Retain the last valid representation, mark it stale, retry with backoff, and reduce polling after repeated failures. Manual refresh remains available."
+    }
+  ],
+  "lifecycle": [
+    {
+      "id": "scheduled-open",
+      "fixture": "base-scheduled-open.openajang.json",
+      "expected_core_action": "Register",
+      "data_asserts": "Event is scheduled; registration status is open as of updated_at; a URL is present.",
+      "consumer_may_show": "Show Register after checking freshness, elapsed deadlines and pastness. Do not claim live form availability.",
+      "notification": "Potentially important if registration state or ticket availability changes; not on unchanged refresh."
+    },
+    {
+      "id": "scheduled-unknown-registration",
+      "fixture": "scheduled-unknown-registration.openajang.json",
+      "expected_core_action": "View registration",
+      "data_asserts": "Event is scheduled; registration status is unknown and a URL is present.",
+      "consumer_may_show": "Show a neutral View registration link. Do not claim registration is open.",
+      "notification": "Potentially important if registration state later becomes explicit."
+    },
+    {
+      "id": "postponed-open",
+      "fixture": "postponed-open.openajang.json",
+      "expected_core_action": null,
+      "data_asserts": "Event is postponed; the retained start is the last scheduled start, not confirmed attendance; old registration fields may remain.",
+      "consumer_may_show": "Show Postponed with status_note. Label the retained start as previous/unconfirmed. Suppress registration and purchase actions even though status says open. Calendar export declines it.",
+      "notification": "High impact: postponement."
+    },
+    {
+      "id": "cancelled-open",
+      "fixture": "cancelled-open.openajang.json",
+      "expected_core_action": null,
+      "data_asserts": "Event is cancelled; old registration and ticket fields may remain in the document.",
+      "consumer_may_show": "Show Cancelled with status_note, keep the listing reachable, and suppress registration and purchase actions. Do not display an unqualified open registration assertion alongside cancellation.",
+      "notification": "High impact: cancellation."
+    },
+    {
+      "id": "rescheduled-with-prior-start",
+      "fixture": "rescheduled-with-history.openajang.json",
+      "expected_core_action": "Register",
+      "data_asserts": "Event is rescheduled with a new start and previous_starts_at preserving the earlier start.",
+      "consumer_may_show": "Show Rescheduled, the new dates, and previous starts as written in publisher order. Actions follow registration state and freshness.",
+      "notification": "High impact: reschedule with new attendance time."
+    },
+    {
+      "id": "past-date-only-scheduled",
+      "fixture": "past-date-only-scheduled.openajang.json",
+      "expected_core_action": "Register",
+      "data_asserts": "Publisher status is still scheduled; the date-only range is in the past; exact hours remain unpublished.",
+      "consumer_may_show": "Classify as past using event-zone context conservatively near day boundaries. Hide or downgrade the Register action, but do not relabel the publisher status as completed and do not display midnight or all-day hours.",
+      "notification": "No new notification merely because time passed without a document change."
+    },
+    {
+      "id": "date-only-unknown-hours-open",
+      "fixture": "date-only-open.openajang.json",
+      "expected_core_action": "Register",
+      "data_asserts": "Dates are known, exact hours are not published, and registration says open.",
+      "consumer_may_show": "Show the inclusive dates, say exact hours are not published, and avoid all-day or midnight claims. Actions follow lifecycle, pastness and freshness; calendar export declines.",
+      "notification": "Potentially important if clock times are later announced; that is an information update, not a reschedule."
+    },
+    {
+      "id": "venue-tba-open",
+      "fixture": "venue-tba-open.openajang.json",
+      "expected_core_action": "Register",
+      "data_asserts": "Attendance mode is physical, the venue is to be announced, and registration says open.",
+      "consumer_may_show": "Show venue to be announced with known area and no placeholder venue name. Actions follow lifecycle, pastness and freshness.",
+      "notification": "High impact when a confirmed venue is later named; venue certainty is not lifecycle status."
+    }
+  ],
+  "freshness": [
+    {
+      "id": "stale-ticket-info",
+      "fixture": "stale-tickets.openajang.json",
+      "sales_end_before_reference_now": true,
+      "consumer_policy": "Availability is current only as of updated_at, never a live guarantee. Show the timestamp, refresh before prominent availability or purchase claims, and do not present expired sales information as actionable."
+    },
+    {
+      "id": "feed-item-disappeared",
+      "fixture": null,
+      "consumer_policy": "Omission from a bounded feed is neither cancellation nor deletion. Continue direct refresh of the saved event and keep directory feed provenance separate."
+    },
+    {
+      "id": "content-changed-timestamp-not-advanced",
+      "fixture": null,
+      "consumer_policy": "Compare meaningful fields and local history, not timestamp sorting alone. Surface a publisher-quality warning when content changes without a newer updated_at; do not emit a duplicate new-change notice for an unchanged rebuild."
+    }
+  ]
+}

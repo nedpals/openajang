@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "type": "event",
+  "url": "https://example.org/events/community-day-2027",
+  "title": "Community Day 2027",
+  "status": "postponed",
+  "status_note": "The hall is unavailable. A new date will be announced.",
+  "starts_at": "2027-05-15T10:00:00+08:00",
+  "organizer": { "name": "Example Community" },
+  "location": {
+    "type": "physical",
+    "physical": { "name": "Example Hall" }
+  },
+  "updated_at": "2026-12-01T09:00:00Z"
+}
