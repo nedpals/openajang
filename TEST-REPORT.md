@@ -1,10 +1,37 @@
 # Validation and scenario report
 
-**Run date:** 29 October 2026.  
-**Result:** 33 automated test methods passed, including multiple per-example and
-negative subcases. All eight event fixtures passed the bundled Draft
-2020-12 schema and procedural validator. This is local regression evidence, not
-an independent certification or proof of live interoperability.
+**Run date:** 19 December 2026.
+
+**Result:** 64 Python test methods and 222 TypeScript tests passed. Both
+validators agree on the 75 cases in the [shared conformance corpus](tests/conformance/README.md),
+including documents supplied as raw JSON. All eight event fixtures passed the
+bundled Draft 2020-12 schema and procedural validator. The corpus guide records
+the remaining URL-parser differences.
+
+## SDK and publisher checks
+
+| Check | Result |
+| --- | --- |
+| `pnpm run typecheck`, `pnpm run check:validator` | Passed |
+| `pnpm test` | 222 passed |
+| `python -m unittest discover -s tests` | 64 passed |
+| `pnpm run build:runtime` | Passed |
+| Node, Bun, Cloudflare Worker and Chromium smoke runs | Passed |
+| Chromium same-origin credential isolation | Passed against a controlled HTTP endpoint |
+| Site typecheck, build and documentation checks | Passed |
+| `node --test scripts/release.test.mjs` | 3 passed |
+| Static publisher example workflow | Passed against the locally built core SDK |
+
+The browser credential test failed on the previous resolver because it sent a
+synthetic ambient session cookie. The hardened Fetch transport sends no cookies
+and ignores `Set-Cookie` on the event response.
+
+Controlled HTTP tests exercise first imports, ETag and Last-Modified revalidation,
+`304`, changed and invalid `200` responses, `404`, `410`, server errors and redirects.
+They check that representation validators stay with the original request URL and
+that provenance reports the actual fetched URL. Resolver tests also cover private
+destinations, DNS checks, TLS, timeouts and response limits. Fetch adapters depend
+on runtime egress controls for protections equivalent to Node DNS pinning.
 
 ## Outputs
 
@@ -37,9 +64,9 @@ Per-example conversion losses are recorded in `generated/conversion-diagnostics.
 | Organizer publishes a new edition at an old homepage | New ID cannot overwrite saved event as a revision | Identity-conflict refresh test; new-edition guidance |
 | Unrelated source copies an Event ID | Matching ID alone cannot authorize overwrite | Unverified-source conflict test |
 | Publisher returns invalid data or a server error | Retain last valid event; back off on failure | Refresh-decision matrix |
-| Discovered JSON file disappears | Rediscover original HTML before removal policy | 404 refresh-decision test; network retrieval not executed |
+| Discovered JSON file disappears | Rediscover original HTML before removal policy | Controlled resolver refresh and consumer decision fixtures |
 | Two different discovery links | Reject ambiguity | HTML discovery tests |
-| Duplicate links, ignored base element, cross-origin alternate | Deterministic discovery under the core rules | Local explicit-head parser tests |
+| Duplicate links, ignored base element, cross-origin alternate | Deterministic discovery under the core rules | HTML discovery tests, including implicit heads and inert templates |
 | Free/unknown/eligibility-dependent ticket prices | Preserve published tiers; no fabricated zero or lowest-price aggregate | Price and generated-output tests |
 | Timezone offset changes across a timed event | Preserve UTC instants and correct elapsed duration | DST-transition conversion test |
 | Invalid or overly precise time values | Reject invalid core values; decline adapter precision loss | Invalid-date, submicrosecond-order, and adapter-precision tests |
@@ -74,18 +101,25 @@ unsafe link schemes, and bounded HTML discovery input.
   notice that the source facts and availability are not newly verified.
 - Keep the feed's modification clock separate from the publisher's event timestamp.
 
-## Not tested or claimed
+## Evidence limits
 
-No live organizer sites or registration forms were checked. No schema URL was
-deployed, and no HTTP fetching, conditional requests, caching, redirection, DNS
-rebinding defense, server-side request isolation, browser CORS, user notifications,
-or independent app interoperability was integration-tested. The explicit-head
-HTMLParser helper is not a full HTML5 parser. Atom is checked for generated XML,
+On the run date, the public schema endpoint returned HTTP 200 with
+`Content-Type: application/json; charset=utf-8` and `Access-Control-Allow-Origin: *`.
+The served SHA-256 was `0ec62e22c894b7a4748b9716ff8f6ba9aff150efdd0f173841093c3d74dab3ce`.
+The revised local schema hash is
+`5c93b091783232ddbb66b324e8ad31c73a5085981ecec4f1558c3c183cffd52a`.
+The currently deployed artifact precedes these schema changes.
+
+No live organizer sites or registration forms were checked. The HTTP and browser
+tests use controlled endpoints. Independent consumer interoperability, production
+network isolation, real cross-origin hosting, notification delivery and human
+authoring usability remain unverified. The Python discovery helper uses html5lib
+with inert-template preprocessing. Atom is checked for generated XML,
 required profile fields and link/ID consistency, not all RFC constraints by an
 independent Atom validator. Schema.org and JSCalendar outputs are checked against
 selected mappings and important semantic-loss cases, not independently certified
 against every target constraint or consumer implementation.
 
-Examples remain illustrative snapshots. Before a production service claims
-conformance, add network integration, security, and independent-consumer tests.
-Run the commands in README to reproduce the local checks.
+Examples remain illustrative snapshots. Local validator agreement and controlled
+retrieval checks do not establish independent certification. Run the commands in
+README to reproduce the local checks.
