@@ -58,7 +58,7 @@ def url_ok(value):
         if port is not None and not (0<port<65536):return False
         if not authority.startswith('['):
             hostname=unquote(p.hostname,errors='strict')
-            if any(ord(ch)<0x20 or ord(ch)==0x7f or ch in FORBIDDEN_HOST_CHARS for ch in hostname):return False
+            if any(ch.isspace() or ord(ch)<0x20 or 0x7f<=ord(ch)<=0x9f or ch in FORBIDDEN_HOST_CHARS for ch in hostname):return False
         return True
     except (ValueError,UnicodeError):return False
 
