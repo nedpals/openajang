@@ -144,7 +144,8 @@ export function toICalendar(
 
   if (d.location.physical) {
     const p = d.location.physical;
-    const addr = p.address ? Object.values(p.address).filter(v => typeof v === 'string' && v) : [];
+    const address = p.address;
+    const addr = address ? [address.street, address.locality, address.region, address.postal_code, address.country] : [];
     const loc = [p.name, ...addr].filter(Boolean).join(', ');
     if (loc) lines.push('LOCATION:' + text(loc));
     if (p.coordinates) {
