@@ -49,7 +49,7 @@ import Icon from '../components/Icon.astro';
     <label for="publisher-base">Site base URL (HTTPS, ending in /)</label>
     <input id="publisher-base" type="url" placeholder="https://example.org/community/" aria-describedby="publisher-help" />
     <p id="publisher-help" class="hint" role="status"></p>
-    <p class="hint">To update an event, open its JSON file and replace it after editing. If you rename a published file, its page and document URLs change and shared links may stop working.</p>
+    <p class="hint">To update an event, edit its JSON file and replace it at the same URL. Once you download an event, its file name and derived page URL stay fixed when you change the title, date, venue or status. Renaming a published file is a deliberate path migration: its page and document URLs change, so keep the old URLs available with redirects and update discovery links.</p>
   </details>
   <p class="mobile-jump">
     <a href="#preview-panel">
@@ -389,8 +389,13 @@ import Icon from '../components/Icon.astro';
         <input id="filename" autocomplete="off" spellcheck="false" aria-describedby="filename-hint" />
       </label>
       <p id="filename-hint" class="hint">
-        The name starts with the event date so files sort by date. Edit it to use your own, or clear it to restore the suggestion. The event's id, not the file name, identifies it.
+        The name starts with the event date and includes a stable token derived from the event id,
+        so files sort by date and same-title or same-date events get distinct suggested names. Edit
+        it to use your own, or clear it to restore the suggestion. After download, edits keep this
+        name; changing it is a deliberate path migration that needs redirects and updated discovery
+        links. The event's id, not the file name, identifies it.
       </p>
+      <p id="filename-migration" class="hint" role="status" hidden></p>
       <div id="filename-choice" hidden>
         <p id="filename-warning" role="alert"></p>
         <button id="keep-filename" class="secondary" type="button">Keep original filename</button>

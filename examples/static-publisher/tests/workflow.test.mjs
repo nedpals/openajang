@@ -4,6 +4,7 @@ import {
   mkdtemp,
   cp,
   readFile,
+  readdir,
   writeFile,
   symlink,
   rm,
@@ -49,6 +50,37 @@ test("build and deployed verification preserve revisions and reject stale data",
       await readFile(join(dir, "dist", "index.html"), "utf8"),
       /New venue/,
     );
+    event.title = "Community Build Night, December 2026";
+    event.starts_at = "2026-12-05T18:00:00+08:00";
+    event.ends_at = "2026-12-05T20:00:00+08:00";
+    event.updated_at = "2026-10-30T09:00:00Z";
+    await writeFile(join(dir, "event.openajang.json"), JSON.stringify(event));
+    assert.equal(build().status, 0);
+    assert.deepEqual(await readdir(join(dir, "dist")), [
+      "event.openajang.json",
+      "index.html",
+    ]);
+    const renamedHtml = await readFile(join(dir, "dist", "index.html"), "utf8");
+    assert.match(renamedHtml, /Community Build Night, December 2026/);
+    assert.match(renamedHtml, /2026-12-05T18:00:00\+08:00/);
+    assert.ok(
+      renamedHtml.includes(
+        'rel="alternate" type="application/vnd.openajang+json" href="./event.openajang.json"',
+      ),
+    );
+    const renamedBytes = await readFile(
+      join(dir, "dist", "event.openajang.json"),
+      "utf8",
+    );
+    assert.equal(build().status, 0);
+    assert.equal(
+      await readFile(join(dir, "dist", "event.openajang.json"), "utf8"),
+      renamedBytes,
+    );
+    assert.deepEqual(await readdir(join(dir, "dist")), [
+      "event.openajang.json",
+      "index.html",
+    ]);
     event.status = "cancelled";
     event.updated_at = "2026-10-30T10:00:00Z";
     await writeFile(join(dir, "event.openajang.json"), JSON.stringify(event));
