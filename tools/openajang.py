@@ -265,13 +265,43 @@ def jscalendar(d):
     return out,notes
 
 class HeadLinks(HTMLParser):
-    def __init__(self):super().__init__();self.in_head=False;self.links=[]
+    HEAD_CONTENT_TAGS=frozenset({'base','basefont','bgsound','link','meta','noframes','noscript','script','style','template','title'})
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.phase='before-head'  # before-head, in-head, after-head, body
+        self.in_head=False
+        self.template_depth=0
+        self.links=[]
+    def _inert(self,tag):
+        if tag=='template':
+            if self.phase in ('before-head','in-head','after-head'):
+                if self.phase=='before-head':self.phase='in-head';self.in_head=True
+                self.template_depth+=1
+            return True
+        return self.template_depth>0
     def handle_starttag(self,tag,attrs):
-        if tag=='head':self.in_head=True
-        if tag=='body':self.in_head=False
-        if tag=='link' and self.in_head:self.links.append(dict(attrs))
+        if self._inert(tag):return
+        if tag=='html':return
+        if tag=='head':
+            if self.phase=='before-head':self.phase='in-head';self.in_head=True
+            return
+        if tag=='body':
+            self.phase='body';self.in_head=False;return
+        if tag in self.HEAD_CONTENT_TAGS:
+            if self.phase=='before-head':self.phase='in-head';self.in_head=True
+            if tag=='link' and self.phase in ('in-head','after-head'):self.links.append(dict(attrs))
+            return
+        if self.phase!='body':self.phase='body';self.in_head=False
     def handle_endtag(self,tag):
-        if tag=='head':self.in_head=False
+        if tag=='template':
+            if self.template_depth>0:self.template_depth-=1
+            return
+        if self.template_depth>0:return
+        if tag=='head' and self.phase=='in-head':self.phase='after-head';self.in_head=False
+        elif tag in ('body','html') and self.phase!='before-head':self.phase='body';self.in_head=False
+    def handle_data(self,data):
+        if self.template_depth>0:return
+        if self.phase in ('before-head','after-head') and data.strip():self.phase='body';self.in_head=False
 
 def remove_dots(path):
     inp=path;out=''
@@ -296,13 +326,55 @@ def normalize_url(url):
     if port and not (p.scheme.lower()=='https' and port==443 or p.scheme.lower()=='http' and port==80):host+=':'+str(port)
     return urlunsplit((p.scheme.lower(),host,remove_dots(p.path) or '/',p.query,''))
 
+DISCOVERY_REFERENCE_RE=re.compile(r"^(?:[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=]|%[0-9A-Fa-f]{2})+$")
+DISCOVERY_AUTHORITY_RE=re.compile(r'^(?:[A-Za-z][A-Za-z0-9+.-]*:)?//([^/?#]*)')
+DISCOVERY_SCHEME_RE=re.compile(r'^([A-Za-z][A-Za-z0-9+.-]*):')
+
+def discovery_reference_issue(raw):
+    if not isinstance(raw,str) or not raw:return 'malformed'
+    if not DISCOVERY_REFERENCE_RE.fullmatch(raw):return 'malformed'
+    authority=DISCOVERY_AUTHORITY_RE.match(raw)
+    if authority and '@' in authority.group(1):return 'credentials'
+    scheme=DISCOVERY_SCHEME_RE.match(raw)
+    if scheme:
+        name=scheme.group(1).lower()
+        if name not in ('http','https'):return 'scheme'
+        if not re.match(r'^https?://[^/?#]',raw,re.I):return 'malformed'
+    return None
+
+def _discovery_error(raw,issue):
+    if issue=='credentials':raise Invalid('Discovery URL credentials are forbidden')
+    if issue=='scheme':raise Invalid('Invalid discovery URL scheme')
+    raise Invalid('Invalid discovery URL')
+
+def resolve_discovery_reference(href,final_url):
+    issue=discovery_reference_issue(href)
+    if issue:_discovery_error(href,issue)
+    resolved=urljoin(final_url,href)
+    issue=discovery_url_issue(resolved)
+    if issue:_discovery_error(resolved,issue)
+    return resolved
+
+def discovery_url_issue(raw):
+    issue=discovery_reference_issue(raw)
+    if issue:return issue
+    if not DISCOVERY_SCHEME_RE.match(raw):return 'malformed'
+    if not url_ok(raw):return 'malformed'
+    return None
+
 def discover(html,final_url):
     if len(html.encode('utf-8'))>1048576:raise Invalid('HTML discovery input exceeds local 1 MiB bound')
-    parser=HeadLinks();parser.feed(html)
+    final_issue=discovery_url_issue(final_url)
+    if final_issue:_discovery_error(final_url,final_issue)
+    normalize_url(final_url)  # validate final HTML URL with the shared discovery URL rules
+    parser=HeadLinks();parser.feed(html);parser.close()
     candidates=set()
     for a in parser.links:
-        if 'alternate' in a.get('rel','').lower().split() and a.get('type','').split(';')[0].strip().lower()==MEDIA and a.get('href'):
-            candidates.add(normalize_url(urljoin(final_url,a['href'])))
+        rel=(a.get('rel') or '').lower().split()
+        media=(a.get('type') or '').split(';')[0].strip().lower()
+        href=a.get('href')
+        if 'alternate' in rel and media==MEDIA and href:
+            candidates.add(normalize_url(resolve_discovery_reference(href,final_url)))
     if len(candidates)>1:raise Invalid('Ambiguous OpenAjang links')
     return next(iter(candidates),None)
 
