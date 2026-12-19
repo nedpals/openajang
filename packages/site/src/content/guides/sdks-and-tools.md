@@ -30,7 +30,7 @@ The two packages share a version number, and that number is separate from the sc
 
 - Strict JSON parsing, which rejects duplicate property names and invalid Unicode as [spec section 3](/spec/#3-document-and-authoring-rules) requires.
 - Schema validation plus the procedural checks the specification describes, using the bundled schema.
-- Optional Schema.org, JSCalendar and single-event iCalendar adapters, imported from `@openajang/core/adapters`.
+- Optional Schema.org, JSCalendar and single-event iCalendar adapters, plus registration display helpers, imported from `@openajang/core/adapters`.
 
 `validateSafe` returns every problem it finds in `errors`. Each entry has a `code`, a `path` (a JSON Pointer to the offending value), a `message`, and sometimes `params`. Schema problems use the JSON Schema keyword as the code. The rules a schema cannot express have their own codes, listed in the [package README](https://github.com/nedpals/openajang/blob/master/packages/core/README.md#diagnostics).
 
@@ -70,6 +70,8 @@ if (validation.valid && validation.event) {
 
 JSCalendar declines date-only events, timed events without `ends_at`, and `postponed` events, because converting them would mean inventing clock hours, durations or active dates. The rules are in the [JSCalendar conversion guide](/conversions/#2-jscalendar); the [Schema.org mapping](/conversions/#1-schemaorg-json-ld) is in the same document. `toICalendar` follows the same rules, returns `.ics` text, and accepts an optional `{ sequence }` for stateful exporters ([iCalendar profile](/conversions/#3-icalendar-and-reminders)). The package also exports the bundled schema and the event types.
 
+`registrationAction(event)` is the deterministic lifecycle and registration-status helper used by the Schema.org conversion. It does not read the clock, check deadlines or evaluate source freshness, so do not use it alone for live availability claims. For live UI, call `eventActionPolicy(event, { now, freshness })` from `@openajang/core/adapters`. Supply the current instant as a `Date` or epoch milliseconds and a freshness value of `fresh`, `stale` or `unknown`. The result contains `action`, `displayState` and `allowActivePrompts`; stale or unknown freshness, past timing, and cancelled, postponed or completed statuses suppress active prompts. [Display an imported event](/docs/display-an-imported-event/#registration-actions) explains how to map those results into UI.
+
 ### @openajang/resolver
 
 [`@openajang/resolver`](https://github.com/nedpals/openajang/tree/master/packages/resolver) is a URL resolver. Give it a direct JSON URL or an event page URL and it fetches the document, following the HTML discovery link when the URL is a page:
@@ -90,9 +92,9 @@ What the README says about its limits:
 - Browser clients also need the remote host to allow cross-origin reads, and browsers cannot follow redirects with `redirect: 'manual'`. A redirect in a browser context returns a clear error. A server-side resolver is usually the better choice for arbitrary URLs.
 - The package says additional security testing is planned for network retrieval. Treat it as a starting point, and test your own deployment's network isolation.
 
-Provenance keeps three URLs apart. `finalFetchedUrl` is the supplied URL after redirects. `documentUrl` is the retrieved JSON endpoint. `declaredEventUrl` is the event page URL the document claims. For direct JSON the first two are the same. A declared URL does not by itself establish authority or endorsement.
+Provenance keeps three URLs apart. `finalFetchedUrl` is the supplied URL after redirects. `documentUrl` is the retrieved JSON endpoint. `declaredEventUrl` is the event page URL the document claims. For direct JSON the first two are the same. A declared URL does not by itself establish authority or endorsement. Provenance also includes `validators` for the final JSON response at `documentUrl`; validators from an HTML discovery page are ignored.
 
-Each call is a one-shot retrieval. The resolver does not store events, cache responses, perform conditional refresh, or verify source continuity between revisions. If your application saves events, you implement those parts and the lifecycle and removal policies in the specification. The [resolve and import guide](/docs/resolve-and-import-a-url/) and the [store and refresh guide](/docs/store-and-refresh-events/) cover them.
+For a saved event, revalidate with `refreshOpenAjang(provenance.documentUrl, { validators: provenance.validators })`. It sends conditional headers on the first request to the Document URL and returns typed outcomes: `updated` (a valid `200` candidate), `unchanged` (`304`), `not_found` (`404`), `gone` (`410`), or `failed` (invalid response, HTTP error, network failure or security rejection). Result provenance includes the validators to retain. The resolver still does not store events or verify Event ID and source continuity between revisions; an `updated` candidate needs your continuity check before replacing a saved event, and your app owns storage, removal and notification policies. The [resolve and import guide](/docs/resolve-and-import-a-url/) and the [store and refresh guide](/docs/store-and-refresh-events/) cover those parts.
 
 ## Known limits
 
@@ -102,7 +104,7 @@ These limits apply to the SDK and to anyone checking documents with other tools:
 - Time-zone checks in `@openajang/core` use the JavaScript runtime's standard [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) API.
 - JSON numbers use IEEE 754 precision, so very large values may lose precision.
 - Validation equivalence between the Python reference validator and the TypeScript SDK is still in progress. URI, email and language-tag checks share a conformance corpus, but the two are not yet proven equivalent.
-- `@openajang/resolver` is one-shot and is not a storing consumer.
+- `@openajang/resolver` provides retrieval and conditional refresh helpers, not event storage or source-continuity decisions; it is not a storing consumer.
 
 ## Browser validator
 
@@ -145,7 +147,7 @@ python -m unittest discover -s tests -v
 - `generate_publisher_feed.py` regenerates the `examples/publisher/` feeds, `events-before.atom` and `events.atom`, with fixed illustrative timestamps.
 - `unittest` runs the offline regression suite.
 
-The validator does not fetch remote schemas or make network calls. The bounded HTML discovery helper is not a complete HTML5 parser, and the local tools are not a production network resolver. [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) lists the operational limits.
+The validator does not fetch remote schemas or make network calls. The Python HTML discovery helper is for local bounded checks, and the local tools are not a production network resolver. [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) lists the operational limits.
 
 ## Reading the examples
 

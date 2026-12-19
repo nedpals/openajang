@@ -39,7 +39,7 @@ If you published without an `id` and the event page is moving, add an `id` whose
 
 Fresh IDs are for new occurrences. A new annual edition gets a new ID even if you reuse the same homepage; see [Recurring, annual and multi-day events](/docs/recurring-annual-and-multi-day-events/).
 
-If the new page is on a different host, the spec says the transfer should be confirmed by a redirect or a changed representation controlled by the previous source. Matching IDs alone are not enough for an app to follow the move ([Spec §5.1](/spec/#51-identity)). A redirect from the old address is the usual way to do that.
+If the new page is on a different host, the spec says the transfer should be confirmed by a redirect or a changed representation controlled by the previous source. Matching IDs alone are not enough for an app to follow the move ([Spec §5.1](/spec/#51-identity)). A redirect from the old address is the usual way to do that. [Migrations and continuity evidence](/docs/resolve-and-import-a-url/#migrations-and-continuity-evidence) lists what an app records before it switches sources.
 
 ## When updated_at must advance
 

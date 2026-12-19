@@ -1,4 +1,4 @@
-"""Targeted #42 announcement representability fixtures.
+"""Targeted #42, #6 and #9 boundary and decision-scenario fixtures.
 
 These fixtures live separately from tests/conformance/cases.json so they stay
 independent of the validator parity corpus. They exercise local reference
@@ -8,6 +8,7 @@ interoperability evidence.
 import importlib.util
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,3 +128,165 @@ class RepresentabilityTest(unittest.TestCase):
         self.assertEqual(oa.event_id(edition), edition['id'])
         self.assertNotEqual(edition['id'], row['previous_edition_id'])
         self.assertEqual(edition['series']['id'], 'https://example.org/conf/')
+
+
+class SourceTrustTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = FIXTURES / 'trust'
+        manifest = load_json(self.directory / 'scenarios.json')
+        self.scenarios = {row['id']: row for row in manifest['scenarios']}
+
+    def test_required_worked_scenarios_present(self):
+        required = {
+            'same-site-github-pages',
+            'cross-origin-json-linked-from-event-page',
+            'direct-import-third-party-event-url',
+            'unauthorized-same-id-copy-altered-registration',
+            'host-path-migration-with-continuity',
+            'directory-feed-listing-separate-provenance',
+        }
+        self.assertTrue(required.issubset(self.scenarios))
+        for scenario in self.scenarios.values():
+            for field in ('expected_source_relationship', 'identity_policy', 'consumer_decision'):
+                self.assertTrue(scenario.get(field), scenario['id'])
+
+    def test_html_discovery_and_cross_origin_relationship(self):
+        for scenario_id in (
+            'same-site-github-pages',
+            'cross-origin-json-linked-from-event-page',
+            'direct-import-third-party-event-url',
+        ):
+            with self.subTest(scenario=scenario_id):
+                scenario = self.scenarios[scenario_id]
+                discovered = oa.discover(scenario['html'], scenario['event_page_url'])
+                self.assertEqual(discovered, scenario['expected_discovered_json_url'])
+                doc = load_doc(self.directory / scenario['fixture'])
+                oa.validate(doc)
+                if discovered is not None:
+                    self.assertEqual(oa.normalize_url(doc['url']), oa.normalize_url(scenario['event_page_url']))
+                    self.assertTrue(oa.url_ok(discovered))
+        same_site = self.scenarios['same-site-github-pages']
+        cross_origin = self.scenarios['cross-origin-json-linked-from-event-page']
+        self.assertEqual(urlsplit(same_site['expected_discovered_json_url']).hostname,
+                         urlsplit(same_site['event_page_url']).hostname)
+        self.assertNotEqual(urlsplit(cross_origin['expected_discovered_json_url']).hostname,
+                            urlsplit(cross_origin['event_page_url']).hostname)
+
+    def test_direct_import_is_accepted_visibly_as_unverified(self):
+        scenario = self.scenarios['direct-import-third-party-event-url']
+        doc = load_doc(self.directory / scenario['fixture'])
+        oa.validate(doc)
+        self.assertEqual(oa.discover(scenario['html'], scenario['event_page_url']), None)
+        self.assertEqual(oa.event_id(doc), 'https://example.org/events/community-meetup')
+        self.assertNotEqual(urlsplit(scenario['document_url']).hostname, urlsplit(doc['url']).hostname)
+
+    def test_unauthorized_same_id_copy_does_not_overwrite(self):
+        prior = load_doc(self.directory / 'prior-event.openajang.json')
+        copy = load_doc(self.directory / 'same-id-altered-registration.openajang.json')
+        oa.validate(prior)
+        oa.validate(copy)
+        self.assertEqual(oa.event_id(prior), oa.event_id(copy))
+        self.assertNotEqual(prior['registration']['url'], copy['registration']['url'])
+        self.assertEqual(oa.refresh_decision(200, prior, copy, False), 'unverified-source-conflict')
+
+    def test_migration_requires_previous_source_continuity(self):
+        prior = load_doc(self.directory / 'prior-event.openajang.json')
+        migrated = load_doc(self.directory / 'migrated-host.openajang.json')
+        oa.validate(prior)
+        oa.validate(migrated)
+        self.assertEqual(oa.event_id(prior), oa.event_id(migrated))
+        self.assertNotEqual(prior['url'], migrated['url'])
+        self.assertEqual(oa.refresh_decision(200, prior, migrated, False), 'unverified-source-conflict')
+        self.assertEqual(oa.refresh_decision(200, prior, migrated, True), 'replace')
+
+    def test_feed_provenance_is_separate_from_source_relationship(self):
+        scenario = self.scenarios['directory-feed-listing-separate-provenance']
+        doc = load_doc(self.directory / scenario['fixture'])
+        oa.validate(doc)
+        self.assertEqual(scenario['feed_entry_id'], oa.event_id(doc))
+
+
+class ConsumerScenariosTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = FIXTURES / 'consumer'
+        manifest = load_json(self.directory / 'scenarios.json')
+        self.reference_now = manifest['reference_now']
+        self.refresh = {row['id']: row for row in manifest['refresh']}
+        self.lifecycle = {row['id']: row for row in manifest['lifecycle']}
+        self.freshness = {row['id']: row for row in manifest['freshness']}
+
+    def fixture_path(self, name):
+        return (self.directory / name).resolve()
+
+    def test_refresh_decision_scenarios(self):
+        for scenario_id, scenario in self.refresh.items():
+            with self.subTest(scenario=scenario_id):
+                old = load_doc(self.fixture_path(scenario['old_fixture']))
+                oa.validate(old)
+                if scenario['code'] == 200:
+                    new = load_doc(self.fixture_path(scenario['new_fixture']))
+                else:
+                    new = None
+                decision = oa.refresh_decision(
+                    scenario['code'], old, new, scenario['source_continuity'])
+                self.assertEqual(decision, scenario['expected_decision'])
+
+    def test_lifecycle_action_and_assertion_scenarios(self):
+        for scenario_id, scenario in self.lifecycle.items():
+            with self.subTest(scenario=scenario_id):
+                doc = load_doc(self.fixture_path(scenario['fixture']))
+                oa.validate(doc)
+                action = oa.registration_action(doc)
+                label = action['label'] if action else None
+                self.assertEqual(label, scenario['expected_core_action'])
+
+        cancelled = load_doc(self.fixture_path(self.lifecycle['cancelled-open']['fixture']))
+        schema, _ = oa.schema_org(cancelled)
+        self.assertNotIn('potentialAction', schema)
+        js, _ = oa.jscalendar(cancelled)
+        self.assertNotIn('registration', js['links'])
+
+        postponed = load_doc(self.fixture_path(self.lifecycle['postponed-open']['fixture']))
+        schema, _ = oa.schema_org(postponed)
+        self.assertNotIn('potentialAction', schema)
+        self.assertIsNone(oa.jscalendar(postponed)[0])
+
+        rescheduled = load_doc(self.fixture_path(self.lifecycle['rescheduled-with-prior-start']['fixture']))
+        self.assertEqual(rescheduled['previous_starts_at'], ['2027-06-12T18:00:00+08:00'])
+        schema, _ = oa.schema_org(rescheduled)
+        self.assertEqual(schema['previousStartDate'], rescheduled['previous_starts_at'])
+
+        past = load_doc(self.fixture_path(self.lifecycle['past-date-only-scheduled']['fixture']))
+        self.assertEqual(past['status'], 'scheduled')
+        self.assertTrue(oa.DATE_RE.fullmatch(past['starts_at']))
+        self.assertLess(past['ends_at'], self.reference_now[:10])
+        self.assertIsNone(oa.jscalendar(past)[0])
+        self.assertEqual(past['registration']['status'], 'open')
+
+        date_only = load_doc(self.fixture_path(self.lifecycle['date-only-unknown-hours-open']['fixture']))
+        self.assertTrue(oa.DATE_RE.fullmatch(date_only['starts_at']))
+        self.assertIsNone(oa.jscalendar(date_only)[0])
+        schema, _ = oa.schema_org(date_only)
+        self.assertEqual(schema['startDate'], date_only['starts_at'])
+        self.assertEqual(schema['endDate'], date_only['ends_at'])
+        self.assertEqual(oa.registration_action(date_only)['label'], 'Register')
+
+        venue = load_doc(self.fixture_path(self.lifecycle['venue-tba-open']['fixture']))
+        self.assertEqual(venue['location']['physical']['status'], 'to_be_announced')
+        self.assertNotIn('name', venue['location']['physical'])
+
+    def test_freshness_scenarios(self):
+        self.assertEqual(
+            set(self.freshness),
+            {'stale-ticket-info', 'feed-item-disappeared', 'content-changed-timestamp-not-advanced'},
+        )
+        stale = load_doc(self.fixture_path(self.freshness['stale-ticket-info']['fixture']))
+        oa.validate(stale)
+        ticket = stale['tickets'][0]
+        self.assertLess(oa.parse_stamp(ticket['sales_end']), oa.parse_stamp(self.reference_now))
+        schema, _ = oa.schema_org(stale)
+        self.assertEqual(schema['offers'][0]['availability'], 'https://schema.org/LimitedAvailability')
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
