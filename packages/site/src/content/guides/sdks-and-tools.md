@@ -105,7 +105,7 @@ const result = await refreshOpenAjang(saved.provenance.documentUrl, {
 });
 ```
 
-`refreshOpenAjang` sends conditional headers on the first request and returns an `outcome`: `updated` (a valid `200` candidate), `unchanged` (`304`), `not_found` (`404`), `gone` (`410`) or `failed` (invalid response, HTTP error, network failure or security rejection). The resolver does not store events or verify source continuity. Your app checks an `updated` candidate before replacing a saved event, and owns storage, removal and notification. [Store and refresh events](/docs/store-and-refresh-events/) covers what to do with each outcome, and [Resolve and import a URL](/docs/resolve-and-import-a-url/) covers import.
+`refreshOpenAjang` sends conditional headers on the first request and returns an `outcome`: `updated` (a valid `200` candidate), `unchanged` (`304`), `not_found` (`404`), `gone` (`410`) or `failed` (invalid response, HTTP error, network failure or security rejection). The resolver does not store events, cache responses or verify source continuity. Your app checks an `updated` candidate before replacing a saved event, and owns storage, removal and notification. [Store and refresh events](/docs/store-and-refresh-events/) covers what to do with each outcome, and [Resolve and import a URL](/docs/resolve-and-import-a-url/) covers import.
 
 #### Security and runtime limits
 
