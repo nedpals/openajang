@@ -42,7 +42,8 @@ test('static export is deterministic and labels registration as published', () =
   assert.match(html, /Registration details/);
   assert.doesNotMatch(html, />Register</);
   assert.match(html, /Ticket details/);
-  assert.match(html, / · available/);
+  assert.match(html, / · availability as published: available/);
+  assert.doesNotMatch(html, / · available/);
 });
 
 test('cancelled, postponed and completed static pages hide unqualified registration and purchase prompts', () => {
@@ -58,13 +59,22 @@ test('cancelled, postponed and completed static pages hide unqualified registrat
       /href="https:\/\/community\.example\.org\/events\/build-night-2026-11\/register"/,
     );
     assert.doesNotMatch(html, /· available/);
-    assert.doesNotMatch(html, /Ticket details/);
+    assert.doesNotMatch(html, /availability as published/);
+    assert.match(html, /Ticket availability labels are hidden/);
+    assert.match(html, /Ticket details/);
     assert.match(html, /Standard/);
     assert.match(html, /General admission/);
     assert.match(
       html,
       /href="https:\/\/community\.example\.org\/events\/build-night-2026-11"[^>]*>Event website<\/a>/,
     );
+    if (status === 'postponed') {
+      assert.match(html, /Was planned for \(unconfirmed\):/);
+      assert.match(html, /2026-11-14T18:00:00\+08:00 to 2026-11-14T21:00:00\+08:00/);
+      assert.doesNotMatch(html, /When:/);
+    } else {
+      assert.match(html, /When:/);
+    }
   }
 });
 
@@ -77,6 +87,7 @@ test('contextual rendering respects lifecycle, elapsed events and stale sources'
   assert.match(live, /Registration required · open/);
   assert.match(live, />Register<\/a>/);
   assert.match(live, /· available/);
+  assert.doesNotMatch(live, /availability as published/);
   assert.match(live, /Ticket details/);
 
   const expired = render(event, true, {
@@ -87,7 +98,8 @@ test('contextual rendering respects lifecycle, elapsed events and stale sources'
   assert.doesNotMatch(expired, /· open/);
   assert.doesNotMatch(expired, />Register</);
   assert.doesNotMatch(expired, /· available/);
-  assert.doesNotMatch(expired, /Ticket details/);
+  assert.match(expired, /Ticket availability labels are hidden/);
+  assert.match(expired, /Ticket details/);
   assert.match(expired, /Event website/);
   assert.match(expired, /General admission/);
 
@@ -98,7 +110,8 @@ test('contextual rendering respects lifecycle, elapsed events and stale sources'
   assert.doesNotMatch(stale, /· open/);
   assert.doesNotMatch(stale, />Register</);
   assert.doesNotMatch(stale, /· available/);
-  assert.doesNotMatch(stale, /Ticket details/);
+  assert.match(stale, /Ticket availability labels are hidden/);
+  assert.match(stale, /Ticket details/);
   assert.match(stale, /the event data is stale/);
   assert.match(stale, /Event website/);
 
@@ -121,8 +134,13 @@ test('contextual rendering respects lifecycle, elapsed events and stale sources'
     assert.doesNotMatch(html, /· open/);
     assert.doesNotMatch(html, />Register</);
     assert.doesNotMatch(html, /· available/);
-    assert.doesNotMatch(html, /Ticket details/);
+    assert.match(html, /Ticket availability labels are hidden/);
+    assert.match(html, /Ticket details/);
     assert.match(html, /Event website/);
+    if (status === 'postponed') {
+      assert.match(html, /Was planned for \(unconfirmed\):/);
+      assert.doesNotMatch(html, /When:/);
+    }
   }
 });
 

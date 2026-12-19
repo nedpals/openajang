@@ -84,7 +84,7 @@ export function render(
   context?: EventActionContext,
 ): string {
   const policy = context ? eventActionPolicy(event, context) : null;
-  const allowTicketPrompts = context
+  const allowTicketAvailability = context
     ? policy!.allowActivePrompts
     : event.status === 'scheduled' || event.status === 'rescheduled';
   const imageUrl = showImage ? safeUrl(event.image?.url) : null;
@@ -99,10 +99,12 @@ export function render(
               ? `: ${escape(ticket.price.amount)} ${escape(ticket.price.currency)}`
               : '';
             const availability =
-              allowTicketPrompts && ticket.availability
-                ? ` · ${escape(String(ticket.availability).replaceAll('_', ' '))}`
+              allowTicketAvailability && ticket.availability
+                ? context
+                  ? ` · ${escape(String(ticket.availability).replaceAll('_', ' '))}`
+                  : ` · availability as published: ${escape(String(ticket.availability).replaceAll('_', ' '))}`
                 : '';
-            const details = allowTicketPrompts ? link(ticket.url, 'Ticket details') : '';
+            const details = link(ticket.url, 'Ticket details');
             const linkText = details ? ` · ${details}` : '';
             const description = ticket.description
               ? `<p style="white-space:pre-wrap">${escape(ticket.description)}</p>`
@@ -110,9 +112,9 @@ export function render(
             return `<li>${escape(ticket.name || 'Ticket')}${price}${availability}${linkText}${description}</li>`;
           })
           .join('')}</ul>${
-          allowTicketPrompts
+          allowTicketAvailability
             ? ''
-            : `<p>Ticket booking links and status labels are hidden because ${escape(hiddenCause(event, context))}.</p>`
+            : `<p>Ticket availability labels are hidden because ${escape(hiddenCause(event, context))}.</p>`
         }`
       : '';
   const location = event.location || {};
@@ -148,6 +150,7 @@ export function render(
       (event.ends_at ? ` to ${escape(event.ends_at)}` : '') +
       (/^\d{4}-\d\d-\d\d$/.test(event.starts_at) ? ' (time not specified)' : '')
     : 'Date to be announced';
+  const whenLabel = event.status === 'postponed' ? 'Was planned for (unconfirmed)' : 'When';
   const reg = registrationText(event.registration, event, context);
-  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? `<p style="white-space:pre-wrap">${escape(event.description)}</p>` : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${escape(event.status_note)}` : ''}</p><p><strong>When:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p><p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? `<p>${escape(physical.instructions)}</p>` : ''}${virtual.instructions && location.type !== 'physical' ? `<p>${escape(virtual.instructions)}</p>` : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
+  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? `<p style="white-space:pre-wrap">${escape(event.description)}</p>` : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${escape(event.status_note)}` : ''}</p><p><strong>${whenLabel}:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p><p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? `<p>${escape(physical.instructions)}</p>` : ''}${virtual.instructions && location.type !== 'physical' ? `<p>${escape(virtual.instructions)}</p>` : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
 }
