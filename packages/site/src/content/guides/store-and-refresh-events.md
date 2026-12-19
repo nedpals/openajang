@@ -138,7 +138,7 @@ The classification is guidance for your app, not a new event field. Precision re
 
 ## Decision scenarios
 
-These scenarios match the local fixtures in `tests/fixtures/consumer/`. They record application expectations, not live availability or independent interoperability evidence.
+Expected behavior for common refresh situations.
 
 | Scenario | Stored behavior |
 | --- | --- |
