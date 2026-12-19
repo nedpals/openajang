@@ -68,5 +68,8 @@
   {"name":"blank title with BOM","valid":false,"changes":{"title":"\ufeff"}},
   {"name":"blank title with ASCII information separator","valid":false,"changes":{"title":"\u001c"}},
   {"name":"blank title with shared blank set","valid":false,"changes":{"title":" \t\n\u000b\f\r\u001c\u001d\u001e\u001f\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"}},
-  {"name":"visible title with NEL and BOM","valid":true,"changes":{"title":"\u0085Build Night\ufeff"}}
+  {"name":"visible title with NEL and BOM","valid":true,"changes":{"title":"\u0085Build Night\ufeff"}},
+  {"name":"URL invalid UTF-8 percent escape in host","valid":false,"changes":{"url":"https://example%ff.org/event"}},
+  {"name":"URL incomplete UTF-8 percent escape in host","valid":false,"changes":{"url":"https://example%C3.org/event"}},
+  {"name":"URL invalid UTF-8 surrogate escape in host","valid":false,"changes":{"url":"https://example%ED%A0%80.org/event"}}
 ]
