@@ -249,7 +249,7 @@ OpenAjang provides no mapping to or from Open Evnt or OpenTechEvents. Whether to
 
 ## What has not been shown yet
 
-You can help test the specification by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into an independent tool.
+The specification is implementable, with a validator, examples, and conversion adapters in the repository. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into an independent tool.
 
 ## Related
 
