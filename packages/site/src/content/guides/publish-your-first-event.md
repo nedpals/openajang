@@ -29,6 +29,8 @@ Every document needs these fields ([Spec §3.2](/spec/#32-core-properties)):
 | `organizer` | An object with at least a `name` ([§6.1](/spec/#61-party-objects)). |
 | `updated_at` | The date and time you last made a real change to the event information ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). |
 
+A known date and a known attendance mode are required by design in 0.1. If the date or the physical, virtual or hybrid mode is not decided yet, wait before publishing. Date-only announcements, an unannounced physical venue, a postponed start and date envelopes are supported ([§1.2](/spec/#12-publication-threshold-for-01), [which incomplete announcements are supported](/docs/why-openajang/#what-incomplete-announcements-are-supported)).
+
 Most organizers also add `registration`, which points to the form or ticket page you already use (Google Forms, a ticketing service, your own page). OpenAjang only links to it; it does not submit registrations or read responses. If you leave `registration` out, apps treat registration details as not published. They do not read it as "no registration needed" ([§7.1](/spec/#71-registration)).
 
 Leave out any optional field you do not know. No core property accepts `null`, and unknown optional values should be omitted instead of filled with empty strings or placeholders such as `"TBA"` ([§3](/spec/#3-document-and-authoring-rules)). Put only public information in the file: no attendee details, private contacts, passwords, personalized ticket links or private meeting links ([§10](/spec/#10-security-and-operational-requirements)).

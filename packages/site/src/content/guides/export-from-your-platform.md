@@ -7,6 +7,8 @@ order: 1
 
 Adding OpenAjang export to an event platform gives every hosted event a public, machine-readable document linked directly from its event page. Attendees can paste the page URL into compatible calendar apps or directories, which discover the document and refresh updates automatically.
 
+Exporting from the records you already store also moves semantic mapping decisions into one place. Your platform maps publication status, uncertainty, registration and stable identity to one public announcement contract, and downstream readers do not each invent their own mapping from your records. Whether that reduces integration effort compared with another format is a goal to evaluate, not a proven result. Some choices still belong to your product, such as distinguishing unpublished clock times from a midnight instant or an attendance mode that is not yet decided.
+
 ## What changes in your product
 
 Your platform keeps doing what it does now. Organizers still create and edit events in your dashboard, attendees still register through your forms or checkout, and you still own the attendee list. OpenAjang adds one public output per event: a JSON document at a stable URL, plus a `<link>` in the event page's `<head>` that points to it.
@@ -52,7 +54,7 @@ Map your database records to the document's public fields ([spec §3 to §7](/sp
 
 Leave out any optional field you have no value for. Do not write `null`, an empty string, an empty array or a placeholder; no core property accepts `null`, and published core arrays must be nonempty ([§3](/spec/#3-document-and-authoring-rules)). The required fields are `$schema`, `type`, `url`, `title`, `status`, `starts_at`, `location`, `organizer` and `updated_at`.
 
-Do not export draft or private events. The format describes one public event listing ([§1](/spec/#1-purpose-and-scope)).
+Do not export draft or private events. The format describes one public event listing ([§1](/spec/#1-purpose-and-scope)). Records without a known calendar date or a known attendance mode are outside 0.1 as well. Keep them unpublished in OpenAjang until those facts exist instead of inventing midnight, a placeholder date or a guessed `location.type`. Date-only records and physical events with `physical.status: "to_be_announced"` are supported ([§1.2](/spec/#12-publication-threshold-for-01)).
 
 ### What a platform might emit
 
@@ -205,7 +207,7 @@ Following the standard [`<link rel="alternate">`](https://developer.mozilla.org/
 - The `href` must return JSON directly. Pointing it at another HTML page does not work; recursive discovery is forbidden.
 - The document's `url` should equal the page's final URL, or the page's canonical link, after the normalization in §8.2. A mismatch produces a relationship warning. Discovery does not treat `http` and `https` as equal or strip trailing slashes, so emit `url` in exactly the form your pages are served at.
 
-Add discovery links only to pages you control ([PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md)). For a platform, that is the event pages you serve.
+Add discovery links only to pages you control ([PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md)). For a platform, that is the event pages you serve. That link establishes a source relationship for the linked document, including when the JSON is on another origin, but it does not verify organizer identity. Keep the event page origin and document origin distinct in provenance; [Resolve and import a URL](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification) defines the trust labels.
 
 ## Map organizer actions to lifecycle changes
 

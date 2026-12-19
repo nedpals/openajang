@@ -22,6 +22,7 @@ What the format supports:
 What it leaves out:
 
 - Repeat rules ("every second Thursday") that expand into dates, weekly opening hours, exceptions to those hours, and session-by-session programs are outside the core ([Spec §1](/spec/#1-purpose-and-scope), [§4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)). The top-level `schedule` property is reserved and must be absent ([Spec §3](/spec/#3-document-and-authoring-rules)). Describe hours and daily schedules in `description` or `instructions` instead.
+- A date range and an attendance mode are still required. An edition announced before its dates or physical, virtual or hybrid mode are known waits until those facts exist ([Spec §1.2](/spec/#12-publication-threshold-for-01), [which incomplete announcements are supported](/docs/why-openajang/#what-incomplete-announcements-are-supported)). Date-only envelopes, unannounced physical venues, postponed starts and precision refinements remain supported.
 
 In practice, you or the tool you publish with write a document for each meeting or edition. OpenAjang does not include a tool that turns a repeat rule into documents. You can copy last month's file and change the fields for the next meeting, as the first example shows.
 
