@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "type": "event",
+  "url": "https://example.org/events/next-year-conference",
+  "title": "Next Year Conference",
+  "status": "scheduled",
+  "organizer": { "name": "Example Community" },
+  "location": {
+    "type": "physical",
+    "physical": { "name": "Example Hall" }
+  },
+  "updated_at": "2026-12-01T09:00:00Z"
+}

@@ -1,0 +1,83 @@
+{
+  "description": "0.1 announcement representability decision matrix (#42). Supported rows point to minimal valid fixtures; unsupported rows name rejected fixtures and the reason no valid document exists.",
+  "scenarios": [
+    {
+      "id": "date-known-hours-unpublished",
+      "decision": "supported",
+      "fixture": "supported/date-only.openajang.json",
+      "kind": "date-only",
+      "summary": "A known calendar date with unpublished clock times.",
+      "consumer_display": "Show the date and say exact hours are not published. Do not imply midnight, all-day attendance or a calendar block.",
+      "consumer_action": "Registration and lifecycle behavior follow status and freshness; date-only certainty alone does not forbid an otherwise valid action."
+    },
+    {
+      "id": "conference-next-year-exact-dates-unknown",
+      "decision": "unsupported",
+      "fixtures": [
+        "unsupported/unknown-date-missing-starts-at.openajang.json",
+        "unsupported/unknown-date-placeholder.openajang.json",
+        "unsupported/unknown-date-partial.openajang.json"
+      ],
+      "reason": "starts_at is required as a full calendar date or offset-bearing date-time. 0.1 defines no unknown-date, partial-date or generic draft state."
+    },
+    {
+      "id": "time-date-unknown-after-postponement",
+      "decision": "supported",
+      "fixture": "supported/postponed.openajang.json",
+      "kind": "postponed",
+      "summary": "A postponed event keeps its last scheduled start until a replacement is confirmed.",
+      "consumer_display": "Label the retained start as the last scheduled start and not confirmed attendance. Show status_note if present.",
+      "consumer_action": "Suppress registration and purchase encouragement while postponed. Do not export the retained start as confirmed calendar attendance."
+    },
+    {
+      "id": "physical-event-venue-tba",
+      "decision": "supported",
+      "fixture": "supported/physical-venue-tba.openajang.json",
+      "kind": "physical-to-be-announced",
+      "summary": "A physical event whose venue is not yet announced, with any known area.",
+      "consumer_display": "Show the venue as to be announced with the known area. Do not put TBA in a venue name slot or invent a location from a city.",
+      "consumer_action": "Venue certainty is separate from event lifecycle; actions follow status and freshness."
+    },
+    {
+      "id": "attendance-mode-undecided",
+      "decision": "unsupported",
+      "fixtures": [
+        "unsupported/undecided-mode-missing-location.openajang.json",
+        "unsupported/undecided-mode-unknown-type.openajang.json"
+      ],
+      "reason": "location.type is required as physical, virtual or hybrid. A confirmed attendance mode is required before publication; there is no undecided or draft location state."
+    },
+    {
+      "id": "multi-day-exhibition-varying-hours",
+      "decision": "supported",
+      "fixture": "supported/date-envelope.openajang.json",
+      "kind": "date-envelope",
+      "summary": "A date envelope whose visiting hours vary by day and are described in text.",
+      "consumer_display": "Show the inclusive start and end dates and keep the hours text visible. Do not infer continuous occupancy, activity every day or opening hours.",
+      "consumer_action": "Calendar export must decline rather than invent midnight or an all-day block. Actions follow lifecycle and freshness."
+    },
+    {
+      "id": "reschedule-vs-precision-improvement",
+      "decision": "supported",
+      "fixture": "supported/precision-refinement.openajang.json",
+      "kind": "precision-refinement",
+      "prior_date_only": {
+        "starts_at": "2027-05-15",
+        "ends_at": "2027-05-15"
+      },
+      "summary": "Adding unpublished clock times on an unchanged date is an information update, not automatically a reschedule.",
+      "consumer_display": "Show the newly published time and update the listing without a Rescheduled banner. Do not sort or invent previous starts.",
+      "consumer_action": "Keep status scheduled; previous_starts_at is not required or implied by a precision refinement. Advance updated_at because the added time is material."
+    },
+    {
+      "id": "new-edition-of-recurring-event",
+      "decision": "supported",
+      "fixture": "supported/annual-edition.openajang.json",
+      "kind": "new-edition",
+      "previous_edition_id": "https://example.org/conf/2026",
+      "summary": "A new annual edition has a new Event ID even when the homepage URL is reused; series only groups listings.",
+      "consumer_display": "Keep the old edition and the new edition separate. Do not replace the saved old edition with the new ID.",
+      "consumer_action": "A changed effective Event ID is an identity conflict, not an update to the saved event. series does not imply recurrence or admission coverage."
+    }
+  ]
+}

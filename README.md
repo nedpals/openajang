@@ -186,9 +186,18 @@ may find it easier to maintain one small, prescribed event document with direct
 registration fields and a predictable URL-import contract. It chooses one shape
 for common information and keeps specialized features outside the core.
 
-That does not mean existing standards cannot be handwritten, or that a Schema.org
-profile could never meet the same need. A simpler authoring experience is a design
-goal that needs testing with organizers, not a proven adoption advantage.
+OpenAjang models public event announcements rather than calendar commitments. An
+announcement can publish a known date before clock times are set, a physical venue
+that is still to be announced, or a postponed event that retains its last scheduled
+start without calling it confirmed attendance. The 0.1 core deliberately requires a
+known calendar date and a known attendance mode. Announcements whose dates or
+attendance mode are not yet known stay outside the format, with no draft or
+placeholder state ([SPEC §1.2](SPEC.md#12-publication-threshold-for-01), [representability guide](https://openajang.nedpals.xyz/docs/why-openajang/#what-incomplete-announcements-are-supported)).
+
+Existing standards can represent many of the same facts. OpenAjang fixes the
+shape of the common fields to reduce the decisions authors and integrators have
+to make. How much work this saves remains a hypothesis to test with organizers
+and developers.
 
 OpenAjang can be the editable source for generated Schema.org markup, supported
 JSCalendar outputs, and single-event iCalendar files. Services read OpenAjang directly; they do not need to convert

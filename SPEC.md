@@ -53,6 +53,22 @@ Publishers MUST NOT depend on extensions to correct a false core assertion.
 Consumers MUST NOT infer eligibility, continuous occupancy, universal ticket
 coverage, or a final payable price from missing information.
 
+### 1.2 Publication threshold for 0.1
+
+The 0.1 public announcement contract requires a known calendar date and a known
+attendance mode. `starts_at` is required as a full date or an offset-bearing
+date-time, and `location.type` is required as `physical`, `virtual`, or `hybrid`.
+Announcements with no known date, an undecided attendance mode, or a generic draft
+state are outside this version. Use of extensions does not create those states.
+
+The format still supports the uncertainty it represents directly: date-only values
+with unpublished clock times, an unannounced physical venue, a postponed event
+that retains its last scheduled start, a multi-day date envelope, a precision
+refinement that adds clock times without turning into a reschedule, and new
+editions with distinct Event IDs and an optional `series`. These describe how
+much information is published. Event `status` remains separate from information
+certainty.
+
 ## 2. Terminology
 
 - **Event URL:** the public human-facing HTTP(S) page in `url`.
