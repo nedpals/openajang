@@ -23,7 +23,7 @@ Those choices are:
 
 A calendar entry usually commits to an interval, while an announcement can publish what is known today and leave the rest unstated. Calendar formats can carry that information too. OpenAjang differs in asking for a small, fixed set of authoring and reading decisions.
 
-The fixed shape aims to reduce the number of decisions authors and developers make. Whether it actually saves effort needs testing with organizers and developers.
+The fixed shape is meant to reduce the decisions authors and developers make. That has not yet been tested with organizers.
 
 The registration fields look like this in a document:
 
@@ -67,7 +67,7 @@ A known calendar date and a known attendance mode give a consumer enough to pres
 | Reschedule versus precision improvement | Supported: adding clock times on an unchanged date is an information update. Status stays `scheduled` and `previous_starts_at` is not required ([minimal example](#precision-refinement-on-an-unchanged-date)). | Show the published time without a Rescheduled banner. Advance `updated_at` because the added time is material. |
 | New edition of a recurring event | Supported: a new edition gets a distinct `id`; optional `series` only groups listings ([minimal example](#new-annual-edition)). | Keep the old and new editions separate. A changed Event ID is not an update to the saved event. |
 
-Extension removal does not change any supported row. The core dates, location fields and text remain truthful on their own, and consumers that ignore extensions need no extra handling ([Spec §9](/spec/#9-extensions-versions-and-conformance)). [Display an imported event](/docs/display-an-imported-event/#consumer-action-policy-matrix) covers the app action and fallback rules in more detail. Local boundary fixtures for these cases live in `tests/fixtures/representability/`.
+Extension removal does not change any supported row ([Spec §9](/spec/#9-extensions-versions-and-conformance)). [Display an imported event](/docs/display-an-imported-event/#consumer-action-policy-matrix) covers the app action and fallback rules in more detail.
 
 ### Date known, hours unpublished
 
