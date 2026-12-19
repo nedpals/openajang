@@ -75,9 +75,7 @@ rebinding protection, isolation, moderation, and notification behavior.
 Source trust labels are application metadata, not event fields. Validity, a
 source-linked relationship and organizer verification are separate decisions, and
 `@openajang/resolver` does not store events or verify continuity between revisions.
-The site guides cover provenance, saved-event refresh and change notification;
-`tests/test_consumer_contract.py` and `tests/fixtures/` hold local boundary and
-decision-scenario fixtures rather than live interoperability evidence.
+The site guides cover provenance, saved-event refresh and change notification.
 
 ## Publish the specification
 
