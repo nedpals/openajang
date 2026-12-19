@@ -112,6 +112,57 @@ For a directory, [§10](/spec/#10-security-and-operational-requirements) also na
 
 Control of a host establishes where an assertion came from, not who the organizer is ([§2](/spec/#2-terminology)). A document that validates is not thereby included, endorsed, verified or live inventory ([§10](/spec/#10-security-and-operational-requirements)).
 
+## Source relationship and organizer verification
+
+Validity, source relationship and organizer identity are separate questions. A document can be valid without being linked from its declared Event URL, and a source-linked document still does not prove who organized the event.
+
+| Concept | What it establishes | What it does not establish |
+| --- | --- | --- |
+| Document validity | The JSON passes schema and procedural checks. | A source relationship, organizer identity or live availability. |
+| Source relationship (source-linked) | The declared Event URL or a previously followed source intentionally points to the document, through an HTML alternate link, a controlled redirect or confirmed continuity. | Organizer identity. |
+| Organizer verification | Optional directory-specific evidence connects the publishing party to the real-world organizer. | A universal status or a fact implied by JSON alone. |
+
+Keep these labels in your source metadata, not as OpenAjang event fields. An **unverified source** is a valid document with no established relationship to the claimed Event URL. A **source-linked** document has relationship evidence, which you should reassess if the page, redirect or discovery link changes. **Organizer verified** requires additional directory policy evidence and should state what was checked. No central account, signature or mandatory organizer field is involved ([Spec §2](/spec/#2-terminology), [§10](/spec/#10-security-and-operational-requirements)).
+
+### Direct imports and source binding
+
+A direct JSON import does not need the declared Event URL to link back. Accept it visibly as an unverified source rather than rejecting static-hosted or community events. Show the Document URL host as the source and say the link to the declared Event page is unverified, as described in [Source attribution](/docs/display-an-imported-event/#source-attribution).
+
+Bind the saved event to the source the user chose: keep the supplied URL and Document URL origin as its followed source. A later same-ID document from another origin is a separate claim, not an automatic update. [Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts) covers how to retain and resolve that conflict.
+
+When discovery starts from HTML, an explicit typed head link on the event page is evidence of a source relationship even when the linked JSON lives on another origin. Keep both origins and record which page linked to which document. The link does not prove organizer identity, and a relationship warning still matters.
+
+### Migrations and continuity evidence
+
+The Event ID survives path moves, host moves and migrations, so a migration keeps the same effective Event ID ([Spec §5.1](/spec/#51-identity)). A matching ID alone is not evidence that a new source continues the old one. Evidence that supports switching the followed source includes:
+
+- A redirect from the old URL, within your redirect limit, pointing to the new URL.
+- A changed representation controlled by the previous source that confirms the new location.
+- For a retained HTML Event URL, rediscovery from the page you already follow finding a changed alternate link with the same Event ID while the page's source relationship still holds.
+
+Record the previous source, the confirming URL or response, the new source, its time and the outcome. Keep the same ID and the provenance history. If the old source is unreachable and no continuity evidence exists, keep the claim as a visible conflict. When introducing `id` to a previously id-less event, use the previous effective Event URL, not a fresh UUID ([Spec §5.1](/spec/#51-identity)).
+
+### Feed provenance stays separate
+
+A directory feed or publisher feed is discovery provenance. Record the feed URL, entry `id`, entry `updated` and retrieval time separately from the Document URL, Document origin and Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). A feed entry or copied ID does not authenticate the linked document or prove organizer authority. The saved event binds to the document source it followed, keeps refreshing that source directly, and keeps the feed record as its discovery history. If a feed later points the same Event ID at another origin, require continuity from the previously followed source before switching.
+
+### Conflicting claims
+
+Two documents with the same effective Event ID from different sources are not automatically revisions of one event. Keep both claims with their provenance and do not silently overwrite an established source, especially when registration or ticket URLs differ. Record the conflict, keep the competing claim for review, and require continuity from the previously followed source before switching. If a user explicitly chooses another direct import, keep that new binding visible and preserve the earlier record and conflict history ([Spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh)).
+
+### Worked source-trust scenarios
+
+| Scenario | Source relationship evidence | Organizer identity | Consumer decision |
+| --- | --- | --- | --- |
+| Legitimate same-site static publisher | The event page carries a typed alternate link to a same-origin JSON document and the document's `url` matches the page. | Directory policy; same-site hosting does not prove the organizer. | Accept as source-linked and record the same-origin binding. Show the source host; do not show an organizer-verified badge from validity alone. |
+| Cross-origin JSON linked from the organizer page | The event page's head link explicitly points to JSON on another origin, and the document's `url` matches the page. | Directory policy; the link verifies the publishing relationship only. | Accept as source-linked, retain both origins, and report any relationship warning. Do not reject valid cross-origin JSON just because origins differ. |
+| Direct import for a third-party Event URL without endorsement | The user supplied a JSON URL; the declared Event URL has no link back to that document. | Unverified; matching IDs and validation prove nothing about the organizer. | Accept visibly as an unverified source, show the Document URL host, mark the link to the Event URL unverified, and bind the saved event to the followed document source. |
+| Unauthorized same-ID copy with an altered registration URL | No continuity from the previously followed source; the copy only reuses the Event ID. | Unverified; the copy does not inherit authority. | Do not overwrite the established registration URL or event. Retain the previous representation and provenance, quarantine the competing claim, and require continuity from the previous source before switching. |
+| Host or path migration with demonstrable continuity | A redirect or changed representation controlled by the previous source confirms the new location while preserving the Event ID. | Still directory policy; continuity is not organizer verification. | Accept the replacement after checking the same ID and continuity. Record redirect and verification history and keep old provenance. |
+| Directory or publisher feed listing | A feed entry links to the document, but the feed itself grants no authority over the document. | Feed listing establishes neither relationship authority nor organizer identity. | Store feed provenance separately, resolve the linked document under its own rules, and bind the saved event to the followed document source. |
+
+All retrieval and verification still treat every source as untrusted and apply the security rules below.
+
 ## Report relationship warnings
 
 After you have a document, compare its declared `url` with the page you started from. What the spec asks for depends on how you got there ([§8.2](/spec/#82-html-discovery)).
@@ -119,7 +170,7 @@ After you have a document, compare its declared `url` with the page you started 
 - Discovery started from HTML. The document's `url` should equal the final HTML URL under the comparison rules above, or an unambiguous head canonical link resolved by the same rules. If it does not, report a relationship warning. Do not silently present the result as officially endorsed by that page.
 - The URL was direct JSON. `url` is the human page the document declares and need not equal the Document URL. Cross-origin JSON is allowed when it is explicitly linked. A direct document's claim to another site does not establish authority over that site.
 
-A warning is a result your app shows or records. The spec does not say the import must fail on one.
+A warning is a result your app shows or records. The spec does not say the import must fail on one. A source-linked result and a relationship warning are separate labels: the warning records a mismatch, while source linkage requires the relationship evidence described above ([Spec §8.2](/spec/#82-html-discovery)).
 
 ## Security requirements for a network-facing resolver
 
@@ -169,6 +220,11 @@ The repository's Python helper for HTML discovery is bounded and reads explicit 
 | Omit ambient cookies and credentials, and isolate retrieval from internal networks (must). | [§10](/spec/#10-security-and-operational-requirements) |
 | Configure redirect, timeout, compressed and decompressed byte limits. Use a bounded HTML scan limit. A 1 MiB JSON limit is recommended. | [§10](/spec/#10-security-and-operational-requirements) |
 | Record supplied URL, final Event URL, Document URL, retrieval time and declared Event URL. Directories also keep source host and redirect or verification history. | [§10](/spec/#10-security-and-operational-requirements) |
+| Keep validity, source relationship and organizer verification separate in provenance and UI copy. | [§2](/spec/#2-terminology), [§10](/spec/#10-security-and-operational-requirements) |
+| Accept direct unverified imports visibly, bind the saved event to the followed source, and require continuity from that source before switching. | [§8.3](/spec/#83-redirects-caching-and-refresh) |
+| Treat a same-ID document from another source as a conflict, not an automatic replacement. | [§5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh) |
+| Keep feed discovery provenance separate from document source provenance. | [Feeds §2](/feeds/#2-refresh-identity-and-source-provenance) |
+| Apply retrieval security to every verification and migration fetch. | [§10](/spec/#10-security-and-operational-requirements) |
 
 ## Next
 

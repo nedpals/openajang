@@ -23,7 +23,9 @@ The document's [effective Event ID](/spec/#2-terminology) is its `id` if it has 
 
 ### Keep directory provenance separate
 
-Record that an event reached you through this directory, and record separately where the document was retrieved from. A directory's link, or an ID copied into its feed, does not prove the organizer authorized the listing. If the Event URL does not establish the document link, report the authority as unverified according to your own policy. A conflicting source must not silently overwrite an event you already know ([§2](/feeds/#2-refresh-identity-and-source-provenance), [spec §5.1](/spec/#51-identity)).
+Record that an event reached you through this directory: the feed URL, entry `id`, entry `updated` and retrieval time belong in feed provenance fields. Keep them separate from the Document URL and its origin, the Event URL, and the source relationship record ([§2 Refresh, identity, and source provenance](/feeds/#2-refresh-identity-and-source-provenance)). A directory's link, a publisher feed entry or an ID copied into a feed does not prove the organizer authorized the listing or grant authority over the document.
+
+Apply the same labels as direct imports: validity, source-linked relationship and organizer verification are separate ([Resolve and import a URL](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)). If the Event URL or a previously followed source does not establish the document link, report the relationship as unverified according to your own policy. A conflicting source, including another document with the same effective Event ID, must not silently overwrite an event you already know or change its saved registration URL. Keep the saved event bound to the document source it followed, record the competing claim, and require continuity from the previous source before switching ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts), [spec §5.1](/spec/#51-identity)).
 
 ### Take structured facts from the document
 
