@@ -457,6 +457,11 @@ test('registration policy suppresses elapsed events and registration windows', (
   const notYetOpen = eventActionPolicy(contradictory, { now: new Date('2026-11-02T00:00:00Z'), freshness: 'fresh' });
   assert.strictEqual(notYetOpen.action, null);
   assert.strictEqual(notYetOpen.displayState, 'suppressed');
+  delete contradictory.registration.opens_at;
+  contradictory.registration.closes_at = '2026-11-01T00:00:00+08:00';
+  const expiredNotYetOpen = eventActionPolicy(contradictory, { now: new Date('2026-11-02T00:00:00Z'), freshness: 'fresh' });
+  assert.strictEqual(expiredNotYetOpen.action, null);
+  assert.strictEqual(expiredNotYetOpen.displayState, 'suppressed');
 
   const invalidWindow: any = baseline();
   invalidWindow.registration.opens_at = '2026-11-10T00:00:00Z';
