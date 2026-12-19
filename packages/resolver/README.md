@@ -23,11 +23,56 @@ The package runs in Node.js 22 and newer, Deno, Bun, Cloudflare Workers, and bro
 - `@openajang/resolver/fetch` always uses the Fetch transport.
 
 ```ts
-import { resolveOpenAjang, createNodeTransport } from '@openajang/resolver/node';
+import { resolveOpenAjang, refreshOpenAjang, createNodeTransport } from '@openajang/resolver/node';
 import { createFetchTransport } from '@openajang/resolver/fetch';
 ```
 
 Both transports accept an optional `dnsLookup` for pre-flight checks. `ResolverOptions.transport` replaces the transport entirely, and `ResolverOptions.validateRedirect` adds a caller check to every redirect.
+
+## Refresh a saved event
+
+Each resolution exposes HTTP validators for the final JSON response in `provenance.validators`. The validators belong to `provenance.documentUrl`. When HTML discovery found the document, the HTML page validators are ignored.
+
+```ts
+import { resolveOpenAjang, refreshOpenAjang } from '@openajang/resolver';
+
+const saved = await resolveOpenAjang(eventPageOrDocumentUrl);
+const stored = {
+  event: saved.event,
+  provenance: saved.provenance,
+  validators: saved.provenance.validators
+};
+
+const result = await refreshOpenAjang(stored.provenance.documentUrl, {
+  validators: stored.validators
+});
+
+switch (result.outcome) {
+  case 'updated':
+    // result.status is 200. Validate source/ID continuity before replacing stored.event.
+    // Store result.event and result.provenance. Its validators replace the old ones.
+    break;
+  case 'unchanged':
+    // result.status is 304. Keep the stored event; retain result.provenance.validators.
+    break;
+  case 'not_found':
+    // result.status is 404. Consider rediscovery from the saved HTML Event URL.
+    break;
+  case 'gone':
+    // result.status is 410. Apply your removal policy; this is not a cancellation.
+    break;
+  case 'failed':
+    // Keep the last valid event and stored validators. Inspect result.reason,
+    // result.message, result.status, and result.diagnostics when present.
+    break;
+}
+```
+
+`refreshOpenAjang` returns typed outcomes for a valid `200`, `304`, `404`, `410`, and failures such as an invalid `200`, an unsupported media type, HTTP errors, network failures, or security rejections. A failed outcome includes a typed `reason`, a serializable `errorName` and `message`, and schema `diagnostics` when validation failed. `provenance.validators` always contains the validators to retain: new response validators after a valid `200`, merged validators after `304`, and the supplied validators after `404`, `410`, or a failure.
+
+Conditional headers (`If-None-Match` and `If-Modified-Since`) are sent only on the first request to the stored Document URL. If that URL redirects, redirect targets do not receive the validators. A `304` is accepted only when conditional headers were actually sent; an unsolicited `304` returns a failed outcome. Valid ETags, including weak tags, are preserved exactly. Malformed ETags such as `*` from a response or from stored validators are discarded and never sent as `If-None-Match`.
+
+The resolver still does not store events or check identity and source continuity. Your application keeps the last valid event, compares Event IDs and provenance, and decides whether to accept a replacement. Rediscovery after `404` or a provenance change is a separate `resolveOpenAjang(eventPageUrl)` call using the same safety rules.
 
 ## SSRF protection differs by runtime
 
@@ -37,7 +82,7 @@ The Node transport also resolves DNS, rejects every non-public answer, pins the 
 
 The Fetch transport sends `credentials: 'omit'`, so ambient cookies are not attached. It cannot inspect the connected address or pin DNS. When you pass a `dnsLookup`, it checks every answer before the request, but a time-of-check/time-of-use window remains. On runtimes with platform egress controls, such as Cloudflare Workers, the platform is responsible for blocking private network access. Do not treat the Fetch transport as equivalent to the Node transport for untrusted destinations.
 
-Network failures are not normalized across transports. Node passes through its native error, while the Fetch transport throws `ResolverDiscoveryError` for connection and stream failures.
+Network failures are not normalized across transports. Node passes through its native error, while the Fetch transport throws `ResolverDiscoveryError` for connection and stream failures. `refreshOpenAjang` turns transport failures into its failed outcome.
 
 `allowPrivateIps` permits private destinations and should only be used in trusted environments. Browser clients also need the remote host to allow cross-origin reads, and browsers cannot follow redirects with `redirect: 'manual'`. A redirect in a browser context returns a clear error, so resolve those URLs on a server.
 
@@ -50,5 +95,3 @@ HTML discovery uses an HTML5 parser and reads links the parser places in the doc
 Raw `href` values are validated before URL resolution and normalization. Credential-bearing links, malformed percent escapes, raw whitespace, extra-slash network paths, and malformed URLs are rejected. Discovery resolution and normalization use WHATWG URL serialization, so encoded dot segments such as `%2e%2e` resolve like `..` and match the URL the transport requests. The local Python discovery helper uses html5lib for the same HTML5 head parsing and mirrors encoded-dot path normalization, while host and IDNA URL parsing stay with the resolver's URL constructor.
 
 Provenance distinguishes `suppliedUrl` (the caller's input string), `finalFetchedUrl` (the serialized URL actually requested after redirects), `documentUrl` (the retrieved JSON endpoint), and `declaredEventUrl` (the event page URL claimed by the document). For direct JSON, the fetched and document URLs are the same. A declared URL does not by itself establish authority or endorsement.
-
-Each call is a one-shot retrieval. Applications that save events must implement storage, conditional refresh, and source continuity.

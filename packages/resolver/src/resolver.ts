@@ -1,5 +1,15 @@
 import { validate, parseJsonStrict, MEDIA_TYPE } from '@openajang/core';
-import type { ResolverOptions, ResolvedEvent, RetrievalProvenance } from './types.js';
+import type { Diagnostic, OpenAjangEvent } from '@openajang/core';
+import type {
+  HttpValidators,
+  RefreshFailureReason,
+  RefreshOptions,
+  RefreshOutcome,
+  RefreshProvenance,
+  ResolverOptions,
+  ResolvedEvent,
+  RetrievalProvenance
+} from './types.js';
 import { discoverLinks, normalizeDiscoveryUrl } from './discovery.js';
 import { ResolverSecurityError, ResolverDiscoveryError } from './types.js';
 import { assertSafeUrl, inspectRawHttpReference, inspectRawHttpUrl } from './security.js';
@@ -18,6 +28,7 @@ interface FetchResult {
   text: string;
   url: string;
   redirectHistory: string[];
+  conditionalSent: boolean;
 }
 
 function defaultTransport(options: ResolverOptions): Transport {
@@ -29,6 +40,92 @@ function requestHeaders(): Record<string, string> {
     Accept: `${MEDIA_TYPE}, application/json;q=0.9, text/html;q=0.8`,
     'Accept-Encoding': 'gzip, deflate, br',
     'User-Agent': 'OpenAjang-Resolver/0.1.0'
+  };
+}
+
+const ENTITY_TAG_RE = /^(?:W\/)?"[\x21\x23-\x7E\x80-\xFF]*"$/;
+
+function extractEntityTag(value: unknown): string | undefined {
+  if (typeof value !== 'string' || /[\r\n\0]/.test(value)) return undefined;
+  const trimmed = value.trim();
+  return ENTITY_TAG_RE.test(trimmed) ? trimmed : undefined;
+}
+
+function extractLastModified(value: unknown): string | undefined {
+  if (typeof value !== 'string' || /[\r\n\0]/.test(value)) return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function normalizeValidators(validators?: HttpValidators): HttpValidators {
+  if (!validators) return {};
+  const out: HttpValidators = {};
+  const etag = extractEntityTag(validators.etag);
+  if (etag !== undefined) out.etag = etag;
+  const lastModified = extractLastModified(validators.lastModified);
+  if (lastModified !== undefined) out.lastModified = lastModified;
+  return out;
+}
+
+function conditionalRequestHeaders(validators: HttpValidators): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (validators.etag) headers['If-None-Match'] = validators.etag;
+  if (validators.lastModified) headers['If-Modified-Since'] = validators.lastModified;
+  return headers;
+}
+
+function extractValidators(headers: Record<string, string>): HttpValidators {
+  const validators: HttpValidators = {};
+  const etag = extractEntityTag(headers['etag']);
+  if (etag !== undefined) validators.etag = etag;
+  const lastModified = extractLastModified(headers['last-modified']);
+  if (lastModified !== undefined) validators.lastModified = lastModified;
+  return validators;
+}
+
+function mergeValidators(stored: HttpValidators, fresh: HttpValidators): HttpValidators {
+  return {
+    ...(stored.etag !== undefined ? { etag: stored.etag } : {}),
+    ...(stored.lastModified !== undefined ? { lastModified: stored.lastModified } : {}),
+    ...(fresh.etag !== undefined ? { etag: fresh.etag } : {}),
+    ...(fresh.lastModified !== undefined ? { lastModified: fresh.lastModified } : {})
+  };
+}
+
+function isJsonMediaType(contentType: string): boolean {
+  const mime = contentType.split(';')[0].trim().toLowerCase();
+  return mime === MEDIA_TYPE || mime === 'application/json';
+}
+
+function parseValidatedEvent(text: string, maxJsonBytes: number): OpenAjangEvent {
+  if (utf8ByteLength(text) > maxJsonBytes) {
+    throw new ResolverSecurityError('JSON response exceeds limit');
+  }
+  const rawData = parseJsonStrict(text);
+  return validate(rawData);
+}
+
+function documentProvenance(input: {
+  suppliedUrl: string;
+  finalFetchedUrl: string;
+  documentUrl: string;
+  event: OpenAjangEvent;
+  redirectHistory: string[];
+  viaDiscovery: boolean;
+  contentType: string;
+  validators: HttpValidators;
+}): RetrievalProvenance {
+  return {
+    suppliedUrl: input.suppliedUrl,
+    finalFetchedUrl: input.finalFetchedUrl,
+    documentUrl: input.documentUrl,
+    declaredEventUrl: input.event.url,
+    retrievedAt: new Date().toISOString(),
+    sourceHost: new URL(input.documentUrl).hostname,
+    redirectHistory: input.redirectHistory,
+    viaDiscovery: input.viaDiscovery,
+    contentType: input.contentType,
+    validators: input.validators
   };
 }
 
@@ -66,19 +163,21 @@ async function withAbort<T>(
 
 /**
  * Fetches one document, applying URL policy, downgrade checks, and optional
- * caller redirect checks on every hop.
+ * caller redirect checks on every hop. Conditional headers are merged only into
+ * the first hop so validators cannot leak to an unrelated redirect target.
  */
 async function fetchWithRedirects(
   initialUrlString: string,
   options: ResolverOptions,
   maxBytes: number,
   transport: Transport,
-  signal: AbortSignal
+  signal: AbortSignal,
+  firstHopHeaders: Record<string, string> = {}
 ): Promise<FetchResult> {
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const allowPrivate = options.allowPrivateIps ?? false;
-  const headers = requestHeaders();
+  const baseHeaders = requestHeaders();
 
   let currentUrlString = initialUrlString;
   const redirectHistory: string[] = [];
@@ -87,6 +186,17 @@ async function fetchWithRedirects(
     const validatedUrl = assertSafeUrl(currentUrlString, allowPrivate);
     validatedUrl.hash = '';
     const requestedUrl = validatedUrl.toString();
+    const headers = { ...baseHeaders };
+    let sentConditional = false;
+    if (hop === 0) {
+      for (const [key, value] of Object.entries(firstHopHeaders)) {
+        if (value) {
+          headers[key] = value;
+          sentConditional = true;
+        }
+      }
+    }
+
     const response: TransportResponse = await withAbort(
       transport.request({
         url: validatedUrl,
@@ -158,7 +268,8 @@ async function fetchWithRedirects(
       headers: response.headers,
       text: response.text,
       url: requestedUrl,
-      redirectHistory
+      redirectHistory,
+      conditionalSent: sentConditional
     };
   }
 
@@ -168,8 +279,8 @@ async function fetchWithRedirects(
 /**
  * Resolves an OpenAjang event from an Event URL or direct JSON URL:
  * - Checks SSRF and URL safety against non-public IPs and DNS rebinding
- * - If response is JSON, validates and returns with provenance
- * - If response is HTML, parses <head> for OpenAjang discovery link and fetches the JSON
+ * - If response is JSON, validates and returns with provenance and validators
+ * - If response is HTML, parses head for OpenAjang discovery link and fetches JSON
  * - Checks relationship consistency between final HTML URL and event.url
  */
 export async function resolveOpenAjang(
@@ -194,7 +305,8 @@ export async function resolveOpenAjang(
     throw new ResolverDiscoveryError(`HTTP ${firstFetch.status} received from ${firstFetch.url}`);
   }
 
-  const contentType = (firstFetch.headers['content-type'] || '').toLowerCase();
+  const rawContentType = firstFetch.headers['content-type'] || '';
+  const contentType = rawContentType.toLowerCase();
   const mime = contentType.split(';')[0].trim();
 
   let documentText: string;
@@ -204,11 +316,9 @@ export async function resolveOpenAjang(
   let canonicalUrl: string | null = null;
   const redirectHistory = [...firstFetch.redirectHistory];
   let docContentType = contentType;
+  let documentResponseHeaders = firstFetch.headers;
 
-  if (mime === MEDIA_TYPE || mime === 'application/json') {
-    if (utf8ByteLength(firstFetch.text) > maxJsonBytes) {
-      throw new ResolverSecurityError('JSON response exceeds limit');
-    }
+  if (isJsonMediaType(rawContentType)) {
     documentText = firstFetch.text;
     documentUrl = firstFetch.url;
     finalEventUrl = firstFetch.url;
@@ -239,8 +349,7 @@ export async function resolveOpenAjang(
       );
     }
 
-    const jsonMime = (jsonFetch.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-    if (jsonMime !== MEDIA_TYPE && jsonMime !== 'application/json') {
+    if (!isJsonMediaType(jsonFetch.headers['content-type'] || '')) {
       throw new ResolverDiscoveryError(
         `Discovered OpenAjang endpoint must return JSON, got Content-Type: ${jsonFetch.headers['content-type']}`
       );
@@ -249,6 +358,7 @@ export async function resolveOpenAjang(
     documentText = jsonFetch.text;
     documentUrl = jsonFetch.url;
     docContentType = jsonFetch.headers['content-type'] || '';
+    documentResponseHeaders = jsonFetch.headers;
     redirectHistory.push(...jsonFetch.redirectHistory);
   } else {
     throw new ResolverDiscoveryError(
@@ -256,8 +366,8 @@ export async function resolveOpenAjang(
     );
   }
 
-  const rawData = parseJsonStrict(documentText);
-  const event = validate(rawData);
+  const event = parseValidatedEvent(documentText, maxJsonBytes);
+  const validators = extractValidators(documentResponseHeaders);
 
   const relationshipWarnings: string[] = [];
 
@@ -271,21 +381,197 @@ export async function resolveOpenAjang(
     }
   }
 
-  const provenance: RetrievalProvenance = {
+  const provenance = documentProvenance({
     suppliedUrl: urlString,
     finalFetchedUrl: firstFetch.url,
     documentUrl,
-    declaredEventUrl: event.url,
-    retrievedAt: new Date().toISOString(),
-    sourceHost: new URL(documentUrl).hostname,
+    event,
     redirectHistory,
     viaDiscovery,
-    contentType: docContentType
-  };
+    contentType: docContentType,
+    validators
+  });
 
   return {
     event,
     provenance,
     relationshipWarnings
   };
+}
+
+function failureDetails(value: unknown): { errorName: string; message: string; diagnostics?: Diagnostic[] } {
+  if (value instanceof Error) {
+    const diagnostics = 'diagnostics' in value && Array.isArray((value as { diagnostics?: unknown }).diagnostics)
+      ? (value as { diagnostics: Diagnostic[] }).diagnostics
+      : undefined;
+    return {
+      errorName: value.name,
+      message: value.message,
+      ...(diagnostics ? { diagnostics } : {})
+    };
+  }
+  return { errorName: 'Error', message: String(value) };
+}
+
+function sourceHostOf(urlString: string | null): string | null {
+  if (!urlString) return null;
+  try {
+    return new URL(urlString).hostname;
+  } catch {
+    return null;
+  }
+}
+
+function refreshProvenance(
+  suppliedUrl: string,
+  validators: HttpValidators,
+  fetched: FetchResult | null
+): RefreshProvenance {
+  if (!fetched) {
+    return {
+      suppliedUrl,
+      finalFetchedUrl: null,
+      documentUrl: null,
+      retrievedAt: new Date().toISOString(),
+      sourceHost: sourceHostOf(suppliedUrl),
+      redirectHistory: [],
+      httpStatus: null,
+      contentType: null,
+      validators,
+      conditionalRequestSent: false
+    };
+  }
+  return {
+    suppliedUrl,
+    finalFetchedUrl: fetched.url,
+    documentUrl: fetched.url,
+    retrievedAt: new Date().toISOString(),
+    sourceHost: sourceHostOf(fetched.url),
+    redirectHistory: fetched.redirectHistory,
+    httpStatus: fetched.status,
+    contentType: fetched.headers['content-type'] ?? null,
+    validators,
+    conditionalRequestSent: fetched.conditionalSent
+  };
+}
+
+/**
+ * Conditionally revalidates a stored Document URL. The resolver does not store
+ * the event or enforce source/identity continuity; callers persist and compare
+ * the returned outcome. HTML rediscovery is a separate resolveOpenAjang call
+ * when a caller decides to run it.
+ */
+export async function refreshOpenAjang(
+  documentUrlString: string,
+  options: RefreshOptions = {}
+): Promise<RefreshOutcome> {
+  const maxJsonBytes = options.maxJsonBytes ?? DEFAULT_MAX_BYTES;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const transport = options.transport ?? defaultTransport(options);
+  const signal = AbortSignal.timeout(timeoutMs);
+
+  const failed = (
+    status: number | null,
+    reason: RefreshFailureReason,
+    error: unknown,
+    provenance: RefreshProvenance
+  ): RefreshOutcome => ({
+    outcome: 'failed',
+    status,
+    reason,
+    ...failureDetails(error),
+    provenance
+  });
+
+  const storedValidators = normalizeValidators(options.validators);
+
+  try {
+    const fetched = await fetchWithRedirects(
+      documentUrlString,
+      options,
+      maxJsonBytes,
+      transport,
+      signal,
+      conditionalRequestHeaders(storedValidators)
+    );
+    const withResponse = (validators: HttpValidators = storedValidators): RefreshProvenance =>
+      refreshProvenance(documentUrlString, validators, fetched);
+
+    if (fetched.status === 304) {
+      if (!fetched.conditionalSent) {
+        return failed(
+          304,
+          'http-status',
+          new ResolverDiscoveryError('HTTP 304 received without conditional request headers'),
+          withResponse()
+        );
+      }
+      const validators = mergeValidators(storedValidators, extractValidators(fetched.headers));
+      return {
+        outcome: 'unchanged',
+        status: 304,
+        provenance: withResponse(validators)
+      };
+    }
+
+    if (fetched.status === 404) {
+      return { outcome: 'not_found', status: 404, provenance: withResponse() };
+    }
+
+    if (fetched.status === 410) {
+      return { outcome: 'gone', status: 410, provenance: withResponse() };
+    }
+
+    if (fetched.status !== 200) {
+      return failed(
+        fetched.status,
+        'http-status',
+        new ResolverDiscoveryError(`HTTP ${fetched.status} received from ${fetched.url}`),
+        withResponse()
+      );
+    }
+
+    const contentType = fetched.headers['content-type'] || '';
+    if (!isJsonMediaType(contentType)) {
+      return failed(
+        200,
+        'invalid-content-type',
+        new ResolverDiscoveryError(
+          `Refreshed OpenAjang endpoint must return JSON, got Content-Type: ${fetched.headers['content-type']}`
+        ),
+        withResponse()
+      );
+    }
+
+    let event: OpenAjangEvent;
+    try {
+      event = parseValidatedEvent(fetched.text, maxJsonBytes);
+    } catch (error) {
+      const reason: RefreshFailureReason = error instanceof ResolverSecurityError ? 'security' : 'invalid-document';
+      return failed(200, reason, error, withResponse());
+    }
+
+    const validators = extractValidators(fetched.headers);
+    const provenance = documentProvenance({
+      suppliedUrl: documentUrlString,
+      finalFetchedUrl: fetched.url,
+      documentUrl: fetched.url,
+      event,
+      redirectHistory: fetched.redirectHistory,
+      viaDiscovery: false,
+      contentType,
+      validators
+    });
+
+    return {
+      outcome: 'updated',
+      status: 200,
+      event,
+      provenance,
+      relationshipWarnings: []
+    };
+  } catch (error) {
+    const reason: RefreshFailureReason = error instanceof ResolverSecurityError ? 'security' : 'request-failed';
+    return failed(null, reason, error, refreshProvenance(documentUrlString, storedValidators, null));
+  }
 }

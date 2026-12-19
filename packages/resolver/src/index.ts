@@ -2,6 +2,11 @@ export type {
   ResolverOptions,
   ResolvedEvent,
   RetrievalProvenance,
+  HttpValidators,
+  RefreshOptions,
+  RefreshProvenance,
+  RefreshFailureReason,
+  RefreshOutcome,
   DnsEntry,
   DnsLookup,
   Transport,
@@ -19,7 +24,7 @@ export {
   normalizeDiscoveryUrl
 } from './discovery.js';
 
-export { resolveOpenAjang } from './resolver.js';
+export { resolveOpenAjang, refreshOpenAjang } from './resolver.js';
 
 export { createFetchTransport } from './transport-fetch.js';
 export type { FetchTransportOptions } from './transport-fetch.js';

@@ -1,11 +1,24 @@
 import { createNodeTransport } from './transport-node.js';
-import { resolveOpenAjang as resolvePortable } from './resolver.js';
-import type { ResolverOptions, ResolvedEvent } from './types.js';
+import {
+  resolveOpenAjang as resolvePortable,
+  refreshOpenAjang as refreshPortable
+} from './resolver.js';
+import type {
+  RefreshOptions,
+  RefreshOutcome,
+  ResolverOptions,
+  ResolvedEvent
+} from './types.js';
 
 export type {
   ResolverOptions,
   ResolvedEvent,
   RetrievalProvenance,
+  HttpValidators,
+  RefreshOptions,
+  RefreshProvenance,
+  RefreshFailureReason,
+  RefreshOutcome,
   DnsEntry,
   DnsLookup,
   Transport,
@@ -37,6 +50,16 @@ export function resolveOpenAjang(
   options: ResolverOptions = {}
 ): Promise<ResolvedEvent> {
   return resolvePortable(urlString, {
+    ...options,
+    transport: options.transport ?? createNodeTransport({ dnsLookup: options.dnsLookup })
+  });
+}
+
+export function refreshOpenAjang(
+  documentUrlString: string,
+  options: RefreshOptions = {}
+): Promise<RefreshOutcome> {
+  return refreshPortable(documentUrlString, {
     ...options,
     transport: options.transport ?? createNodeTransport({ dnsLookup: options.dnsLookup })
   });
