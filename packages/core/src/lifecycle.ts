@@ -1,26 +1,16 @@
-import type { OpenAjangEvent, ActionDescriptor } from './types.js';
+import type { OpenAjangEvent } from './types.js';
 import { validate } from './validator.js';
 import { parseStamp } from './parser.js';
 import { eventId } from './identity.js';
+import { registrationAction } from './registration.js';
 
-export function registrationAction(d: OpenAjangEvent | Record<string, any>): ActionDescriptor | null {
-  if (d.status === 'cancelled' || d.status === 'postponed' || d.status === 'completed') {
-    return null;
-  }
-  const reg = d.registration;
-  if (!reg || !reg.url) {
-    return null;
-  }
-  const st = reg.status || 'unknown';
-  if (st === 'closed' || st === 'not_yet_open') {
-    return null;
-  }
-  const label = st === 'open' ? 'Register' : st === 'waitlist' ? 'Join waitlist' : 'View registration';
-  return {
-    label,
-    url: reg.url
-  };
-}
+export { eventActionPolicy, registrationAction } from './registration.js';
+export type {
+  EventActionContext,
+  EventActionPolicy,
+  Freshness,
+  RegistrationDisplayState
+} from './registration.js';
 
 /**
  * Formats an RFC 3339 timestamp as UTC string, preserving up to 6 fractional digits.

@@ -15,7 +15,7 @@ import {
   OpenAjangValidationError
 } from '../dist/index.js';
 
-import { registrationAction, toSchemaOrg, toJSCalendar, toICalendar } from '../dist/adapters.js';
+import { eventActionPolicy, registrationAction, toSchemaOrg, toJSCalendar, toICalendar } from '../dist/adapters.js';
 import ICAL from 'ical.js';
 
 // Internal helpers for deep unit tests
@@ -368,6 +368,172 @@ test('registration actions', () => {
     d.status = st;
     assert.strictEqual(registrationAction(d), null);
   }
+});
+
+test('registration policy contextual actions and old compatibility', () => {
+  const d: any = baseline();
+  const future = { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' as const };
+  assert.strictEqual(registrationAction(d)?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(d, future).action?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(d, { now: Date.parse('2026-10-30T09:00:00Z'), freshness: 'fresh' }).action?.label, 'Register');
+  assert.deepStrictEqual(toSchemaOrg(d).result.potentialAction, {
+    '@type': 'Action',
+    identifier: 'registration',
+    name: 'Register',
+    target: d.registration.url
+  });
+
+  for (const status of ['cancelled', 'postponed', 'completed']) {
+    const event: any = baseline();
+    event.status = status;
+    const policy = eventActionPolicy(event, future);
+    assert.strictEqual(policy.action, null);
+    assert.strictEqual(policy.displayState, 'suppressed');
+    assert.strictEqual(policy.allowActivePrompts, false);
+    assert.strictEqual(event.registration.status, 'open');
+    assert.strictEqual(registrationAction(event), null);
+  }
+
+  const states: Array<[string, string | null, string]> = [
+    ['open', 'Register', 'open'],
+    ['waitlist', 'Join waitlist', 'waitlist'],
+    ['unknown', 'View registration', 'view'],
+    ['closed', null, 'closed'],
+    ['not_yet_open', null, 'not_yet_open']
+  ];
+  for (const [state, label, displayState] of states) {
+    const event: any = baseline();
+    event.registration.status = state;
+    const policy = eventActionPolicy(event, future);
+    assert.strictEqual(policy.action ? policy.action.label : null, label);
+    assert.strictEqual(policy.displayState, displayState);
+    assert.strictEqual(policy.allowActivePrompts, true);
+  }
+});
+
+test('registration policy suppresses elapsed events and registration windows', () => {
+  const fixture: any = JSON.parse(
+    fs.readFileSync(path.join(EXAMPLES_DIR, 'publisher/build-night-2026-11.openajang.json'), 'utf8')
+  );
+  fixture.ends_at = '2026-11-14T21:00:00+08:00';
+  fixture.registration.closes_at = '2026-11-10T23:59:00+08:00';
+  const ended = eventActionPolicy(fixture, {
+    now: new Date('2026-12-18T12:00:00Z'),
+    freshness: 'fresh'
+  });
+  assert.deepStrictEqual(ended, { action: null, displayState: 'suppressed', allowActivePrompts: false });
+  assert.strictEqual(registrationAction(fixture)?.label, 'Register');
+
+  const atKnownEnd = eventActionPolicy(fixture, {
+    now: new Date('2026-11-14T13:00:00Z'),
+    freshness: 'fresh'
+  });
+  assert.strictEqual(atKnownEnd.action, null);
+  assert.strictEqual(atKnownEnd.allowActivePrompts, false);
+
+  const ongoingExpiredWindow = eventActionPolicy(fixture, {
+    now: new Date('2026-11-14T11:00:00Z'),
+    freshness: 'fresh'
+  });
+  assert.strictEqual(ongoingExpiredWindow.action, null);
+  assert.strictEqual(ongoingExpiredWindow.displayState, 'suppressed');
+  assert.strictEqual(ongoingExpiredWindow.allowActivePrompts, true);
+
+  const futureWindow: any = baseline();
+  futureWindow.registration.opens_at = '2026-11-01T00:00:00+08:00';
+  futureWindow.registration.closes_at = '2026-11-10T23:59:00+08:00';
+  assert.strictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-10-31T15:59:59Z'), freshness: 'fresh' }).action, null);
+  assert.strictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-10-31T16:00:00Z'), freshness: 'fresh' }).action?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-11-10T15:59:00Z'), freshness: 'fresh' }).action, null);
+
+  const waitlist: any = baseline();
+  waitlist.registration.status = 'waitlist';
+  waitlist.registration.closes_at = '2026-11-10T23:59:00+08:00';
+  assert.strictEqual(eventActionPolicy(waitlist, { now: new Date('2026-11-10T16:00:00Z'), freshness: 'fresh' }).action, null);
+
+  const contradictory: any = baseline();
+  contradictory.registration.status = 'not_yet_open';
+  contradictory.registration.opens_at = '2026-11-01T00:00:00+08:00';
+  const notYetOpen = eventActionPolicy(contradictory, { now: new Date('2026-11-02T00:00:00Z'), freshness: 'fresh' });
+  assert.strictEqual(notYetOpen.action, null);
+  assert.strictEqual(notYetOpen.displayState, 'suppressed');
+  delete contradictory.registration.opens_at;
+  contradictory.registration.closes_at = '2026-11-01T00:00:00+08:00';
+  const expiredNotYetOpen = eventActionPolicy(contradictory, { now: new Date('2026-11-02T00:00:00Z'), freshness: 'fresh' });
+  assert.strictEqual(expiredNotYetOpen.action, null);
+  assert.strictEqual(expiredNotYetOpen.displayState, 'suppressed');
+
+  const invalidWindow: any = baseline();
+  invalidWindow.registration.opens_at = '2026-11-10T00:00:00Z';
+  invalidWindow.registration.closes_at = '2026-11-01T00:00:00Z';
+  assert.strictEqual(eventActionPolicy(invalidWindow, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }).displayState, 'suppressed');
+
+  const noUrl: any = baseline();
+  delete noUrl.registration.url;
+  assert.deepStrictEqual(eventActionPolicy(noUrl, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }), {
+    action: null,
+    displayState: 'open',
+    allowActivePrompts: true
+  });
+  const missing: any = baseline();
+  delete missing.registration;
+  assert.strictEqual(eventActionPolicy(missing, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }).displayState, 'none');
+});
+
+test('registration policy handles date-only events and explicit zones conservatively', () => {
+  const dateOnly: any = baseline();
+  dateOnly.starts_at = '2026-11-14';
+  delete dateOnly.ends_at;
+
+  assert.strictEqual(eventActionPolicy(dateOnly, { now: new Date('2026-11-15T11:59:59Z'), freshness: 'fresh' }).action?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(dateOnly, { now: new Date('2026-11-15T12:00:00Z'), freshness: 'fresh' }).action, null);
+
+  const zoned: any = { ...dateOnly, time_zone: 'Asia/Manila' };
+  assert.strictEqual(eventActionPolicy(zoned, { now: new Date('2026-11-14T15:59:59Z'), freshness: 'fresh' }).action?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(zoned, { now: new Date('2026-11-14T16:00:00Z'), freshness: 'fresh' }).action, null);
+
+  const envelope: any = { ...zoned, ends_at: '2026-11-16' };
+  assert.strictEqual(eventActionPolicy(envelope, { now: new Date('2026-11-16T15:59:59Z'), freshness: 'fresh' }).action?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(envelope, { now: new Date('2026-11-16T16:00:00Z'), freshness: 'fresh' }).action, null);
+
+  const future: any = { ...dateOnly, starts_at: '2026-12-05' };
+  assert.strictEqual(eventActionPolicy(future, { now: new Date('2026-11-15T12:00:00Z'), freshness: 'fresh' }).action?.label, 'Register');
+
+  const badZone: any = { ...dateOnly, time_zone: 'Not/AZone' };
+  assert.strictEqual(eventActionPolicy(badZone, { now: new Date('2026-11-15T11:59:59Z'), freshness: 'fresh' }).action?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(badZone, { now: new Date('2026-11-15T12:00:00Z'), freshness: 'fresh' }).action, null);
+
+  const offsetAuthoritative: any = baseline();
+  offsetAuthoritative.starts_at = '2026-11-14T18:00:00+09:00';
+  offsetAuthoritative.ends_at = '2026-11-14T21:00:00+09:00';
+  offsetAuthoritative.time_zone = 'Asia/Manila';
+  assert.strictEqual(eventActionPolicy(offsetAuthoritative, { now: new Date('2026-11-14T11:59:59Z'), freshness: 'fresh' }).action?.label, 'Register');
+  assert.strictEqual(eventActionPolicy(offsetAuthoritative, { now: new Date('2026-11-14T12:00:00Z'), freshness: 'fresh' }).action, null);
+});
+
+test('registration policy handles unknown ends and source freshness conservatively', () => {
+  const noEnd: any = baseline();
+  delete noEnd.ends_at;
+  assert.strictEqual(eventActionPolicy(noEnd, { now: new Date('2026-11-14T09:59:59Z'), freshness: 'fresh' }).action?.label, 'Register');
+  const started = eventActionPolicy(noEnd, { now: new Date('2026-11-14T10:00:00Z'), freshness: 'fresh' });
+  assert.strictEqual(started.action, null);
+  assert.strictEqual(started.allowActivePrompts, false);
+
+  const d: any = baseline();
+  for (const freshness of ['stale', 'unknown'] as const) {
+    const policy = eventActionPolicy(d, { now: new Date('2026-10-30T09:00:00Z'), freshness });
+    assert.strictEqual(policy.action, null);
+    assert.strictEqual(policy.displayState, 'suppressed');
+    assert.strictEqual(policy.allowActivePrompts, false);
+  }
+  assert.strictEqual(eventActionPolicy(d, { now: new Date(NaN), freshness: 'fresh' }).action, null);
+  assert.strictEqual(eventActionPolicy(d, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'missing' as any }).action, null);
+
+  const unknownTiming: any = baseline();
+  unknownTiming.starts_at = 'tomorrow';
+  const invalid = eventActionPolicy(unknownTiming, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' });
+  assert.strictEqual(invalid.action, null);
+  assert.strictEqual(invalid.allowActivePrompts, false);
 });
 
 test('schema.org conversion on all examples', () => {

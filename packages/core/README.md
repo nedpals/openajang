@@ -18,6 +18,26 @@ const event = validate(parseJsonStrict(json));
 
 `validateSafe` returns a result instead of throwing. The package also exports the bundled schema and event types. Optional conversions (Schema.org, JSCalendar, and single-event iCalendar via `toICalendar`) and registration helpers are available from `@openajang/core/adapters`. Validation uses the bundled schema and additional checks described in the specification.
 
+## Registration display
+
+`registrationAction(event)` is the deterministic lifecycle and registration-status helper used by the Schema.org conversion. It checks `cancelled`, `postponed`, `completed`, registration state and URL presence. It does not read the clock or source freshness, so it should not be used by itself for live availability claims.
+
+For live display, call `eventActionPolicy(event, { now, freshness })`. `now` is a `Date` or epoch milliseconds supplied by the caller. `freshness` is `fresh`, `stale`, or `unknown`, which the caller derives from the last successful retrieval and any failed refreshes. The result contains `action`, `displayState`, and `allowActivePrompts`:
+
+```ts
+import { eventActionPolicy } from '@openajang/core/adapters';
+
+const policy = eventActionPolicy(event, {
+  now: new Date('2026-12-18T12:00:00Z'),
+  freshness: 'fresh'
+});
+
+if (policy.action) showLink(policy.action.label, policy.action.url);
+if (policy.allowActivePrompts) showTicketActions();
+```
+
+The policy keeps the publisher's document fields separate from what is safe to show now. Cancelled, postponed, and completed events suppress registration and purchase prompts. Timed events use their known end, and a timed start that has passed without an end is not treated as active. Date-only events never get invented clock times: they count as past only after the inclusive last date has ended in `time_zone`, or in every offset when no usable zone is present. Registration `opens_at` and `closes_at` are checked against `now`, and stale or unknown freshness suppresses active prompts. The returned `displayState` is one of `open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed`, or `none`. None of these checks changes the input document.
+
 ## Diagnostics
 
 `validateSafe` returns `errors` as `{ code, path, message, params? }`, where `path` is a JSON Pointer to the offending value. All problems are collected, and rule checks run on every value the schema accepted.

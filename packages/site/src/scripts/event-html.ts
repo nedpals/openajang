@@ -1,3 +1,5 @@
+import { eventActionPolicy, type EventActionContext } from '@openajang/core/adapters';
+
 type RecordObject = Record<string, any>;
 export function escape(value: unknown): string {
   return String(value ?? '').replace(
@@ -18,19 +20,106 @@ function link(value: unknown, label: string): string {
   const url = safeUrl(value);
   return url ? `<a href="${escape(url)}" rel="noopener noreferrer">${escape(label)}</a>` : '';
 }
-export function render(event: RecordObject, showImage = true): string {
+function lifecycleSuppressed(status: unknown): boolean {
+  return status === 'cancelled' || status === 'postponed' || status === 'completed';
+}
+function hiddenCause(event: RecordObject, context?: EventActionContext): string {
+  if (lifecycleSuppressed(event.status)) return `the event is ${event.status}`;
+  if (context && context.freshness !== 'fresh')
+    return context.freshness === 'stale'
+      ? 'the event data is stale'
+      : 'the freshness of the event data is unknown';
+  return 'current event timing or registration state does not support it';
+}
+function registrationText(
+  registration: RecordObject | undefined,
+  event: RecordObject,
+  context?: EventActionContext,
+): string {
+  if (!registration || typeof registration !== 'object') return 'Registration details not specified';
+  const required =
+    registration.required === true
+      ? 'Registration required'
+      : registration.required === false
+        ? 'Registration not required'
+        : 'Registration details';
+  const publishedStatus =
+    typeof registration.status === 'string'
+      ? ` · ${escape(registration.status.replaceAll('_', ' '))}`
+      : '';
+  const instructions = registration.instructions
+    ? `<br>${escape(registration.instructions)}`
+    : '';
+
+  if (!context) {
+    if (lifecycleSuppressed(event.status)) {
+      return escape(`Registration actions are hidden because the event is ${event.status}.`);
+    }
+    if (event.status !== 'scheduled' && event.status !== 'rescheduled') {
+      return 'Registration actions are hidden because the event status does not confirm an active event.';
+    }
+    const neutral = link(registration.url, 'Registration details');
+    return `${escape(required)} (as published)${publishedStatus}${instructions}${neutral ? `<br>${neutral}` : ''}`;
+  }
+
+  const policy = eventActionPolicy(event, context);
+  if (!policy.allowActivePrompts || policy.displayState === 'suppressed') {
+    return escape(`Registration actions are hidden because ${hiddenCause(event, context)}.`);
+  }
+  const stateText =
+    policy.displayState === 'closed' || policy.displayState === 'not_yet_open'
+      ? ` · ${escape(policy.displayState.replaceAll('_', ' '))}`
+      : publishedStatus;
+  const action = policy.action;
+  const neutral =
+    action || policy.displayState === 'open' || policy.displayState === 'waitlist' || policy.displayState === 'view'
+      ? ''
+      : link(registration.url, 'Registration details');
+  const chosen = action ? link(action.url, action.label) : neutral;
+  return `${escape(required)}${stateText}${instructions}${chosen ? `<br>${chosen}` : ''}`;
+}
+export function render(
+  event: RecordObject,
+  showImage = true,
+  context?: EventActionContext,
+): string {
+  const policy = context ? eventActionPolicy(event, context) : null;
+  const allowTicketAvailability = context
+    ? policy!.allowActivePrompts
+    : event.status === 'scheduled' || event.status === 'rescheduled';
   const imageUrl = showImage ? safeUrl(event.image?.url) : null;
   const image = imageUrl
     ? `<img class="event-image" src="${escape(imageUrl)}" alt="${escape(event.image?.alt || '')}" referrerpolicy="no-referrer" loading="lazy">`
     : '';
   const ticketText =
     Array.isArray(event.tickets) && event.tickets.length
-      ? `<h2>Tickets</h2><ul>${event.tickets.map((ticket: RecordObject) => `<li>${escape(ticket.name || 'Ticket')}${ticket.price ? `: ${escape(ticket.price.amount)} ${escape(ticket.price.currency)}` : ''}${ticket.availability ? ` · ${escape(String(ticket.availability).replaceAll('_', ' '))}` : ''}${link(ticket.url, 'Ticket details') ? ` · ${link(ticket.url, 'Ticket details')}` : ''}${ticket.description ? `<p style="white-space:pre-wrap">${escape(ticket.description)}</p>` : ''}</li>`).join('')}</ul>`
+      ? `<h2>Tickets</h2><ul>${event.tickets
+          .map((ticket: RecordObject) => {
+            const price = ticket.price
+              ? `: ${escape(ticket.price.amount)} ${escape(ticket.price.currency)}`
+              : '';
+            const availability =
+              allowTicketAvailability && ticket.availability
+                ? context
+                  ? ` · ${escape(String(ticket.availability).replaceAll('_', ' '))}`
+                  : ` · availability as published: ${escape(String(ticket.availability).replaceAll('_', ' '))}`
+                : '';
+            const details = link(ticket.url, 'Ticket details');
+            const linkText = details ? ` · ${details}` : '';
+            const description = ticket.description
+              ? `<p style="white-space:pre-wrap">${escape(ticket.description)}</p>`
+              : '';
+            return `<li>${escape(ticket.name || 'Ticket')}${price}${availability}${linkText}${description}</li>`;
+          })
+          .join('')}</ul>${
+          allowTicketAvailability
+            ? ''
+            : `<p>Ticket availability labels are hidden because ${escape(hiddenCause(event, context))}.</p>`
+        }`
       : '';
   const location = event.location || {};
   const physical = location.physical || {};
   const virtual = location.virtual || {};
-  const registration = event.registration;
   const venue = [
     physical.name,
     physical.address?.street,
@@ -61,8 +150,7 @@ export function render(event: RecordObject, showImage = true): string {
       (event.ends_at ? ` to ${escape(event.ends_at)}` : '') +
       (/^\d{4}-\d\d-\d\d$/.test(event.starts_at) ? ' (time not specified)' : '')
     : 'Date to be announced';
-  const reg = registration
-    ? `${registration.required === true ? 'Registration required' : registration.required === false ? 'Registration not required' : 'Registration details'}${registration.status ? ` · ${escape(String(registration.status).replaceAll('_', ' '))}` : ''}${registration.instructions ? `<br>${escape(registration.instructions)}` : ''}${link(registration.url, 'Registration details') ? `<br>${link(registration.url, 'Registration details')}` : ''}`
-    : 'Registration details not specified';
-  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? `<p style="white-space:pre-wrap">${escape(event.description)}</p>` : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${escape(event.status_note)}` : ''}</p><p><strong>When:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p><p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? `<p>${escape(physical.instructions)}</p>` : ''}${virtual.instructions && location.type !== 'physical' ? `<p>${escape(virtual.instructions)}</p>` : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
+  const whenLabel = event.status === 'postponed' ? 'Was planned for (unconfirmed)' : 'When';
+  const reg = registrationText(event.registration, event, context);
+  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? `<p style="white-space:pre-wrap">${escape(event.description)}</p>` : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${escape(event.status_note)}` : ''}</p><p><strong>${whenLabel}:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p><p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? `<p>${escape(physical.instructions)}</p>` : ''}${virtual.instructions && location.type !== 'physical' ? `<p>${escape(virtual.instructions)}</p>` : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
 }
