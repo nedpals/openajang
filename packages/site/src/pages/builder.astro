@@ -389,11 +389,11 @@ import Icon from '../components/Icon.astro';
         <input id="filename" autocomplete="off" spellcheck="false" aria-describedby="filename-hint" />
       </label>
       <p id="filename-hint" class="hint">
-        The name starts with the event date and includes a stable token from the event id so files
-        sort by date and distinct events do not collide. Edit it to use your own, or clear it to
-        restore the suggestion. After download, edits keep this name; changing it is a deliberate
-        path migration that needs redirects and updated discovery links. The event's id, not the
-        file name, identifies it.
+        The name starts with the event date and includes a stable token derived from the event id,
+        so files sort by date and same-title or same-date events get distinct suggested names. Edit
+        it to use your own, or clear it to restore the suggestion. After download, edits keep this
+        name; changing it is a deliberate path migration that needs redirects and updated discovery
+        links. The event's id, not the file name, identifies it.
       </p>
       <p id="filename-migration" class="hint" role="status" hidden></p>
       <div id="filename-choice" hidden>
