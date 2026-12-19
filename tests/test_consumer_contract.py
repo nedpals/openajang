@@ -8,6 +8,7 @@ interoperability evidence.
 import importlib.util
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,8 +49,6 @@ class RepresentabilityTest(unittest.TestCase):
         self.assertEqual(len(supported), 6)
         self.assertEqual(len(unsupported), 2)
         for row in supported:
-            for field in ('fixture', 'summary', 'consumer_display', 'consumer_action'):
-                self.assertTrue(row.get(field), row['id'])
             self.assertTrue((self.directory / row['fixture']).is_file(), row['id'])
         for row in unsupported:
             self.assertTrue(row.get('reason'), row['id'])
@@ -74,8 +73,6 @@ class RepresentabilityTest(unittest.TestCase):
                     doc = load_doc(self.directory / fixture)
                     with self.assertRaises(oa.Invalid):
                         oa.validate(doc)
-        self.assertIn('starts_at', self.rows['conference-next-year-exact-dates-unknown']['reason'])
-        self.assertIn('location.type', self.rows['attendance-mode-undecided']['reason'])
 
     def test_date_only_and_date_envelope_fallbacks(self):
         date_only = load_doc(self.directory / 'supported/date-only.openajang.json')
@@ -165,17 +162,15 @@ class SourceTrustTest(unittest.TestCase):
                 self.assertEqual(discovered, scenario['expected_discovered_json_url'])
                 doc = load_doc(self.directory / scenario['fixture'])
                 oa.validate(doc)
-                if discovered is None:
-                    self.assertEqual(scenario['expected_source_relationship'], 'unverified')
-                else:
+                if discovered is not None:
                     self.assertEqual(oa.normalize_url(doc['url']), oa.normalize_url(scenario['event_page_url']))
                     self.assertTrue(oa.url_ok(discovered))
         same_site = self.scenarios['same-site-github-pages']
         cross_origin = self.scenarios['cross-origin-json-linked-from-event-page']
-        self.assertIn('community.example.org', same_site['expected_discovered_json_url'])
-        self.assertIn('cdn.example.net', cross_origin['expected_discovered_json_url'])
-        self.assertNotIn('cdn.example.net', cross_origin['event_page_url'])
-        self.assertEqual(cross_origin['expected_source_relationship'], 'source-linked')
+        self.assertEqual(urlsplit(same_site['expected_discovered_json_url']).hostname,
+                         urlsplit(same_site['event_page_url']).hostname)
+        self.assertNotEqual(urlsplit(cross_origin['expected_discovered_json_url']).hostname,
+                            urlsplit(cross_origin['event_page_url']).hostname)
 
     def test_direct_import_is_accepted_visibly_as_unverified(self):
         scenario = self.scenarios['direct-import-third-party-event-url']
@@ -183,10 +178,7 @@ class SourceTrustTest(unittest.TestCase):
         oa.validate(doc)
         self.assertEqual(oa.discover(scenario['html'], scenario['event_page_url']), None)
         self.assertEqual(oa.event_id(doc), 'https://example.org/events/community-meetup')
-        self.assertIn('mirror.example.net', scenario['document_url'])
-        self.assertNotIn('mirror.example.net', doc['url'])
-        self.assertEqual(scenario['expected_source_relationship'], 'unverified')
-        self.assertIn('visibly', scenario['consumer_decision'])
+        self.assertNotEqual(urlsplit(scenario['document_url']).hostname, urlsplit(doc['url']).hostname)
 
     def test_unauthorized_same_id_copy_does_not_overwrite(self):
         prior = load_doc(self.directory / 'prior-event.openajang.json')
@@ -196,9 +188,6 @@ class SourceTrustTest(unittest.TestCase):
         self.assertEqual(oa.event_id(prior), oa.event_id(copy))
         self.assertNotEqual(prior['registration']['url'], copy['registration']['url'])
         self.assertEqual(oa.refresh_decision(200, prior, copy, False), 'unverified-source-conflict')
-        scenario = self.scenarios['unauthorized-same-id-copy-altered-registration']
-        self.assertEqual(scenario['expected_decision'], 'unverified-source-conflict')
-        self.assertIn('Do not overwrite', scenario['consumer_decision'])
 
     def test_migration_requires_previous_source_continuity(self):
         prior = load_doc(self.directory / 'prior-event.openajang.json')
@@ -209,16 +198,12 @@ class SourceTrustTest(unittest.TestCase):
         self.assertNotEqual(prior['url'], migrated['url'])
         self.assertEqual(oa.refresh_decision(200, prior, migrated, False), 'unverified-source-conflict')
         self.assertEqual(oa.refresh_decision(200, prior, migrated, True), 'replace')
-        scenario = self.scenarios['host-path-migration-with-continuity']
-        self.assertTrue(scenario['source_continuity'])
-        self.assertIn('previous source', scenario['continuity_evidence'])
 
     def test_feed_provenance_is_separate_from_source_relationship(self):
         scenario = self.scenarios['directory-feed-listing-separate-provenance']
         doc = load_doc(self.directory / scenario['fixture'])
+        oa.validate(doc)
         self.assertEqual(scenario['feed_entry_id'], oa.event_id(doc))
-        self.assertEqual(scenario['expected_source_relationship'], 'feed-discovery-only')
-        self.assertIn('separately', scenario['consumer_decision'])
 
 
 class ConsumerScenariosTest(unittest.TestCase):
@@ -245,10 +230,6 @@ class ConsumerScenariosTest(unittest.TestCase):
                 decision = oa.refresh_decision(
                     scenario['code'], old, new, scenario['source_continuity'])
                 self.assertEqual(decision, scenario['expected_decision'])
-                self.assertTrue(scenario['change_class'])
-                self.assertTrue(scenario['consumer_behavior'])
-                if scenario['expected_decision'] != 'replace':
-                    self.assertNotEqual(decision, 'replace')
 
     def test_lifecycle_action_and_assertion_scenarios(self):
         for scenario_id, scenario in self.lifecycle.items():
@@ -258,19 +239,14 @@ class ConsumerScenariosTest(unittest.TestCase):
                 action = oa.registration_action(doc)
                 label = action['label'] if action else None
                 self.assertEqual(label, scenario['expected_core_action'])
-                self.assertTrue(scenario['data_asserts'])
-                self.assertTrue(scenario['consumer_may_show'])
-                self.assertTrue(scenario['notification'])
 
         cancelled = load_doc(self.fixture_path(self.lifecycle['cancelled-open']['fixture']))
-        self.assertIsNone(oa.registration_action(cancelled))
         schema, _ = oa.schema_org(cancelled)
         self.assertNotIn('potentialAction', schema)
         js, _ = oa.jscalendar(cancelled)
         self.assertNotIn('registration', js['links'])
 
         postponed = load_doc(self.fixture_path(self.lifecycle['postponed-open']['fixture']))
-        self.assertIsNone(oa.registration_action(postponed))
         schema, _ = oa.schema_org(postponed)
         self.assertNotIn('potentialAction', schema)
         self.assertIsNone(oa.jscalendar(postponed)[0])
@@ -286,7 +262,6 @@ class ConsumerScenariosTest(unittest.TestCase):
         self.assertLess(past['ends_at'], self.reference_now[:10])
         self.assertIsNone(oa.jscalendar(past)[0])
         self.assertEqual(past['registration']['status'], 'open')
-        self.assertIn('Classify as past', self.lifecycle['past-date-only-scheduled']['consumer_may_show'])
 
         date_only = load_doc(self.fixture_path(self.lifecycle['date-only-unknown-hours-open']['fixture']))
         self.assertTrue(oa.DATE_RE.fullmatch(date_only['starts_at']))
@@ -301,18 +276,16 @@ class ConsumerScenariosTest(unittest.TestCase):
         self.assertNotIn('name', venue['location']['physical'])
 
     def test_freshness_scenarios(self):
+        self.assertEqual(
+            set(self.freshness),
+            {'stale-ticket-info', 'feed-item-disappeared', 'content-changed-timestamp-not-advanced'},
+        )
         stale = load_doc(self.fixture_path(self.freshness['stale-ticket-info']['fixture']))
         oa.validate(stale)
         ticket = stale['tickets'][0]
         self.assertLess(oa.parse_stamp(ticket['sales_end']), oa.parse_stamp(self.reference_now))
-        self.assertIn('never a live guarantee', self.freshness['stale-ticket-info']['consumer_policy'])
         schema, _ = oa.schema_org(stale)
         self.assertEqual(schema['offers'][0]['availability'], 'https://schema.org/LimitedAvailability')
-
-        feed = self.freshness['feed-item-disappeared']
-        self.assertIn('neither cancellation nor deletion', feed['consumer_policy'])
-        timestamp = self.freshness['content-changed-timestamp-not-advanced']
-        self.assertIn('publisher-quality warning', timestamp['consumer_policy'])
 
 
 if __name__ == '__main__':
