@@ -271,6 +271,8 @@ class _TemplateStripper(HTMLParser):
     head template into the body. This tokenizer pass only drops template elements
     and their contents; html5lib still owns HTML5 head and implicit-head parsing.
     """
+    CDATA_CONTENT_ELEMENTS=('script','style','title','textarea','noscript','noembed','noframes','iframe','xmp')
+
     def __init__(self):
         super().__init__(convert_charrefs=False)
         self.parts=[]
@@ -311,7 +313,7 @@ class _TemplateStripper(HTMLParser):
 def _head_links(html):
     import html5lib
     stripper=_TemplateStripper();stripper.feed(html);stripper.close()
-    document=html5lib.parse(''.join(stripper.parts),treebuilder='etree',namespaceHTMLElements=False)
+    document=html5lib.parse(''.join(stripper.parts),treebuilder='etree',namespaceHTMLElements=False,scripting=True)
     head=next((child for child in list(document) if getattr(child,'tag',None)=='head'),None)
     if head is None:return []
     return [dict(child.attrib) for child in list(head) if getattr(child,'tag',None)=='link']
@@ -400,9 +402,8 @@ def discover(html,final_url):
     final_issue=discovery_url_issue(final_url)
     if final_issue:_discovery_error(final_url,final_issue)
     normalize_url(final_url)  # validate final HTML URL with the shared discovery URL rules
-    parser=HeadLinks();parser.feed(html);parser.close()
     candidates=set()
-    for a in parser.links:
+    for a in _head_links(html):
         rel=(a.get('rel') or '').lower().split()
         media=(a.get('type') or '').split(';')[0].strip().lower()
         href=a.get('href')

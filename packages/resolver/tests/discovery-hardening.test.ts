@@ -94,6 +94,19 @@ test('discovery uses real HTML head semantics including implicit head and inert 
   );
 });
 
+test('template-like text in title and noscript does not hide real head links', () => {
+  for (const content of [
+    '<title>Literal <template> tag</title>',
+    '<noscript><template></noscript>',
+    `<template><title>Literal </template> tag</title>${LINK.replace('event.json', 'bad.json')}</template>`
+  ]) {
+    assert.equal(
+      discoverOpenAjangUrl(`<head>${content}${LINK}</head>`, 'https://example.org/events/page'),
+      'https://example.org/events/event.json'
+    );
+  }
+});
+
 test('discovery rejects credential-bearing, whitespace, and malformed alternate links', () => {
   for (const href of [
     'https://user:pass@example.org/event.json',

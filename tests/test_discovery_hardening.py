@@ -55,6 +55,18 @@ class DiscoveryHardeningTest(unittest.TestCase):
             None,
         )
 
+    def test_template_text_in_raw_text_and_rcdata(self):
+        for content in [
+            '<title>Literal <template> tag</title>',
+            '<noscript><template></noscript>',
+            '<template><title>Literal </template> tag</title>' + LINK.replace('event.json', 'bad.json') + '</template>',
+        ]:
+            with self.subTest(content=content):
+                self.assertEqual(
+                    oa.discover('<head>' + content + LINK + '</head>', 'https://example.org/events/page'),
+                    'https://example.org/events/event.json',
+                )
+
     def test_rejects_credentials_whitespace_and_malformed_raw_references(self):
         for href in [
             'https://user:pass@example.org/event.json',
