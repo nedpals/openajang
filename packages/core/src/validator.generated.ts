@@ -58,9 +58,9 @@ import { FORMATS } from "./formats.js";
 var __formatsRef = { value: FORMATS };
 var validate = validate20;
 var validator_entry_default = validate20;
-var schema31 = { "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://openajang.nedpals.xyz/schema/0.1/event.json", "title": "OpenAjang Event", "type": "object", "properties": { "$schema": { "const": "https://openajang.nedpals.xyz/schema/0.1/event.json" }, "type": { "const": "event" }, "id": { "$ref": "#/$defs/uri" }, "url": { "$ref": "#/$defs/url" }, "title": { "$ref": "#/$defs/text" }, "summary": { "$ref": "#/$defs/text" }, "description": { "$ref": "#/$defs/text" }, "language": { "type": "string", "format": "oa-language" }, "status": { "type": "string", "enum": ["scheduled", "postponed", "rescheduled", "cancelled", "completed"] }, "status_note": { "$ref": "#/$defs/text" }, "starts_at": { "$ref": "#/$defs/when" }, "ends_at": { "$ref": "#/$defs/when" }, "time_zone": { "type": "string", "format": "oa-zone" }, "previous_starts_at": { "type": "array", "items": { "$ref": "#/$defs/when" }, "minItems": 1, "uniqueItems": true }, "location": { "$ref": "#/$defs/location" }, "organizer": { "$ref": "#/$defs/party" }, "publisher": { "$ref": "#/$defs/party" }, "registration": { "$ref": "#/$defs/registration" }, "tickets": { "type": "array", "items": { "$ref": "#/$defs/ticket" }, "minItems": 1 }, "image": { "$ref": "#/$defs/image" }, "tags": { "type": "array", "items": { "$ref": "#/$defs/text" }, "minItems": 1, "uniqueItems": true }, "series": { "$ref": "#/$defs/series" }, "same_as": { "type": "array", "items": { "$ref": "#/$defs/url" }, "minItems": 1, "uniqueItems": true }, "extensions": { "type": "object", "propertyNames": { "pattern": "^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$" } }, "updated_at": { "$ref": "#/$defs/stamp" } }, "required": ["$schema", "type", "url", "title", "status", "starts_at", "location", "organizer", "updated_at"], "additionalProperties": true, "$defs": { "text": { "type": "string", "pattern": "\\S" }, "url": { "type": "string", "format": "oa-url" }, "uri": { "type": "string", "format": "oa-uri" }, "stamp": { "type": "string", "format": "oa-date-time" }, "date": { "type": "string", "format": "oa-date" }, "when": { "oneOf": [{ "$ref": "#/$defs/date" }, { "$ref": "#/$defs/stamp" }] }, "party": { "type": "object", "properties": { "name": { "$ref": "#/$defs/text" }, "id": { "$ref": "#/$defs/uri" }, "url": { "$ref": "#/$defs/url" }, "email": { "type": "string", "format": "oa-email" }, "phone": { "$ref": "#/$defs/text" } }, "required": ["name"], "additionalProperties": true }, "address": { "type": "object", "properties": { "street": { "$ref": "#/$defs/text" }, "locality": { "$ref": "#/$defs/text" }, "region": { "$ref": "#/$defs/text" }, "postal_code": { "$ref": "#/$defs/text" }, "country": { "type": "string", "pattern": "^[A-Z]{2}$", "format": "oa-country" } }, "required": [], "additionalProperties": true }, "physical": { "type": "object", "properties": { "status": { "type": "string", "enum": ["confirmed", "tentative", "to_be_announced"] }, "name": { "$ref": "#/$defs/text" }, "id": { "$ref": "#/$defs/uri" }, "url": { "$ref": "#/$defs/url" }, "address": { "$ref": "#/$defs/address" }, "coordinates": { "type": "object", "properties": { "latitude": { "type": "number", "minimum": -90, "maximum": 90 }, "longitude": { "type": "number", "minimum": -180, "maximum": 180 } }, "required": ["latitude", "longitude"], "additionalProperties": true }, "instructions": { "$ref": "#/$defs/text" } }, "required": [], "additionalProperties": true, "allOf": [{ "if": { "properties": { "status": { "const": "to_be_announced" } }, "required": ["status"] }, "then": {}, "else": { "required": ["name"] } }] }, "virtual": { "type": "object", "properties": { "url": { "$ref": "#/$defs/url" }, "platform": { "$ref": "#/$defs/text" }, "instructions": { "$ref": "#/$defs/text" } }, "required": ["url"], "additionalProperties": true }, "location": { "type": "object", "properties": { "type": { "type": "string", "enum": ["physical", "virtual", "hybrid"] }, "physical": { "$ref": "#/$defs/physical" }, "virtual": { "$ref": "#/$defs/virtual" } }, "required": ["type"], "additionalProperties": true, "allOf": [{ "if": { "properties": { "type": { "const": "physical" } } }, "then": { "required": ["physical"], "not": { "required": ["virtual"] } } }, { "if": { "properties": { "type": { "const": "virtual" } } }, "then": { "required": ["virtual"], "not": { "required": ["physical"] } } }, { "if": { "properties": { "type": { "const": "hybrid" } } }, "then": { "required": ["physical", "virtual"] } }] }, "registration": { "type": "object", "properties": { "required": { "type": "boolean" }, "url": { "$ref": "#/$defs/url" }, "status": { "type": "string", "enum": ["not_yet_open", "open", "closed", "waitlist", "unknown"] }, "opens_at": { "$ref": "#/$defs/stamp" }, "closes_at": { "$ref": "#/$defs/stamp" }, "instructions": { "$ref": "#/$defs/text" } }, "required": ["required"], "additionalProperties": true }, "price": { "type": "object", "properties": { "amount": { "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$" }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "format": "oa-currency" } }, "required": ["amount", "currency"], "additionalProperties": true }, "ticket": { "type": "object", "properties": { "id": { "$ref": "#/$defs/text" }, "name": { "$ref": "#/$defs/text" }, "description": { "$ref": "#/$defs/text" }, "url": { "$ref": "#/$defs/url" }, "seller": { "$ref": "#/$defs/party" }, "price": { "$ref": "#/$defs/price" }, "availability": { "type": "string", "enum": ["available", "limited", "sold_out", "unavailable", "unknown"] }, "sales_start": { "$ref": "#/$defs/stamp" }, "sales_end": { "$ref": "#/$defs/stamp" } }, "required": ["id", "name"], "additionalProperties": true }, "image": { "type": "object", "properties": { "url": { "$ref": "#/$defs/url" }, "alt": { "$ref": "#/$defs/text" }, "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } }, "required": ["url"], "additionalProperties": true }, "series": { "type": "object", "properties": { "id": { "$ref": "#/$defs/uri" }, "title": { "$ref": "#/$defs/text" }, "url": { "$ref": "#/$defs/url" } }, "required": ["id"], "additionalProperties": true } }, "allOf": [{ "not": { "required": ["schedule"] } }, { "if": { "properties": { "status": { "const": "rescheduled" } } }, "then": { "required": ["previous_starts_at"] } }, { "if": { "properties": { "starts_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } } }, "then": { "properties": { "ends_at": { "$ref": "#/$defs/date" } } }, "else": { "properties": { "ends_at": { "$ref": "#/$defs/stamp" } } } }] };
+var schema31 = { "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://openajang.nedpals.xyz/schema/0.1/event.json", "title": "OpenAjang Event", "type": "object", "properties": { "$schema": { "const": "https://openajang.nedpals.xyz/schema/0.1/event.json" }, "type": { "const": "event" }, "id": { "$ref": "#/$defs/uri" }, "url": { "$ref": "#/$defs/url" }, "title": { "$ref": "#/$defs/text" }, "summary": { "$ref": "#/$defs/text" }, "description": { "$ref": "#/$defs/text" }, "language": { "type": "string", "format": "oa-language" }, "status": { "type": "string", "enum": ["scheduled", "postponed", "rescheduled", "cancelled", "completed"] }, "status_note": { "$ref": "#/$defs/text" }, "starts_at": { "$ref": "#/$defs/when" }, "ends_at": { "$ref": "#/$defs/when" }, "time_zone": { "type": "string", "format": "oa-zone" }, "previous_starts_at": { "type": "array", "items": { "$ref": "#/$defs/when" }, "minItems": 1, "uniqueItems": true }, "location": { "$ref": "#/$defs/location" }, "organizer": { "$ref": "#/$defs/party" }, "publisher": { "$ref": "#/$defs/party" }, "registration": { "$ref": "#/$defs/registration" }, "tickets": { "type": "array", "items": { "$ref": "#/$defs/ticket" }, "minItems": 1 }, "image": { "$ref": "#/$defs/image" }, "tags": { "type": "array", "items": { "$ref": "#/$defs/text" }, "minItems": 1, "uniqueItems": true }, "series": { "$ref": "#/$defs/series" }, "same_as": { "type": "array", "items": { "$ref": "#/$defs/url" }, "minItems": 1, "uniqueItems": true }, "extensions": { "type": "object", "propertyNames": { "pattern": "^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$" } }, "updated_at": { "$ref": "#/$defs/stamp" } }, "required": ["$schema", "type", "url", "title", "status", "starts_at", "location", "organizer", "updated_at"], "additionalProperties": true, "$defs": { "text": { "type": "string", "pattern": "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, "url": { "type": "string", "format": "oa-url" }, "uri": { "type": "string", "format": "oa-uri" }, "stamp": { "type": "string", "format": "oa-date-time" }, "date": { "type": "string", "format": "oa-date" }, "when": { "oneOf": [{ "$ref": "#/$defs/date" }, { "$ref": "#/$defs/stamp" }] }, "party": { "type": "object", "properties": { "name": { "$ref": "#/$defs/text" }, "id": { "$ref": "#/$defs/uri" }, "url": { "$ref": "#/$defs/url" }, "email": { "type": "string", "format": "oa-email" }, "phone": { "$ref": "#/$defs/text" } }, "required": ["name"], "additionalProperties": true }, "address": { "type": "object", "properties": { "street": { "$ref": "#/$defs/text" }, "locality": { "$ref": "#/$defs/text" }, "region": { "$ref": "#/$defs/text" }, "postal_code": { "$ref": "#/$defs/text" }, "country": { "type": "string", "pattern": "^[A-Z]{2}$", "format": "oa-country" } }, "required": [], "additionalProperties": true }, "physical": { "type": "object", "properties": { "status": { "type": "string", "enum": ["confirmed", "tentative", "to_be_announced"] }, "name": { "$ref": "#/$defs/text" }, "id": { "$ref": "#/$defs/uri" }, "url": { "$ref": "#/$defs/url" }, "address": { "$ref": "#/$defs/address" }, "coordinates": { "type": "object", "properties": { "latitude": { "type": "number", "minimum": -90, "maximum": 90 }, "longitude": { "type": "number", "minimum": -180, "maximum": 180 } }, "required": ["latitude", "longitude"], "additionalProperties": true }, "instructions": { "$ref": "#/$defs/text" } }, "required": [], "additionalProperties": true, "allOf": [{ "if": { "properties": { "status": { "const": "to_be_announced" } }, "required": ["status"] }, "then": {}, "else": { "required": ["name"] } }] }, "virtual": { "type": "object", "properties": { "url": { "$ref": "#/$defs/url" }, "platform": { "$ref": "#/$defs/text" }, "instructions": { "$ref": "#/$defs/text" } }, "required": ["url"], "additionalProperties": true }, "location": { "type": "object", "properties": { "type": { "type": "string", "enum": ["physical", "virtual", "hybrid"] }, "physical": { "$ref": "#/$defs/physical" }, "virtual": { "$ref": "#/$defs/virtual" } }, "required": ["type"], "additionalProperties": true, "allOf": [{ "if": { "properties": { "type": { "const": "physical" } } }, "then": { "required": ["physical"], "not": { "required": ["virtual"] } } }, { "if": { "properties": { "type": { "const": "virtual" } } }, "then": { "required": ["virtual"], "not": { "required": ["physical"] } } }, { "if": { "properties": { "type": { "const": "hybrid" } } }, "then": { "required": ["physical", "virtual"] } }] }, "registration": { "type": "object", "properties": { "required": { "type": "boolean" }, "url": { "$ref": "#/$defs/url" }, "status": { "type": "string", "enum": ["not_yet_open", "open", "closed", "waitlist", "unknown"] }, "opens_at": { "$ref": "#/$defs/stamp" }, "closes_at": { "$ref": "#/$defs/stamp" }, "instructions": { "$ref": "#/$defs/text" } }, "required": ["required"], "additionalProperties": true }, "price": { "type": "object", "properties": { "amount": { "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$" }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "format": "oa-currency" } }, "required": ["amount", "currency"], "additionalProperties": true }, "ticket": { "type": "object", "properties": { "id": { "$ref": "#/$defs/text" }, "name": { "$ref": "#/$defs/text" }, "description": { "$ref": "#/$defs/text" }, "url": { "$ref": "#/$defs/url" }, "seller": { "$ref": "#/$defs/party" }, "price": { "$ref": "#/$defs/price" }, "availability": { "type": "string", "enum": ["available", "limited", "sold_out", "unavailable", "unknown"] }, "sales_start": { "$ref": "#/$defs/stamp" }, "sales_end": { "$ref": "#/$defs/stamp" } }, "required": ["id", "name"], "additionalProperties": true }, "image": { "type": "object", "properties": { "url": { "$ref": "#/$defs/url" }, "alt": { "$ref": "#/$defs/text" }, "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } }, "required": ["url"], "additionalProperties": true }, "series": { "type": "object", "properties": { "id": { "$ref": "#/$defs/uri" }, "title": { "$ref": "#/$defs/text" }, "url": { "$ref": "#/$defs/url" } }, "required": ["id"], "additionalProperties": true } }, "allOf": [{ "not": { "required": ["schedule"] } }, { "if": { "properties": { "status": { "const": "rescheduled" } } }, "then": { "required": ["previous_starts_at"] } }, { "if": { "properties": { "starts_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } } }, "then": { "properties": { "ends_at": { "$ref": "#/$defs/date" } } }, "else": { "properties": { "ends_at": { "$ref": "#/$defs/stamp" } } } }] };
 var pattern4 = new RegExp("^\\d{4}-\\d{2}-\\d{2}$", "u");
-var pattern5 = new RegExp("\\S", "u");
+var pattern5 = new RegExp("[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]", "u");
 var pattern29 = new RegExp("^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$", "u");
 var formats0 = __formatsRef.value["oa-date"];
 var formats2 = __formatsRef.value["oa-date-time"];
@@ -177,7 +177,7 @@ function validate27(data, { instancePath = "", parentData, parentDataProperty, r
       let data0 = data.street;
       if (typeof data0 === "string") {
         if (!pattern5.test(data0)) {
-          const err0 = { instancePath: instancePath + "/street", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err0 = { instancePath: instancePath + "/street", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err0];
           } else {
@@ -199,7 +199,7 @@ function validate27(data, { instancePath = "", parentData, parentDataProperty, r
       let data1 = data.locality;
       if (typeof data1 === "string") {
         if (!pattern5.test(data1)) {
-          const err2 = { instancePath: instancePath + "/locality", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err2 = { instancePath: instancePath + "/locality", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err2];
           } else {
@@ -221,7 +221,7 @@ function validate27(data, { instancePath = "", parentData, parentDataProperty, r
       let data2 = data.region;
       if (typeof data2 === "string") {
         if (!pattern5.test(data2)) {
-          const err4 = { instancePath: instancePath + "/region", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err4 = { instancePath: instancePath + "/region", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err4];
           } else {
@@ -243,7 +243,7 @@ function validate27(data, { instancePath = "", parentData, parentDataProperty, r
       let data3 = data.postal_code;
       if (typeof data3 === "string") {
         if (!pattern5.test(data3)) {
-          const err6 = { instancePath: instancePath + "/postal_code", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err6 = { instancePath: instancePath + "/postal_code", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err6];
           } else {
@@ -402,7 +402,7 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
       let data2 = data.name;
       if (typeof data2 === "string") {
         if (!pattern5.test(data2)) {
-          const err6 = { instancePath: instancePath + "/name", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err6 = { instancePath: instancePath + "/name", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err6];
           } else {
@@ -567,7 +567,7 @@ function validate26(data, { instancePath = "", parentData, parentDataProperty, r
       let data9 = data.instructions;
       if (typeof data9 === "string") {
         if (!pattern5.test(data9)) {
-          const err21 = { instancePath: instancePath + "/instructions", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err21 = { instancePath: instancePath + "/instructions", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err21];
           } else {
@@ -644,7 +644,7 @@ function validate30(data, { instancePath = "", parentData, parentDataProperty, r
       let data1 = data.platform;
       if (typeof data1 === "string") {
         if (!pattern5.test(data1)) {
-          const err3 = { instancePath: instancePath + "/platform", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err3 = { instancePath: instancePath + "/platform", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err3];
           } else {
@@ -666,7 +666,7 @@ function validate30(data, { instancePath = "", parentData, parentDataProperty, r
       let data2 = data.instructions;
       if (typeof data2 === "string") {
         if (!pattern5.test(data2)) {
-          const err5 = { instancePath: instancePath + "/instructions", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err5 = { instancePath: instancePath + "/instructions", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err5];
           } else {
@@ -1013,7 +1013,7 @@ function validate33(data, { instancePath = "", parentData, parentDataProperty, r
       let data0 = data.name;
       if (typeof data0 === "string") {
         if (!pattern5.test(data0)) {
-          const err1 = { instancePath: instancePath + "/name", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err1 = { instancePath: instancePath + "/name", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err1];
           } else {
@@ -1101,7 +1101,7 @@ function validate33(data, { instancePath = "", parentData, parentDataProperty, r
       let data4 = data.phone;
       if (typeof data4 === "string") {
         if (!pattern5.test(data4)) {
-          const err9 = { instancePath: instancePath + "/phone", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err9 = { instancePath: instancePath + "/phone", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err9];
           } else {
@@ -1255,7 +1255,7 @@ function validate36(data, { instancePath = "", parentData, parentDataProperty, r
       let data5 = data.instructions;
       if (typeof data5 === "string") {
         if (!pattern5.test(data5)) {
-          const err10 = { instancePath: instancePath + "/instructions", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err10 = { instancePath: instancePath + "/instructions", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err10];
           } else {
@@ -1323,7 +1323,7 @@ function validate38(data, { instancePath = "", parentData, parentDataProperty, r
       let data0 = data.id;
       if (typeof data0 === "string") {
         if (!pattern5.test(data0)) {
-          const err2 = { instancePath: instancePath + "/id", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err2 = { instancePath: instancePath + "/id", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err2];
           } else {
@@ -1345,7 +1345,7 @@ function validate38(data, { instancePath = "", parentData, parentDataProperty, r
       let data1 = data.name;
       if (typeof data1 === "string") {
         if (!pattern5.test(data1)) {
-          const err4 = { instancePath: instancePath + "/name", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err4 = { instancePath: instancePath + "/name", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err4];
           } else {
@@ -1367,7 +1367,7 @@ function validate38(data, { instancePath = "", parentData, parentDataProperty, r
       let data2 = data.description;
       if (typeof data2 === "string") {
         if (!pattern5.test(data2)) {
-          const err6 = { instancePath: instancePath + "/description", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err6 = { instancePath: instancePath + "/description", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err6];
           } else {
@@ -1621,7 +1621,7 @@ function validate41(data, { instancePath = "", parentData, parentDataProperty, r
       let data1 = data.alt;
       if (typeof data1 === "string") {
         if (!pattern5.test(data1)) {
-          const err3 = { instancePath: instancePath + "/alt", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err3 = { instancePath: instancePath + "/alt", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err3];
           } else {
@@ -1744,7 +1744,7 @@ function validate43(data, { instancePath = "", parentData, parentDataProperty, r
       let data1 = data.title;
       if (typeof data1 === "string") {
         if (!pattern5.test(data1)) {
-          const err3 = { instancePath: instancePath + "/title", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err3 = { instancePath: instancePath + "/title", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err3];
           } else {
@@ -2167,7 +2167,7 @@ function validate20(data, { instancePath = "", parentData, parentDataProperty, r
       let data8 = data.title;
       if (typeof data8 === "string") {
         if (!pattern5.test(data8)) {
-          const err27 = { instancePath: instancePath + "/title", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err27 = { instancePath: instancePath + "/title", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err27];
           } else {
@@ -2189,7 +2189,7 @@ function validate20(data, { instancePath = "", parentData, parentDataProperty, r
       let data9 = data.summary;
       if (typeof data9 === "string") {
         if (!pattern5.test(data9)) {
-          const err29 = { instancePath: instancePath + "/summary", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err29 = { instancePath: instancePath + "/summary", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err29];
           } else {
@@ -2211,7 +2211,7 @@ function validate20(data, { instancePath = "", parentData, parentDataProperty, r
       let data10 = data.description;
       if (typeof data10 === "string") {
         if (!pattern5.test(data10)) {
-          const err31 = { instancePath: instancePath + "/description", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err31 = { instancePath: instancePath + "/description", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err31];
           } else {
@@ -2276,7 +2276,7 @@ function validate20(data, { instancePath = "", parentData, parentDataProperty, r
       let data13 = data.status_note;
       if (typeof data13 === "string") {
         if (!pattern5.test(data13)) {
-          const err37 = { instancePath: instancePath + "/status_note", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+          const err37 = { instancePath: instancePath + "/status_note", schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
           if (vErrors === null) {
             vErrors = [err37];
           } else {
@@ -2451,7 +2451,7 @@ function validate20(data, { instancePath = "", parentData, parentDataProperty, r
           let data27 = data26[i3];
           if (typeof data27 === "string") {
             if (!pattern5.test(data27)) {
-              const err47 = { instancePath: instancePath + "/tags/" + i3, schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' };
+              const err47 = { instancePath: instancePath + "/tags/" + i3, schemaPath: "#/$defs/text/pattern", keyword: "pattern", params: { pattern: "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]" }, message: 'must match pattern "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"' };
               if (vErrors === null) {
                 vErrors = [err47];
               } else {
