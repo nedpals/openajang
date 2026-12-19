@@ -5,7 +5,12 @@ import { schemaOrgForPage } from './schema-org';
 import { resolveTemporal, type TemporalControl } from './temporal';
 import { Buffer } from 'buffer';
 import { eventFilename, normalizeFilename } from './filename';
-import { publisherBase, publisherEventUrl } from './publisher-path';
+import {
+  chosenPublisherFilename,
+  publisherBase,
+  publisherEventUrl,
+  publisherPathMigrationNotice,
+} from './publisher-path';
 import {
   eventId,
   parseJsonStrict,
@@ -42,12 +47,14 @@ const urlMode = document.querySelector<HTMLElement>('#url-mode')!;
 const usePublisherUrl = document.querySelector<HTMLButtonElement>('#use-publisher-url')!;
 const filenameChoice = document.querySelector<HTMLElement>('#filename-choice')!;
 const filenameWarning = document.querySelector<HTMLElement>('#filename-warning')!;
+const filenameMigration = document.querySelector<HTMLElement>('#filename-migration')!;
 const keepFilename = document.querySelector<HTMLButtonElement>('#keep-filename')!;
 let preserveFilename = false;
 let pendingFilename: string | null = null;
 let autoPublisherUrl = true;
 let lastPublisherUrl = '';
 let customFilename: string | null = null;
+let committedFilename: string | null = null;
 let original: RecordObject;
 let edited = new Set<string>();
 const touched = new Set<string>();
@@ -205,12 +212,19 @@ function load(value: RecordObject) {
       : '';
   }
   customFilename = null;
+  committedFilename = null;
   refresh();
   savedDraft = draftSnapshot();
 }
-const suggestedFilename = (event: RecordObject) => eventFilename(event.title, event.starts_at);
-const chosenFilename = () => preserveFilename && customFilename !== null
-  ? customFilename : normalizeFilename(filenameInput.value, suggestedFilename(record()));
+const suggestedFilename = (event: RecordObject) =>
+  eventFilename(event.title, event.starts_at, eventId(event as OpenAjangEvent));
+const chosenFilename = () =>
+  chosenPublisherFilename({
+    inputFilename: filenameInput.value,
+    suggestedFilename: suggestedFilename(record()),
+    customFilename,
+    preserveFilename,
+  });
 const safeOriginalFilename = (name: string) => !/[\\/\u0000-\u001f\u007f]/.test(name) && name !== '.' && name !== '..';
 filenameInput.addEventListener('input', () => {
   preserveFilename = false;
@@ -245,16 +259,22 @@ document.querySelector('#normalize-filename')!.addEventListener('click', () => {
   pendingFilename = null;
   refresh();
 });
+function renderPathGuidance(filename = chosenFilename()) {
+  const message = pendingFilename ? '' : publisherPathMigrationNotice(committedFilename, filename);
+  filenameMigration.hidden = !message;
+  filenameMigration.textContent = message;
+}
 function refresh() {
   if (customFilename === null) filenameInput.value = suggestedFilename(record());
   const base = publisherInput.value.trim();
   const filename = chosenFilename();
+  renderPathGuidance(filename);
   const compatibleFilename = filename === normalizeFilename(filename, suggestedFilename(record()));
   const derived = base && compatibleFilename ? publisherEventUrl(base, filename) : null;
   filenameChoice.hidden = !pendingFilename;
   if (pendingFilename) {
     const proposed = normalizeFilename(pendingFilename, suggestedFilename(record()));
-    filenameWarning.textContent = `You opened “${pendingFilename}”. The suggested filename is “${proposed}”. Renaming a published file can break shared links. Choose a filename before downloading.`;
+    filenameWarning.textContent = `You opened “${pendingFilename}”. The suggested filename is “${proposed}”. Renaming a published file can break shared links; keep the old URLs available with redirects and update discovery links. Choose a filename before downloading.`;
     keepFilename.hidden = !safeOriginalFilename(pendingFilename);
   }
   usePublisherUrl.hidden = !derived || autoPublisherUrl;
@@ -431,8 +451,8 @@ function same(a: RecordObject, b: RecordObject) {
 function draftState() {
   return {
     original, identity, edited: [...edited], removedLocations: [...removedLocations], tickets, ticketsEdited,
-    publishing: { base: publisherInput.value, filename: filenameInput.value, customFilename, auto: autoPublisherUrl,
-      lastUrl: lastPublisherUrl, preserveFilename, pendingFilename },
+    publishing: { base: publisherInput.value, filename: filenameInput.value, customFilename, committedFilename,
+      auto: autoPublisherUrl, lastUrl: lastPublisherUrl, preserveFilename, pendingFilename },
     values: Object.fromEntries(inputs.map((input) => [input.name, input.value])),
     history: structuredClone(history),
     dates: Object.fromEntries(dateFields.map((prefix) => [prefix, {
@@ -449,6 +469,7 @@ function applyDraft(state: RecordObject) {
   const publishing = state.publishing;
   publisherInput.value = publishing?.base ?? '';
   customFilename = publishing?.customFilename ?? null;
+  committedFilename = typeof publishing?.committedFilename === 'string' ? publishing.committedFilename : null;
   preserveFilename = publishing?.preserveFilename ?? false;
   pendingFilename = publishing?.pendingFilename ?? null;
   autoPublisherUrl = publishing?.auto ?? false;
@@ -522,6 +543,12 @@ function exportRecord(): RecordObject | null {
     document.querySelector<HTMLElement>('#export-notice')!.textContent = 'The updated event did not pass validation.';
     return null;
   }
+  // Downloading commits the publication path; later edits keep this filename and derived URL until
+  // the user deliberately types another name.
+  const file = chosenFilename();
+  customFilename = filenameInput.value = file;
+  committedFilename = file;
+  renderPathGuidance(file);
   // Subsequent downloads of the same revision use the same timestamp and record.
   original = structuredClone(event);
   edited.clear();
@@ -791,6 +818,7 @@ document.querySelector<HTMLInputElement>('#import')!.addEventListener('change', 
     if (/\.json$/i.test(file.name)) {
       const normalized = normalizeFilename(file.name, suggestedFilename(record()));
       filenameInput.value = customFilename = normalized;
+      committedFilename = safeOriginalFilename(file.name) ? file.name : normalized;
       if (normalized !== file.name) pendingFilename = file.name;
     }
     refresh();

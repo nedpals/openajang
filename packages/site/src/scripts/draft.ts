@@ -24,6 +24,8 @@ export function decodeDraft(value: unknown, names: string[]) {
       typeof s.publishing.auto !== 'boolean' || typeof s.publishing.lastUrl !== 'string' ||
       typeof s.publishing.preserveFilename !== 'boolean' ||
       (s.publishing.preserveFilename && (typeof s.publishing.customFilename !== 'string' || s.publishing.filename !== s.publishing.customFilename || /[\\/\u0000-\u001f\u007f]/.test(s.publishing.filename) || ['.', '..'].includes(s.publishing.filename))) ||
+      (s.publishing.committedFilename !== undefined && s.publishing.committedFilename !== null &&
+        (typeof s.publishing.committedFilename !== 'string' || !s.publishing.committedFilename.trim() || /[\\/\u0000-\u001f\u007f]/.test(s.publishing.committedFilename) || ['.', '..'].includes(s.publishing.committedFilename))) ||
       !(s.publishing.pendingFilename === null || typeof s.publishing.pendingFilename === 'string'))) ||
     (s.history !== undefined && (!Array.isArray(s.history) || !s.history.every((item: unknown) => object(item) && ['value', 'date', 'time', 'offset'].every(k => typeof item[k] === 'string') && typeof item.dirty === 'boolean'))) ||
     !object(s.values) || names.some(n => !Object.hasOwn(s.values, n) || typeof s.values[n] !== 'string') || !object(s.dates) ||
