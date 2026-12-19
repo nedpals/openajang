@@ -2,6 +2,26 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { render } from '../src/scripts/event-html.ts';
+
+function fixture() {
+  const event = JSON.parse(
+    readFileSync('examples/publisher/build-night-2026-11.openajang.json', 'utf8'),
+  );
+  event.ends_at = '2026-11-14T21:00:00+08:00';
+  event.registration.closes_at = '2026-11-10T23:59:00+08:00';
+  event.tickets = [
+    {
+      id: 'standard',
+      name: 'Standard',
+      description: 'General admission',
+      price: { amount: '750.00', currency: 'PHP' },
+      availability: 'available',
+      url: 'https://community.example.org/events/build-night-2026-11/tickets',
+    },
+  ];
+  return event;
+}
+
 test('ticket qualifications survive rendering and markup is escaped', () => {
   const event = JSON.parse(readFileSync('examples/pycon-davao-2026.openajang.json', 'utf8'));
   const ticket = event.tickets.find((t: any) => t.description);
@@ -12,4 +32,117 @@ test('ticket qualifications survive rendering and markup is escaped', () => {
   assert.ok(html.includes(description));
   assert.ok(html.includes('\n&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(html.includes('<h1>') && html.includes('<h2>Tickets</h2>'));
+});
+
+test('static export is deterministic and labels registration as published', () => {
+  const event = fixture();
+  const html = render(event);
+  assert.equal(render(event), html);
+  assert.match(html, /Registration required \(as published\) · open/);
+  assert.match(html, /Registration details/);
+  assert.doesNotMatch(html, />Register</);
+  assert.match(html, /Ticket details/);
+  assert.match(html, / · available/);
+});
+
+test('cancelled, postponed and completed static pages hide unqualified registration and purchase prompts', () => {
+  for (const status of ['cancelled', 'postponed', 'completed']) {
+    const event = fixture();
+    event.status = status;
+    const html = render(event);
+    assert.match(html, new RegExp(`<strong>Status:</strong> ${status}`));
+    assert.doesNotMatch(html, /Registration required/);
+    assert.doesNotMatch(html, /· open/);
+    assert.doesNotMatch(
+      html,
+      /href="https:\/\/community\.example\.org\/events\/build-night-2026-11\/register"/,
+    );
+    assert.doesNotMatch(html, /· available/);
+    assert.doesNotMatch(html, /Ticket details/);
+    assert.match(html, /Standard/);
+    assert.match(html, /General admission/);
+    assert.match(
+      html,
+      /href="https:\/\/community\.example\.org\/events\/build-night-2026-11"[^>]*>Event website<\/a>/,
+    );
+  }
+});
+
+test('contextual rendering respects lifecycle, elapsed events and stale sources', () => {
+  const event = fixture();
+  const live = render(event, true, {
+    now: new Date('2026-10-30T09:00:00Z'),
+    freshness: 'fresh',
+  });
+  assert.match(live, /Registration required · open/);
+  assert.match(live, />Register<\/a>/);
+  assert.match(live, /· available/);
+  assert.match(live, /Ticket details/);
+
+  const expired = render(event, true, {
+    now: new Date('2026-12-18T12:00:00Z'),
+    freshness: 'fresh',
+  });
+  assert.doesNotMatch(expired, /Registration required/);
+  assert.doesNotMatch(expired, /· open/);
+  assert.doesNotMatch(expired, />Register</);
+  assert.doesNotMatch(expired, /· available/);
+  assert.doesNotMatch(expired, /Ticket details/);
+  assert.match(expired, /Event website/);
+  assert.match(expired, /General admission/);
+
+  const stale = render(event, true, {
+    now: new Date('2026-10-30T09:00:00Z'),
+    freshness: 'stale',
+  });
+  assert.doesNotMatch(stale, /· open/);
+  assert.doesNotMatch(stale, />Register</);
+  assert.doesNotMatch(stale, /· available/);
+  assert.doesNotMatch(stale, /Ticket details/);
+  assert.match(stale, /the event data is stale/);
+  assert.match(stale, /Event website/);
+
+  const closePassed = render(event, true, {
+    now: new Date('2026-11-11T00:00:00Z'),
+    freshness: 'fresh',
+  });
+  assert.doesNotMatch(closePassed, /· open/);
+  assert.doesNotMatch(closePassed, />Register</);
+  assert.match(closePassed, /Event website/);
+
+  for (const status of ['cancelled', 'postponed', 'completed']) {
+    const hidden = fixture();
+    hidden.status = status;
+    const html = render(hidden, true, {
+      now: new Date('2026-10-30T09:00:00Z'),
+      freshness: 'fresh',
+    });
+    assert.match(html, new RegExp(`<strong>Status:</strong> ${status}`));
+    assert.doesNotMatch(html, /· open/);
+    assert.doesNotMatch(html, />Register</);
+    assert.doesNotMatch(html, /· available/);
+    assert.doesNotMatch(html, /Ticket details/);
+    assert.match(html, /Event website/);
+  }
+});
+
+test('contextual rendering respects date-only event zones', () => {
+  const event = fixture();
+  delete event.ends_at;
+  delete event.registration.closes_at;
+  event.starts_at = '2026-11-14';
+  event.time_zone = 'Asia/Manila';
+  const onLastDay = render(event, true, {
+    now: new Date('2026-11-14T15:59:59Z'),
+    freshness: 'fresh',
+  });
+  assert.match(onLastDay, /Registration required · open/);
+  assert.match(onLastDay, /\(time not specified\)/);
+  const nextDay = render(event, true, {
+    now: new Date('2026-11-14T16:00:00Z'),
+    freshness: 'fresh',
+  });
+  assert.doesNotMatch(nextDay, /Registration required/);
+  assert.doesNotMatch(nextDay, /· open/);
+  assert.doesNotMatch(nextDay, />Register</);
 });
