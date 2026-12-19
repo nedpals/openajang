@@ -78,10 +78,12 @@ literals that overflow to non-finite values anywhere in the document, including
 unknown properties and extension values. Finite numbers use binary64 precision,
 so integers above 2^53 may not round-trip exactly. Property names are
 case-sensitive and core names use `snake_case`.
-Human-readable strings MUST contain a non-whitespace character. Display text is
-plain text, not HTML. Do not insert markup and expect formatting; consumers MUST
-render it as text. Unknown optional values SHOULD be omitted, not set to `null`,
-empty strings, or misleading placeholders. No core property permits `null`.
+Human-readable strings MUST contain at least one character outside the blank set:
+Unicode White_Space characters, U+FEFF (BOM), and the ASCII information
+separators U+001C through U+001F. Display text is plain text, not HTML. Do not
+insert markup and expect formatting; consumers MUST render it as text.
+Unknown optional values SHOULD be omitted, not set to `null`, empty strings, or
+misleading placeholders. No core property permits `null`.
 Published core arrays MUST be nonempty; omit an optional array with no values.
 
 URLs MUST be absolute HTTP or HTTPS URLs without user-info credentials. HTTP(S)
