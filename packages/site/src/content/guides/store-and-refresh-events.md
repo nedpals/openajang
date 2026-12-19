@@ -45,7 +45,7 @@ The spec leaves the exact continuity test to the consumer. It names confirmation
 
 The evidence that supports a migration is listed in [Migrations and continuity evidence](/docs/resolve-and-import-a-url/#migrations-and-continuity-evidence): a redirect from the old source, a changed representation controlled by the previous source, or rediscovery from the retained HTML Event URL with the same ID and source continuity. Record the previous and new sources, confirming response or URL, time and outcome. Reassess a source-linked label when its underlying evidence changes.
 
-Feed discovery is separate provenance. A directory or publisher feed entry can point at a document, but the feed does not authenticate that document or grant authority over its Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). Keep the feed URL, entry ID, entry `updated` and retrieval time in their own fields, and keep the saved event bound to the document source it followed.
+Feed discovery is separate provenance. A directory or publisher feed entry can point at a document, but the feed does not authenticate it or grant authority over its Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). Store the feed URL, entry ID, entry `updated` and retrieval time in their own fields.
 
 ## Refresh outcomes
 
