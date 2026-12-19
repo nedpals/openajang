@@ -145,6 +145,9 @@ test('strict json parsing rules', () => {
   assert.throws(() => parseJsonStrict('{"title":"a","title":"b"}'));
   assert.throws(() => parseJsonStrict('{"x":NaN}'));
   assert.throws(() => parseJsonStrict('{"x":Infinity}'));
+  assert.throws(() => parseJsonStrict('{"x":-Infinity}'));
+  assert.throws(() => parseJsonStrict('{"x":1e400}'));
+  assert.throws(() => parseJsonStrict('{"x":' + '9'.repeat(310) + '}'));
 
   const d: any = baseline();
   d.title = '\ud800';
@@ -156,11 +159,38 @@ test('uri and url rules', () => {
     'https://example.org/<script>',
     'https://example.org/%broken',
     'https://example.org/a#b#c',
-    'https://example.org/é'
+    'https://example.org/é',
+    'https:example.org/event',
+    'https:/example.org/event',
+    'https:///event',
+    'https://example.org/event\n',
+    'https://example.org/%2',
+    'https://example.org/%zz',
+    'https://example.org%2f/event',
+    'https://example.org/a b',
+    'https://user:@example.org/event',
+    'https://@example.org/event',
+    'https://999.1.1.1/event',
+    'https://[2001:db8:::1]/event'
   ]) {
     const d: any = baseline();
     d.url = val;
     assert.throws(() => validate(d), OpenAjangValidationError, `Should fail for url ${val}`);
+  }
+  for (const val of [
+    'https://example.org/%C3%A9',
+    'https://example.org:/event',
+    'https://example.org:080/event',
+    'https://[2001:db8::1]:443/event'
+  ]) {
+    const d: any = baseline();
+    d.url = val;
+    assert.doesNotThrow(() => validate(d), `Should accept url ${val}`);
+  }
+  for (const id of ['urn:example:event\n', 'urn:example:%zz']) {
+    const d: any = baseline();
+    d.id = id;
+    assert.throws(() => validate(d), OpenAjangValidationError, `Should fail for id ${id}`);
   }
   const d: any = baseline();
   d.url = 'https://example.org/%C3%A9';
@@ -195,6 +225,16 @@ test('date and date-time ordering and rules', () => {
   assert.throws(() => validate(d), OpenAjangValidationError);
 });
 
+test('date-time offset ordering at calendar-year boundaries', () => {
+  const d: any = baseline();
+  d.starts_at = '0001-01-01T00:00:00+01:00';
+  d.ends_at = '0001-01-01T00:00:00Z';
+  assert.doesNotThrow(() => validate(d));
+  d.starts_at = '9999-12-31T23:59:59Z';
+  d.ends_at = '9999-12-31T23:59:59-01:00';
+  assert.doesNotThrow(() => validate(d));
+});
+
 test('rescheduled history precision and validation', () => {
   const d: any = baseline();
   d.status = 'rescheduled';
@@ -221,6 +261,13 @@ test('submicrosecond end ordering', () => {
   assert.doesNotThrow(() => validate(d));
 
   d.ends_at = '2026-11-14T10:00:00.0000000Z';
+  assert.throws(() => validate(d), OpenAjangValidationError);
+
+  d.starts_at = '2026-11-14T10:00:00.00000000000000000001Z';
+  d.ends_at = '2026-11-14T10:00:00.00000000000000000002Z';
+  assert.doesNotThrow(() => validate(d));
+  assert.ok(compareStamps(d.ends_at, d.starts_at) > 0);
+  d.ends_at = '2026-11-14T10:00:00.00000000000000000001Z';
   assert.throws(() => validate(d), OpenAjangValidationError);
 });
 

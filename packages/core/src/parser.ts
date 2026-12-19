@@ -116,11 +116,13 @@ export function compareStamps(a: string, b: string): number {
   return 0;
 }
 
+const ASCII_VISIBLE_RE = /^[\x21-\x7e]+$/;
+
 /**
  * Validates RFC 3986 URI syntax.
  */
 export function isValidUri(value: string): boolean {
-  if (typeof value !== 'string') return false;
+  if (typeof value !== 'string' || !ASCII_VISIBLE_RE.test(value)) return false;
   const match = /^([A-Za-z][A-Za-z0-9+.-]*):([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/.exec(value);
   if (!match) return false;
   const pchar = "(?:[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})";
@@ -131,13 +133,16 @@ export function isValidUri(value: string): boolean {
     const slash = path.indexOf('/', 2);
     const authority = path.slice(2, slash < 0 ? undefined : slash);
     path = slash < 0 ? '' : path.slice(slash);
-    const hostport = authority.slice(authority.lastIndexOf('@') + 1);
-    const userinfo = authority.slice(0, authority.lastIndexOf('@'));
-    if (userinfo && !new RegExp(`^(?:${pchar})*$`).test(userinfo)) return false;
-    if (authority.indexOf('@') !== authority.lastIndexOf('@')) return false;
+    const at = authority.lastIndexOf('@');
+    if (at !== -1) {
+      if (authority.indexOf('@') !== at) return false;
+      const userinfo = authority.slice(0, at);
+      if (!new RegExp(`^(?:${pchar})*$`).test(userinfo)) return false;
+    }
+    const hostport = authority.slice(at + 1);
     if (hostport.startsWith('[')) {
       const literal = /^\[([^\]]+)\](?::[0-9]*)?$/.exec(hostport);
-      if (!literal || !(ipaddr.IPv6.isValid(literal[1]) || /^v[0-9A-Fa-f]+\.[A-Za-z0-9._~!$&'()*+,;=:-]+$/.test(literal[1]))) return false;
+      if (!literal || literal[1].includes('%') || !(ipaddr.IPv6.isValid(literal[1]) || /^v[0-9A-Fa-f]+\.[A-Za-z0-9._~!$&'()*+,;=:-]+$/.test(literal[1]))) return false;
     } else if (!/^(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*(?::[0-9]*)?$/.test(hostport)) return false;
   }
   return new RegExp(`^(?:${pchar}|/)*$`).test(path);
@@ -145,25 +150,27 @@ export function isValidUri(value: string): boolean {
 
 /**
  * Validates HTTP or HTTPS URL per OpenAjang rules:
- * - RFC 3986 absolute URI
+ * - RFC 3986 absolute URI with explicit "//authority"
  * - http or https scheme
- * - Valid hostname present
- * - No userinfo (username / password forbidden)
+ * - Nonempty authority host validated by the WHATWG URL parser
+ * - No userinfo (username / password forbidden, including empty userinfo)
  * - Port if present must be 1-65535
- * - No backslashes
+ * - No backslashes, whitespace, or control characters
  */
 export function isValidUrl(value: string): boolean {
-  if (typeof value !== 'string' || !isValidUri(value)) return false;
-  if (value.includes('\\')) return false;
+  if (typeof value !== 'string' || !ASCII_VISIBLE_RE.test(value)) return false;
+  if (value.includes('\\') || !isValidUri(value)) return false;
+  const match = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)/.exec(value);
+  if (!match) return false;
+  const scheme = match[1].toLowerCase();
+  if ((scheme !== 'http' && scheme !== 'https') || !match[2] || match[2].includes('@')) return false;
   try {
     const parsed = new URL(value);
-    const scheme = parsed.protocol.toLowerCase();
-    if (scheme !== 'http:' && scheme !== 'https:') return false;
-    if (!parsed.hostname) return false;
-    if (parsed.username || parsed.password || /^https?:\/\/[^/?#]*@/i.test(value)) return false;
+    if (parsed.protocol !== `${scheme}:` || !parsed.hostname) return false;
+    if (parsed.username || parsed.password) return false;
     if (parsed.port) {
       const port = Number(parsed.port);
-      if (isNaN(port) || port <= 0 || port > 65535) return false;
+      if (!Number.isInteger(port) || port <= 0 || port > 65535) return false;
     }
     return true;
   } catch {
