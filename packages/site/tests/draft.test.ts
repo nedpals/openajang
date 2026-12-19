@@ -38,3 +38,24 @@ test('draft preserves publishing choices and remains compatible with older draft
   delete s.publishing;
   assert.deepEqual(decodeDraft(JSON.parse(encodeDraft(s, names)), names), s);
 });
+test('draft preserves committed publication paths and validates them', () => {
+  const s: any = state();
+  const committedFilename = '2026-11-14-build-night-3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93.openajang.json';
+  s.publishing = {
+    base: 'https://example.org/community/',
+    filename: committedFilename,
+    customFilename: committedFilename,
+    committedFilename,
+    auto: true,
+    lastUrl: 'https://example.org/community/events/2026-11-14-build-night-3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93/',
+    preserveFilename: false,
+    pendingFilename: null,
+  };
+  assert.deepEqual(decodeDraft(JSON.parse(encodeDraft(s, names)), names), s);
+  s.publishing.committedFilename = '../unsafe.json';
+  assert.throws(() => encodeDraft(s, names), /Invalid/);
+  s.publishing.committedFilename = '';
+  assert.throws(() => encodeDraft(s, names), /Invalid/);
+  s.publishing.committedFilename = null;
+  assert.deepEqual(decodeDraft(JSON.parse(encodeDraft(s, names)), names), s);
+});
