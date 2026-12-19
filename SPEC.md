@@ -72,18 +72,33 @@ A document MUST be a single UTF-8 JSON object. Arrays, wrappers, executable
 JavaScript, and external contexts for core interpretation are not allowed.
 Duplicate JSON property names MUST be rejected to prevent parser disagreement.
 All strings MUST contain valid Unicode scalar values; unpaired surrogates are
-invalid. Property names are case-sensitive and core names use `snake_case`.
+invalid. JSON numbers MUST be finite and within the IEEE 754 binary64 range.
+Strict JSON parsing MUST reject `NaN`, `Infinity`, `-Infinity`, and numeric
+literals that overflow to non-finite values anywhere in the document, including
+unknown properties and extension values. Finite numbers use binary64 precision,
+so integers above 2^53 may not round-trip exactly. Property names are
+case-sensitive and core names use `snake_case`.
 Human-readable strings MUST contain a non-whitespace character. Display text is
 plain text, not HTML. Do not insert markup and expect formatting; consumers MUST
 render it as text. Unknown optional values SHOULD be omitted, not set to `null`,
 empty strings, or misleading placeholders. No core property permits `null`.
 Published core arrays MUST be nonempty; omit an optional array with no values.
 
-URLs MUST be absolute HTTP or HTTPS URLs without user-info credentials. `id` and
-other explicitly designated URI identifiers may use another absolute URI scheme.
-Use RFC 3986 URI serialization: percent-encode non-ASCII path characters and use
-IDNA hostnames where needed; unencoded IRIs are outside this profile.
-A syntactically valid URL still requires retrieval safety checks before fetching.
+URLs MUST be absolute HTTP or HTTPS URLs without user-info credentials. HTTP(S)
+URLs MUST use the `scheme://authority` form with a nonempty host, and the
+authority MUST NOT contain `@`, including empty or password-only userinfo. `id`
+and other explicitly designated URI identifiers may use another absolute URI
+scheme. Use RFC 3986 URI serialization and host syntax: percent-encode non-ASCII
+path characters and use IDNA hostnames where needed; unencoded IRIs are outside
+this profile. URIs and URLs MUST contain only printable ASCII characters from
+`0x21` through `0x7E`, so whitespace, control characters (including trailing
+newlines), and backslashes are forbidden. Every percent escape MUST be a
+complete `%HH` sequence. Host percent escapes MUST NOT decode to forbidden host
+or domain characters such as whitespace, controls, `%`, `#`, `/`, `:`, `<`, `>`,
+`?`, `@`, `[`, `\`, `]`, `^`, or `|`. A nonempty port MUST be ASCII digits with
+value `1` through `65535`; leading zeros are allowed and an empty port is
+accepted. A syntactically valid URL still requires retrieval safety checks
+before fetching.
 Consumers MUST ignore unknown properties at every defined object level and unknown
 extensions. Publishers MUST put private additions inside `extensions`. The
 `schedule` top-level property is reserved and MUST be absent. Describe visiting
@@ -164,6 +179,9 @@ offset; leap-second `:60` and unknown-offset `-00:00` are outside this profile.
 Calendar dates and clock components MUST be real. An offset-bearing value defines
 an authoritative instant. Consumers MUST NOT silently reinterpret it using a
 civil timezone. `ends_at`, if present, MUST represent a later instant.
+Fractions are compared exactly at their full published precision; implementations MUST NOT round or
+truncate fractional seconds when checking ordering or equality (for example, to
+fixed decimal context precision or microseconds).
 
 An optional `time_zone` MUST name an IANA Time Zone Database zone. Publishers
 SHOULD ensure that local components and offsets agree with that zone at publication.
