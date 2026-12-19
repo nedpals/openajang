@@ -194,13 +194,10 @@ known calendar date and a known attendance mode. Announcements whose dates or
 attendance mode are not yet known stay outside the format, with no draft or
 placeholder state ([SPEC §1.2](SPEC.md#12-publication-threshold-for-01), [representability guide](https://openajang.nedpals.xyz/docs/why-openajang/#what-incomplete-announcements-are-supported)).
 
-Existing standards can represent many of the same facts; the difference is the fixed
-set of authoring and integration decisions OpenAjang asks for. Whether that shape
-actually reduces effort is a hypothesis to test with real organizers and developers.
-A smaller document is not proof of less work. The repository includes a repeatable
-[authoring trial task script](AUTHORING-TRIAL.md), without completed trial results
-yet. Live third-party interoperability and independent consumer evidence also
-remain open.
+Existing standards can represent many of the same facts. OpenAjang fixes the
+shape of the common fields to reduce the decisions authors and integrators have
+to make. How much work this saves remains a hypothesis to test with organizers
+and developers.
 
 OpenAjang can be the editable source for generated Schema.org markup, supported
 JSCalendar outputs, and single-event iCalendar files. Services read OpenAjang directly; they do not need to convert
@@ -270,7 +267,6 @@ npm install @openajang/core@next @openajang/resolver@next
 - [Conversion guide](CONVERSIONS.md)
 - [Source trust, provenance and verification](https://openajang.nedpals.xyz/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)
 - [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
-- [Authoring trial task script](AUTHORING-TRIAL.md)
 - [Test report](TEST-REPORT.md)
 
 ## Help test the draft
@@ -284,21 +280,6 @@ This is a working draft. The proposed authoring website, hosted directory, and
 participant app are possible implementations, not shipped services in this
 repository. The immediate goal is a small contract that independent publishers
 and consumers can implement and test.
-
-### Controlled live interoperability check
-
-Local fixtures and tests do not cover live hosting or an independent consumer. For that #44 evidence, follow the [static publisher example](examples/static-publisher/README.md) to build and deploy a controlled copy on an HTTPS host you own and run its `npm run verify -- <event-page-url>` check. Capture the served headers and validate the downloaded document:
-
-```sh
-mkdir -p artifacts
-BASE_URL=https://your-controlled-host.example/
-curl -fsS -D artifacts/headers.txt "$BASE_URL/event.openajang.json" -o artifacts/live.openajang.json
-grep -iE '^(content-type|etag|last-modified|cache-control):' artifacts/headers.txt
-.venv/bin/python tools/openajang.py validate artifacts/live.openajang.json
-curl -fsS "$BASE_URL/" | grep -i 'application/vnd.openajang+json'
-```
-
-Exercise that base URL with two consumer paths, at least one not importing the `@openajang` packages. Cover direct JSON and HTML discovery, a conditional `304` and a same-ID venue change, cancellation with an old registration URL, invalid `200`, `404` rediscovery, `410`, `5xx` or timeout, and a same-ID competing source. Record commands, artifacts, independence limits and discrepancies in issue #44. A local fixture or a second wrapper around the same SDK is not live independent evidence.
 
 ## License
 

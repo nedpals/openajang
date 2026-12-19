@@ -11,7 +11,6 @@ in [SPEC.md](SPEC.md); filenames remain stable between releases.
 - [Document schema](schema/0.1/event.json)
 - [Experimental example extensions](experimental-extensions.md)
 - [Validation and scenario report](TEST-REPORT.md)
-- [Authoring trial task script](AUTHORING-TRIAL.md)
 - [Source trust, provenance and verification](https://openajang.nedpals.xyz/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)
 - [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
 
@@ -79,10 +78,6 @@ source-linked relationship and organizer verification are separate decisions, an
 The site guides cover provenance, saved-event refresh and change notification;
 `tests/test_consumer_contract.py` and `tests/fixtures/` hold local boundary and
 decision-scenario fixtures rather than live interoperability evidence.
-
-The authoring trial task script is a protocol for collecting missing human authoring
-evidence. No trial observations or independent third-party deployments are claimed
-until recorded and linked from the release-readiness tracking issue.
 
 ## Publish the specification
 

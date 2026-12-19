@@ -23,7 +23,7 @@ Those choices are:
 
 Those rules describe calendar scheduling less and public announcements more. A calendar entry usually commits to an interval, while an announcement can publish what is known today and leave the rest unstated. Calendar formats can also carry that information; the difference here is the fixed small set of authoring and reading decisions OpenAjang asks for.
 
-Fixing the shape aims to reduce the representation decisions authors and integrating developers make. Whether it actually reduces authoring or integration effort compared with another format is still a hypothesis to test with real authors and consumers. The repository contains a repeatable [authoring trial task script](https://github.com/nedpals/openajang/blob/master/AUTHORING-TRIAL.md). No human or machine trial results are recorded yet, and live third-party interoperability and independent consumer evidence remain open.
+The fixed shape aims to reduce the number of decisions authors and developers make. Whether it actually saves effort needs testing with organizers and developers.
 
 The registration fields look like this in a document:
 
@@ -249,7 +249,7 @@ OpenAjang provides no mapping to or from Open Evnt or OpenTechEvents. Whether to
 
 ## What has not been shown yet
 
-The specification is implementable, with a validator, examples, and conversion adapters in the repository. Whether OpenAjang makes publishing or integration easier for organizers and developers has not been shown in use, and its smaller shape is not proof that another format would take more effort. The [authoring trial task script](https://github.com/nedpals/openajang/blob/master/AUTHORING-TRIAL.md) describes a repeatable way to collect authoring evidence. Completed human trial observations, live third-party interoperability results and independent consumer comparisons remain open. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into an independent tool.
+You can help test the specification by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into an independent tool.
 
 ## Related
 
