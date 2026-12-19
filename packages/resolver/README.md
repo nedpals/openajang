@@ -31,11 +31,11 @@ Both transports accept an optional `dnsLookup` for pre-flight checks. `ResolverO
 
 ## SSRF protection differs by runtime
 
-The resolver checks URL syntax, credentials, forbidden protocols, private hostnames, and private IP literals on every hop.
+The resolver checks raw discovery links, redirect targets, and supplied URLs before normalization or resolution. It rejects URL credentials (including empty userinfo), malformed syntax, malformed percent escapes, raw whitespace, network-path references with extra leading slashes such as `///@host`, forbidden protocols, private hostnames, and private IP literals on every hop. Error messages do not echo credential-bearing raw URLs. It uses the shared OpenAjang URL grammar from `@openajang/core`.
 
 The Node transport also resolves DNS, rejects every non-public answer, pins the connection to the checked addresses, and verifies the actual socket destination against rebinding. This is the strongest mode and is the default in Node.
 
-The Fetch transport cannot inspect the connected address or pin DNS. When you pass a `dnsLookup`, it checks every answer before the request, but a time-of-check/time-of-use window remains. On runtimes with platform egress controls, such as Cloudflare Workers, the platform is responsible for blocking private network access. Do not treat the Fetch transport as equivalent to the Node transport for untrusted destinations.
+The Fetch transport sends `credentials: 'omit'`, so ambient cookies are not attached. It cannot inspect the connected address or pin DNS. When you pass a `dnsLookup`, it checks every answer before the request, but a time-of-check/time-of-use window remains. On runtimes with platform egress controls, such as Cloudflare Workers, the platform is responsible for blocking private network access. Do not treat the Fetch transport as equivalent to the Node transport for untrusted destinations.
 
 Network failures are not normalized across transports. Node passes through its native error, while the Fetch transport throws `ResolverDiscoveryError` for connection and stream failures.
 
@@ -43,8 +43,12 @@ Network failures are not normalized across transports. Node passes through its n
 
 The resolver follows bounded redirects, rejects HTTPS-to-HTTP downgrades, and limits response size and retrieval time. Defaults are a 1 MiB document limit, five redirects, and a 10-second deadline covering DNS, redirects, and the response body.
 
-## Provenance and lifecycle
+## HTML discovery and provenance
 
-Each call is a one-shot retrieval. The resolver does not store events, cache responses, perform conditional refresh, or verify source continuity between revisions. Applications that save events must implement those responsibilities and the lifecycle and removal policies in the specification.
+HTML discovery uses an HTML5 parser and reads links the parser places in the document `head`. A head created implicitly when the `<head>` tag is omitted counts. Links inside inert `<template>` content and links in the body do not count. `<base>` elements are ignored for OpenAjang discovery, as the specification requires.
 
-Provenance distinguishes `finalFetchedUrl` (the supplied URL after redirects), `documentUrl` (the retrieved JSON endpoint), and `declaredEventUrl` (the event page URL claimed by the document). For direct JSON, the first two are the same. A declared URL does not by itself establish authority or endorsement.
+Raw `href` values are validated before URL resolution and normalization. Credential-bearing links, malformed percent escapes, raw whitespace, extra-slash network paths, and malformed URLs are rejected. Discovery resolution and normalization use WHATWG URL serialization, so encoded dot segments such as `%2e%2e` resolve like `..` and match the URL the transport requests. The local Python discovery helper uses html5lib for the same HTML5 head parsing and mirrors encoded-dot path normalization, while host and IDNA URL parsing stay with the resolver's URL constructor.
+
+Provenance distinguishes `suppliedUrl` (the caller's input string), `finalFetchedUrl` (the serialized URL actually requested after redirects), `documentUrl` (the retrieved JSON endpoint), and `declaredEventUrl` (the event page URL claimed by the document). For direct JSON, the fetched and document URLs are the same. A declared URL does not by itself establish authority or endorsement.
+
+Each call is a one-shot retrieval. Applications that save events must implement storage, conditional refresh, and source continuity.

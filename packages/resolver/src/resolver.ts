@@ -2,7 +2,7 @@ import { validate, parseJsonStrict, MEDIA_TYPE } from '@openajang/core';
 import type { ResolverOptions, ResolvedEvent, RetrievalProvenance } from './types.js';
 import { discoverLinks, normalizeDiscoveryUrl } from './discovery.js';
 import { ResolverSecurityError, ResolverDiscoveryError } from './types.js';
-import { assertSafeUrl } from './security.js';
+import { assertSafeUrl, inspectRawHttpReference, inspectRawHttpUrl } from './security.js';
 import type { Transport, TransportResponse } from './transport.js';
 import { isRedirectStatus } from './transport.js';
 import { createFetchTransport } from './transport-fetch.js';
@@ -85,7 +85,8 @@ async function fetchWithRedirects(
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     const validatedUrl = assertSafeUrl(currentUrlString, allowPrivate);
-
+    validatedUrl.hash = '';
+    const requestedUrl = validatedUrl.toString();
     const response: TransportResponse = await withAbort(
       transport.request({
         url: validatedUrl,
@@ -101,11 +102,36 @@ async function fetchWithRedirects(
 
     const location = response.headers['location'];
     if (isRedirectStatus(response.status) && location) {
+      const locationIssue = inspectRawHttpReference(location);
+      if (locationIssue === 'credentials') {
+        throw new ResolverSecurityError('URL credentials are forbidden');
+      }
+      if (locationIssue === 'scheme') {
+        throw new ResolverSecurityError('Only HTTP(S) URLs are allowed');
+      }
+      if (locationIssue === 'malformed') {
+        throw new ResolverDiscoveryError(`Invalid redirect location from ${requestedUrl}`);
+      }
+
       let nextUrl: URL;
       try {
-        nextUrl = new URL(location, currentUrlString);
+        nextUrl = new URL(location, requestedUrl);
       } catch {
-        throw new ResolverDiscoveryError(`Invalid redirect location from ${currentUrlString}`);
+        throw new ResolverDiscoveryError(`Invalid redirect location from ${requestedUrl}`);
+      }
+
+      if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
+        throw new ResolverSecurityError('Only HTTP(S) URLs are allowed');
+      }
+      const resolvedIssue = inspectRawHttpUrl(nextUrl.toString());
+      if (resolvedIssue === 'credentials') {
+        throw new ResolverSecurityError('URL credentials are forbidden');
+      }
+      if (resolvedIssue === 'scheme') {
+        throw new ResolverSecurityError('Only HTTP(S) URLs are allowed');
+      }
+      if (resolvedIssue) {
+        throw new ResolverDiscoveryError(`Invalid redirect location from ${requestedUrl}`);
       }
 
       if (validatedUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
@@ -116,14 +142,14 @@ async function fetchWithRedirects(
 
       options.validateRedirect?.(validatedUrl, nextUrl);
 
-      redirectHistory.push(currentUrlString);
+      redirectHistory.push(requestedUrl);
       currentUrlString = nextUrl.toString();
       continue;
     }
 
     if (isRedirectStatus(response.status)) {
       throw new ResolverDiscoveryError(
-        `Redirect response from ${currentUrlString} is missing a Location header`
+        `Redirect response from ${requestedUrl} is missing a Location header`
       );
     }
 
@@ -131,7 +157,7 @@ async function fetchWithRedirects(
       status: response.status,
       headers: response.headers,
       text: response.text,
-      url: currentUrlString,
+      url: requestedUrl,
       redirectHistory
     };
   }

@@ -21,6 +21,6 @@ export type {
 } from './types.js';
 
 export { EVENT_SCHEMA, SCHEMA_ID } from './schema.js';
-export { MEDIA_TYPE, OpenAjangValidationError, parseJsonStrict } from './parser.js';
+export { MEDIA_TYPE, OpenAjangValidationError, parseJsonStrict, isValidUrl } from './parser.js';
 export { validate, validateSafe } from './validator.js';
 export { eventId } from './identity.js';

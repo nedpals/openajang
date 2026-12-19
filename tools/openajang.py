@@ -264,14 +264,69 @@ def jscalendar(d):
         if k in d:notes.append(k+' not preserved structurally')
     return out,notes
 
-class HeadLinks(HTMLParser):
-    def __init__(self):super().__init__();self.in_head=False;self.links=[]
+class _TemplateStripper(HTMLParser):
+    """Removes inert template contents before passing HTML to html5lib.
+
+    html5lib 1.1 does not implement the HTML5 template insertion mode and moves a
+    head template into the body. This tokenizer pass only drops template elements
+    and their contents; html5lib still owns HTML5 head and implicit-head parsing.
+    """
+    CDATA_CONTENT_ELEMENTS=('script','style','title','textarea','noscript','noembed','noframes','iframe','xmp')
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.parts=[]
+        self.template_depth=0
     def handle_starttag(self,tag,attrs):
-        if tag=='head':self.in_head=True
-        if tag=='body':self.in_head=False
-        if tag=='link' and self.in_head:self.links.append(dict(attrs))
+        raw=self.get_starttag_text()
+        if tag=='template':
+            self.template_depth+=1
+            return
+        if self.template_depth==0 and raw is not None:self.parts.append(raw)
+    def handle_startendtag(self,tag,attrs):
+        raw=self.get_starttag_text()
+        if tag=='template':
+            # HTML5 does not treat a self-closing slash as closing template.
+            self.template_depth+=1
+            return
+        if self.template_depth==0 and raw is not None:self.parts.append(raw)
     def handle_endtag(self,tag):
-        if tag=='head':self.in_head=False
+        if tag=='template':
+            if self.template_depth>0:self.template_depth-=1
+            return
+        if self.template_depth==0:self.parts.append('</'+tag+'>')
+    def handle_data(self,data):
+        if self.template_depth==0:self.parts.append(data)
+    def handle_comment(self,data):
+        if self.template_depth==0:self.parts.append('<!--'+data+'-->')
+    def handle_decl(self,decl):
+        if self.template_depth==0:self.parts.append('<!'+decl+'>')
+    def handle_pi(self,data):
+        if self.template_depth==0:self.parts.append('<?'+data+'>')
+    def handle_entityref(self,name):
+        if self.template_depth==0:self.parts.append('&'+name+';')
+    def handle_charref(self,name):
+        if self.template_depth==0:self.parts.append('&#'+name+';')
+    def unknown_decl(self,data):
+        if self.template_depth==0:self.parts.append('<!['+data+']>')
+
+def _head_links(html):
+    import html5lib
+    stripper=_TemplateStripper();stripper.feed(html);stripper.close()
+    document=html5lib.parse(''.join(stripper.parts),treebuilder='etree',namespaceHTMLElements=False,scripting=True)
+    head=next((child for child in list(document) if getattr(child,'tag',None)=='head'),None)
+    if head is None:return []
+    return [dict(child.attrib) for child in list(head) if getattr(child,'tag',None)=='link']
+
+class HeadLinks:
+    def __init__(self):
+        self._html=[]
+        self.links=[]
+    def feed(self,data):
+        self._html.append(data)
+        self.links=_head_links(''.join(self._html))
+    def close(self):
+        self.links=_head_links(''.join(self._html))
 
 def remove_dots(path):
     inp=path;out=''
@@ -289,20 +344,72 @@ def remove_dots(path):
             else:out+=inp[:cut];inp=inp[cut:]
     return out
 
+def normalize_dot_escapes(path):
+    parts=[]
+    for segment in path.split('/'):
+        key=segment.lower()
+        if key=='%2e':parts.append('.')
+        elif key in ('.%2e','%2e.','%2e%2e'):parts.append('..')
+        else:parts.append(segment)
+    return '/'.join(parts)
+
 def normalize_url(url):
     if not url_ok(url):raise Invalid('Invalid discovery URL')
     p=urlsplit(url);host=p.hostname.lower();host='['+host+']' if ':' in host else host
     port=p.port
     if port and not (p.scheme.lower()=='https' and port==443 or p.scheme.lower()=='http' and port==80):host+=':'+str(port)
-    return urlunsplit((p.scheme.lower(),host,remove_dots(p.path) or '/',p.query,''))
+    return urlunsplit((p.scheme.lower(),host,remove_dots(normalize_dot_escapes(p.path)) or '/',p.query,''))
+
+DISCOVERY_REFERENCE_RE=re.compile(r"^(?:[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=]|%[0-9A-Fa-f]{2})+$")
+DISCOVERY_AUTHORITY_RE=re.compile(r'^(?:[A-Za-z][A-Za-z0-9+.-]*:)?//([^/?#]*)')
+DISCOVERY_SCHEME_RE=re.compile(r'^([A-Za-z][A-Za-z0-9+.-]*):')
+
+def discovery_reference_issue(raw):
+    if not isinstance(raw,str) or not raw:return 'malformed'
+    if raw.startswith('///'):return 'malformed'
+    authority=DISCOVERY_AUTHORITY_RE.match(raw)
+    if authority and '@' in authority.group(1):return 'credentials'
+    if not DISCOVERY_REFERENCE_RE.fullmatch(raw):return 'malformed'
+    if re.search(r'[\[\]]',raw[authority.end() if authority else 0:]):return 'malformed'
+    scheme=DISCOVERY_SCHEME_RE.match(raw)
+    if scheme:
+        name=scheme.group(1).lower()
+        if name not in ('http','https'):return 'scheme'
+        if not re.match(r'^https?://[^/?#]',raw,re.I):return 'malformed'
+    return None
+
+def _discovery_error(raw,issue):
+    if issue=='credentials':raise Invalid('Discovery URL credentials are forbidden')
+    if issue=='scheme':raise Invalid('Invalid discovery URL scheme')
+    raise Invalid('Invalid discovery URL')
+
+def resolve_discovery_reference(href,final_url):
+    issue=discovery_reference_issue(href)
+    if issue:_discovery_error(href,issue)
+    resolved=urljoin(final_url,href)
+    issue=discovery_url_issue(resolved)
+    if issue:_discovery_error(resolved,issue)
+    return resolved
+
+def discovery_url_issue(raw):
+    issue=discovery_reference_issue(raw)
+    if issue:return issue
+    if not DISCOVERY_SCHEME_RE.match(raw):return 'malformed'
+    if not url_ok(raw):return 'malformed'
+    return None
 
 def discover(html,final_url):
     if len(html.encode('utf-8'))>1048576:raise Invalid('HTML discovery input exceeds local 1 MiB bound')
-    parser=HeadLinks();parser.feed(html)
+    final_issue=discovery_url_issue(final_url)
+    if final_issue:_discovery_error(final_url,final_issue)
+    normalize_url(final_url)  # validate final HTML URL with the shared discovery URL rules
     candidates=set()
-    for a in parser.links:
-        if 'alternate' in a.get('rel','').lower().split() and a.get('type','').split(';')[0].strip().lower()==MEDIA and a.get('href'):
-            candidates.add(normalize_url(urljoin(final_url,a['href'])))
+    for a in _head_links(html):
+        rel=(a.get('rel') or '').lower().split()
+        media=(a.get('type') or '').split(';')[0].strip().lower()
+        href=a.get('href')
+        if 'alternate' in rel and media==MEDIA and href:
+            candidates.add(normalize_url(resolve_discovery_reference(href,final_url)))
     if len(candidates)>1:raise Invalid('Ambiguous OpenAjang links')
     return next(iter(candidates),None)
 
