@@ -91,6 +91,7 @@ Save this as `event.openajang.json`:
 
 ```json
 {
+  "openajang": "0.1",
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
   "type": "event",
   "url": "https://example.org/events/build-night-2026",
@@ -118,6 +119,8 @@ Save this as `event.openajang.json`:
 ```
 
 This is an illustrative event. Replace the details, page URL, and placeholder Google Forms URL with your own. `url` points to your human-readable event page, and `+08:00` is the UTC offset for Philippine time. Update `updated_at` whenever published event details materially change.
+
+`"openajang": "0.1"` is required and identifies the contract version. `"$schema"` is optional editor and tooling metadata; compatible validators use the bundled schema for `"openajang"` and do not fetch remote schemas at runtime.
 
 #### 2. Validate the file
 

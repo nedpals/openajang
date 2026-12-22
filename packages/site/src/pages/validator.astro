@@ -59,10 +59,10 @@ const examples = readdirSync(directory)
       <h2 id="checks-heading">What gets checked</h2>
       <ul>
         <li><strong>JSON:</strong> syntax, duplicate property names, and invalid Unicode.</li>
-        <li><strong>Document shape:</strong> the supported schema identifier, required fields, types, and allowed values.</li>
+        <li><strong>Document shape:</strong> the required <code>openajang</code> version, optional <code>$schema</code> editor URL syntax, required fields, types, and allowed values.</li>
         <li><strong>Values and relationships:</strong> date/time precision and ordering, rescheduling history, duplicate ticket IDs and tags, and the other checks implemented by <a href="https://github.com/nedpals/openajang/tree/master/packages/core"><code>@openajang/core</code></a>.</li>
       </ul>
-      <p class="hint">Uses the bundled <a href="/schema/0.1/event.json">0.1 schema</a>; arbitrary schema URLs are not fetched. Unknown fields are generally ignored, with exceptions such as the reserved <code>schedule</code> field.</p>
+      <p class="hint">Selects the bundled <a href="/schema/0.1/event.json">0.1 schema</a> from <code>openajang</code>; <code>$schema</code> is optional editor metadata and arbitrary schema URLs are not fetched. Unknown fields are generally ignored, with exceptions such as the reserved <code>schedule</code> field.</p>
     </section>
     <section aria-labelledby="scope-heading">
       <h2 id="scope-heading">What a pass means</h2>
@@ -76,7 +76,7 @@ const examples = readdirSync(directory)
     <p>Locations use JSON Pointer notation: <code>/registration/url</code> refers to the registration URL. <em>(document)</em> means the root or a check without a more specific location. Reference links point to the relevant specification section.</p>
     <p>The validator reports every problem it can find. A rule check, such as an end before the start, is skipped when a value it compares already failed schema validation, so fixing those problems can reveal more. Validate again after editing.</p>
     <p>Time-zone checks use your browser’s <code>Intl</code> support. Parsing and formatting use JavaScript number precision, so very large numbers may lose precision. Cross-language validation equivalence is still work in progress; see the SDK limits above.</p>
-    <p>Bundled schema identifier: <code>{schemaId}</code></p>
+    <p>Contract version: <code>0.1</code> (optional <code>$schema</code> URL: <code>{schemaId}</code>)</p>
   </details>
 </Base>
 

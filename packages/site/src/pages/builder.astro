@@ -94,6 +94,14 @@ import Icon from '../components/Icon.astro';
             Organizer phone <input name="organizer.phone" type="tel" />
           </label>
         </details>
+        <details class="optional-group" data-fields="co_organizers">
+          <summary>
+            Co-organizers <span data-detail-indicator></span>
+          </summary>
+          <p class="hint">Keep the primary host in Organizer above and add any co-hosts here.</p>
+          <div id="co-organizer-list"></div>
+          <button type="button" id="add-co-organizer" class="secondary">Add co-organizer</button>
+        </details>
       </fieldset>
       <fieldset id="time-zone-settings">
         <legend>Time zone</legend>
@@ -109,7 +117,7 @@ import Icon from '../components/Icon.astro';
         </label>
         <datalist id="time-zones"></datalist>
         <p class="hint" id="zone-help">
-          Applies to the event times, registration times and earlier start times. A date without a time needs no zone.
+          Applies to event times, registration times, and earlier start times. Recommended for date-only events so apps classify past dates accurately.
         </p>
         <p id="zone-suggestion" class="hint"></p>
         <button type="button" id="use-zone" class="secondary" hidden>
@@ -215,7 +223,16 @@ import Icon from '../components/Icon.astro';
         </div>
         <div id="virtual-fields">
           <label>
-            Online event link (required for online and hybrid events) <input name="location.virtual.url" type="url" />
+            Are the online details confirmed?{' '}
+            <select name="location.virtual.status">
+              <option value="">Not specified (treated as confirmed)</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="tentative">Tentative</option>
+              <option value="to_be_announced">To be announced</option>
+            </select>
+          </label>
+          <label>
+            Online event link (optional when to be announced or instructions are given) <input name="location.virtual.url" type="url" />
           </label>
           <details
             class="optional-group"
@@ -415,8 +432,12 @@ import Icon from '../components/Icon.astro';
           aria-describedby="output-hint"
         ></textarea>
         <p id="output-hint" class="hint">
-          The updated timestamp is set when you download.
+          The updated timestamp is set when you download. <code>openajang</code> is always included.
         </p>
+        <label class="checkbox-field">
+          <input id="include-schema" type="checkbox" checked />
+          Include optional <code>$schema</code> editor metadata
+        </label>
       </details>
     </aside>
   </div>
@@ -433,7 +454,8 @@ import Icon from '../components/Icon.astro';
     border-radius: 3px;
   }
   :global(.history-editor label),
-  :global(.ticket-editor label) {
+  :global(.ticket-editor label),
+  :global(.co-organizer-editor label) {
     display: block;
     font-weight: 500;
     margin: 0.85rem 0;
@@ -442,7 +464,8 @@ import Icon from '../components/Icon.astro';
   :global(.history-editor select),
   :global(.ticket-editor input),
   :global(.ticket-editor textarea),
-  :global(.ticket-editor select) {
+  :global(.ticket-editor select),
+  :global(.co-organizer-editor input) {
     display: block;
     width: 100%;
     max-width: 100%;
@@ -467,10 +490,23 @@ import Icon from '../components/Icon.astro';
     font-size: 0.85rem;
     overflow-wrap: anywhere;
   }
-  :global(.ticket-editor) {
+  :global(.ticket-editor),
+  :global(.co-organizer-editor) {
     border-top: 1px solid var(--line);
     padding-top: 0.5rem;
     margin-top: 1rem;
+  }
+  .checkbox-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 400;
+    font-size: 0.9rem;
+    margin: 0.5rem 0 0.75rem;
+  }
+  .checkbox-field input[type='checkbox'] {
+    width: auto;
+    margin: 0;
   }
   .optional-panel {
     border: 1px solid var(--line);

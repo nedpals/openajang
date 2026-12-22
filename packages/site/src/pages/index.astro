@@ -76,10 +76,11 @@ import Icon from '../components/Icon.astro';
     <div class="publish">
       <div>
         <p>Use the <a href="/builder/">event builder</a> to fill out a form and download a JSON file or a ready-made event webpage (ZIP). Point <code>registration.url</code> to the form or ticket page you already use.</p>
-        <p>Prefer to edit by hand? Copy this illustrative example, replace the details with your own, and check it in the <a href="/validator/">validator</a>. When the date or venue changes later, edit the file and update <code>updated_at</code>.</p>
+        <p>Prefer to edit by hand? Copy this illustrative example, replace the details with your own, and check it in the <a href="/validator/">validator</a>. <code>openajang</code> is required, and <code>$schema</code> is optional editor metadata. When the date or venue changes later, edit the file and update <code>updated_at</code>.</p>
         <p><a href="/examples/">Browse examples</a> · <a href="/validator/">Check a file in the validator</a></p>
       </div>
     <pre><code>{`{
+  "openajang": "0.1",
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
   "type": "event",
   "url": "https://example.org/events/build-night",
@@ -151,6 +152,7 @@ import Icon from '../components/Icon.astro';
       const heading = document.createElement('h3'); heading.textContent = event.title; result.append(heading);
       const add = (label: string, value: string | undefined) => { if (!value) return; const p = document.createElement('p'); p.textContent = `${label}: ${value}`; result.append(p); };
       add('Summary', event.summary); add('Status', event.status); add('Starts', event.starts_at); add('Ends', event.ends_at); add('Organizer', event.organizer?.name);
+      if (Array.isArray(event.co_organizers) && event.co_organizers.length) add('Co-organizers', event.co_organizers.map((p) => p?.name).filter(Boolean).join(', '));
       const source = document.createElement('p'); source.textContent = `JSON source: ${response.url || url.href}`; result.append(source);
       try { const linkUrl = new URL(event.url); if (['http:', 'https:'].includes(linkUrl.protocol)) { const a = document.createElement('a'); a.href = linkUrl.href; a.textContent = 'Visit event page'; result.append(a); } } catch { /* no actionable URL */ }
     } catch (error) { if (current !== generation) return; message(error instanceof TypeError ? 'Could not fetch this URL. Check the address, network, and whether the host permits CORS.' : error instanceof Error && error.name === 'AbortError' ? 'The request timed out. Try again.' : `Could not read the event: ${error instanceof Error ? error.message : 'unknown error'}`); }

@@ -205,7 +205,7 @@ Polling frequency is consumer policy, not a JSON property ([§8.3](/spec/#83-red
 
 Verify these behaviors before persisting events for users:
 
-- Key records by the exact effective Event ID, validate strictly before saving, and never silently merge conflicting claims or unknown schema identifiers.
+- Key records by the exact effective Event ID, validate strictly before saving, and never silently merge conflicting claims or unknown `openajang` versions.
 - Keep the followed source binding, full provenance, feed provenance, and source relationship record separate; require continuity from the previous source before switching on a same-ID update or migration.
 - Send valid `ETag` and `Last-Modified` validators on revalidation (ignoring malformed entity-tags like `*`, never forwarding conditional headers to unrelated redirect targets), and never skip a fetch because `updated_at` looks recent.
 - Retain the last valid copy on `304`, invalid `200`, network errors, or `5xx`; surface staleness, retry with backoff, and keep manual refresh on the same validation and continuity path.

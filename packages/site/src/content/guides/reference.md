@@ -17,7 +17,7 @@ Links to the OpenAjang specification, schemas, tools, sample files, provenance n
 
 ## Schema and tools
 
-- [JSON Schema](/schema/0.1/event.json): schema for version `0.1` event documents.
+- [JSON Schema](/schema/0.1/event.json): schema for version `0.1` event documents (selected via required `"openajang": "0.1"`; `$schema` is optional editor metadata).
 - [Event builder](/builder/): creates and validates an event file or ready-made event webpage (ZIP) in your browser.
 - [Validator](/validator/): checks a document against the schema and the specification's rules.
 - [Repository](https://github.com/nedpals/openajang): specification sources, Python reference CLI, TypeScript packages, and tests. See [SDKs and tools](/docs/sdks-and-tools/) for usage.
@@ -41,7 +41,7 @@ The eight event files and the sample Atom and RSS feeds are illustrative snapsho
 - Feed document URLs use `example.org` placeholders and are not live endpoints.
 - Past events keep `status: "scheduled"` on purpose, to test that apps classify a past event by its date instead of its publisher status.
 - Five of the eight files use date-only envelopes, and the JSCalendar converter declines them. Per-file reasons are in the [conversion diagnostics](/generated/conversion-diagnostics.json).
-- Passing the repository's conformance suite checks local reference behavior only. It is not independent interoperability testing or certification by a target validator.
+- For `0.1` contract updates, see [Versioning and stability](/docs/versioning-and-stability/). Passing the repository's conformance suite checks local reference behavior only. It is not independent interoperability testing or certification by a target validator.
 
 ## License
 

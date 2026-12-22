@@ -122,7 +122,7 @@ The [validator](/validator/) takes pasted JSON, a local file or one of the examp
 It checks:
 
 - Strict JSON: syntax, duplicate property names and invalid Unicode.
-- Document shape: the supported schema identifier, required fields, types and allowed values.
+- Document shape: the required `openajang` version, optional `$schema` URL syntax, required fields, types and allowed values.
 - Values and relationships: date and time precision and ordering, rescheduling history, duplicate ticket ids and tags, and the other checks `@openajang/core` implements.
 
 It uses the bundled 0.1 schema and does not fetch schemas from URLs. Unknown fields are generally ignored, with exceptions such as the reserved `schedule` field. Procedural checks may stop at the first error, so fix what it reports and validate again. Time-zone checks use your browser's `Intl` support.

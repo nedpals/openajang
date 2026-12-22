@@ -19,7 +19,7 @@ through another format as the directory's ingestion or storage requirement.
 | `scheduled`, `postponed`, `rescheduled`, `cancelled` | Corresponding `eventStatus` enumeration |
 | `completed` | No exact lifecycle equivalent; omit status and report it |
 | `previous_starts_at` | `previousStartDate`, preserving each value's precision |
-| `organizer` | Public party fields, without inventing Person/Organization type |
+| `organizer`, `co_organizers` | Public party fields without inventing Person/Organization type; emits `organizer` as `[organizer, ...co_organizers]` when `co_organizers` is present |
 | Physical/virtual/hybrid | `eventAttendanceMode` plus Place/VirtualLocation |
 | Tickets | `Offer` objects, preserving optional price and descriptions |
 | `image.url`, `tags`, `same_as` | `image`, `keywords`, `sameAs` |
@@ -43,8 +43,13 @@ postponed, or completed events. Omit offline registration actions without a URL.
 Report omitted registration-required/state semantics, publisher provenance,
 `updated_at`, unannounced/tentative venue certainty, unsupported series relationships,
 and unknown extensions. Do not invent a Schema.org Event `dateModified` property
-or imply generated markup guarantees search eligibility. A TBA physical venue can
-retain known address context, but no placeholder name is fabricated.
+or imply generated markup guarantees search eligibility. When `co_organizers` is
+present, emit `organizer` as `[organizer, ...co_organizers]` and report that
+Schema.org does not distinguish the primary host from co-hosts. A TBA physical
+venue can retain known address context, but no placeholder name is fabricated.
+`VirtualLocation` includes `url`, `name`, and `description` from `virtual.url`,
+`virtual.platform`, and `virtual.instructions` as present. Report `tentative` or
+`to_be_announced` virtual status and any omitted `url` in diagnostics.
 
 Ticket IDs are event-scoped: emit `identifier`, not an unqualified global `@id`.
 Seller, price currency, URL, sales validity instants, and descriptions map where
@@ -79,17 +84,21 @@ time, and a generic JSCalendar event would risk misleading attendance. A timed
 event with an unpublished end is also declined: JSCalendar's zero-duration default
 does not preserve an unknown end. The adapter does not invent an end or duration.
 
-Organizer name and contact/source information can be retained descriptively or
-as labelled links; do not assert calendar ownership, chair roles, or invitations
-solely because a party organizes the event. A safe public information URL is not
-necessarily a direct join URL; describe that distinction in VirtualLocation text.
-Registration link keys are adapter conventions; generic clients may show them as
-ordinary links. Retain closed/cancelled states in descriptive text without an active
-registration link. Ticket links/descriptions do not preserve structured price,
-registration requirements, eligibility, component coverage, or inventory semantics.
-Emit diagnostics for these losses. Fractional instants are represented without
-rounding in UTC start/duration strings; the reference adapter preserves up to six
-fractional digits and declines greater precision rather than silently truncating.
+Primary `organizer`, `co_organizers`, and contact/source information can be
+retained descriptively or as labelled links; do not assert calendar ownership,
+chair roles, or invitations solely because a party organizes or co-hosts the
+event. A safe public information URL is not necessarily a direct join URL;
+describe that distinction in VirtualLocation text. Because RFC 8984
+`VirtualLocation` requires `uri`, retain `virtual.platform`, `instructions`, and
+`status` descriptively when `virtual.url` is absent instead of emitting an
+incomplete `VirtualLocation`, and record a diagnostic. Registration link keys
+are adapter conventions; generic clients may show them as ordinary links. Retain
+closed/cancelled states in descriptive text without an active registration link.
+Ticket links/descriptions do not preserve structured price, registration
+requirements, eligibility, component coverage, or inventory semantics. Emit
+diagnostics for these losses. Fractional instants are represented without rounding
+in UTC start and duration strings at the core's full precision of up to six
+fractional digits.
 
 ## 3. iCalendar and reminders
 
@@ -111,7 +120,7 @@ below is informative, and external calendar clients are not certified.
 | `tags` | `CATEGORIES` |
 | `scheduled`, `rescheduled`, `completed` | `STATUS:CONFIRMED` |
 | `cancelled` | `STATUS:CANCELLED` |
-| Description, organizer, status note, venue instructions, virtual attendance, registration, tickets | Text in `DESCRIPTION` |
+| Description, organizer, co-organizers, status note, venue instructions, virtual attendance, registration, tickets | Text in `DESCRIPTION` |
 
 Output has `VERSION:2.0`, `CALSCALE:GREGORIAN`, CRLF line endings, and lines folded
 at 75 octets without splitting a UTF-8 sequence. `TEXT` values escape backslash,
@@ -167,10 +176,12 @@ The exporter returns `null` and a `Declined:` diagnostic when fidelity would be 
 added to the description, since iCalendar has no equivalent. `previous_starts_at`
 is not retained. Registration and ticket details are descriptive text only, with
 no price, availability, or registration semantics. Registration URLs appear only
-when registration is open or on a waitlist and the event is active. Organizers are
-described in text. No `ORGANIZER`, `ATTENDEE`, or `METHOD` property is written, so the file
-is a calendar entry and not an invitation. Virtual attendance is text in the
-description. The page may not be a direct join link. Publisher, series,
+when registration is open or on a waitlist and the event is active. Organizers
+and co-organizers are described in text. No `ORGANIZER`, `ATTENDEE`, or `METHOD`
+property is written, so the file is a calendar entry and not an invitation.
+Virtual attendance is text in the description. When `virtual.url` is absent, omit
+the URL line and retain `platform`, `instructions`, and `status`. Any published
+URL may be an information page rather than a direct join link. Publisher, series,
 `same_as`, image, language, and extensions are omitted with diagnostics.
 
 ### Example

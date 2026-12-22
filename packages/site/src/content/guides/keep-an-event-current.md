@@ -136,7 +136,7 @@ This valid document combines a page move (`id` holds the old `url`), a reschedul
 
 ```json
 {
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "https://example.org/events/build-night-2026",
   "url": "https://example.org/community/build-night",
