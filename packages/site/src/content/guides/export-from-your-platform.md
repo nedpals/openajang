@@ -138,7 +138,7 @@ The location is `hybrid` because live remote viewing is part of the event, and t
 
 ## Assign a stable id
 
-Apps track an event by its effective Event ID: `id` if present, otherwise `url` ([§2](/spec/#2-terminology)). That id must identify one occurrence or one overall edition, must survive postponement, rescheduling, venue changes, cancellation, completion and migrations, and must never be reused ([§5.1](/spec/#51-identity)).
+Apps track an event by its effective Event ID: `id` if present, otherwise `url` ([§2](/spec/#2-terminology)). That id identifies one occurrence or one overall edition, survives postponement, rescheduling, venue changes, cancellation, completion and migrations, and must never be reused ([§5.1](/spec/#51-identity)).
 
 An explicit `id` is recommended when `url` is a mutable slug or a page likely to move ([§5.1](/spec/#51-identity)). On most platforms organizers can rename events and change slugs, so set `id` and store it with the event. Choose one of two forms:
 
@@ -153,25 +153,25 @@ If you already exported events without `id` and want to add one, set `id` to the
 
 ## Set updated_at only on material change
 
-`updated_at` records when the event data last changed in a meaningful way. A material change must advance it; this includes dates, venue, lifecycle status, registration, ticket prices and availability. Unchanged fetches and rebuilds must not advance it ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
+`updated_at` records when the event data last changed in a meaningful way. A material change advances it: dates, venue, lifecycle status, registration, ticket prices and availability, plus any change inside `extensions` that affects a participant's decision. Unchanged fetches and rebuilds must not advance it ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
 
-Platforms often get this wrong by copying a row's generic modified timestamp, which moves when someone views the dashboard, a counter increments or a deploy rebuilds every page. Track the exported content instead. One approach:
+Copying a row's generic modified timestamp breaks this rule because it moves when someone views the dashboard, a counter increments or a deploy rebuilds every page. Track the exported content instead:
 
 1. When an event is saved, build its document without `updated_at`.
 2. Compare it with the last document you published for that event (a stored hash works).
 3. If it differs, set `updated_at` to the current time and store the new hash. If it is the same, keep the old `updated_at`.
 
-Rendering on each request, rebuilding the site, or changing your cache layer then never moves the timestamp. This approach also advances `updated_at` for small text edits. The spec does not require that, but consumers should warn when content changes without an advancing timestamp ([§8.3](/spec/#83-redirects-caching-and-refresh)), so advancing is the safer side. A contract-only migration that keeps the event's meaning need not advance it ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
+Rendering on each request, rebuilding the site, or changing your cache layer then never moves the timestamp. This also advances `updated_at` for small text edits, which is safer than risking a consumer warning when content changes without an advancing timestamp ([§8.3](/spec/#83-redirects-caching-and-refresh)). A contract-only migration that preserves the event's meaning need not advance it ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
 
-Ticket `availability` is current only as of `updated_at`, and changing it advances that timestamp ([§7.2](/spec/#72-tickets)). If you derive availability from live counts, export the bucket (`available`, `limited`, `sold_out`, `unavailable`) rather than a number, so the timestamp moves when the bucket changes and not on every registration.
+Ticket `availability` is current only as of `updated_at`, and changing it advances that timestamp ([§7.2](/spec/#72-tickets)). If you derive availability from live counts, export the bucket (`available`, `limited`, `sold_out`, `unavailable`) rather than a raw number, so the timestamp moves only when the bucket changes.
 
 ## Serve the document
 
 Give each event a document URL, for example the event page URL followed by `/event.openajang.json`. The document URL may differ from `url` ([§2](/spec/#2-terminology)).
 
-The response must be a single UTF-8 JSON object served as `application/vnd.openajang+json` or `application/json`; parameters such as `charset=utf-8` are allowed ([§3](/spec/#3-document-and-authoring-rules)). The spec accepts HTTP and HTTPS URLs; serve over HTTPS and do not redirect from HTTPS to HTTP, since consumers should reject that downgrade ([§8.3](/spec/#83-redirects-caching-and-refresh)).
+Serve a single UTF-8 JSON object as `application/vnd.openajang+json` or `application/json`; parameters such as `charset=utf-8` are allowed ([§3](/spec/#3-document-and-authoring-rules)). Serve over HTTPS and do not redirect from HTTPS to HTTP, since consumers should reject that downgrade ([§8.3](/spec/#83-redirects-caching-and-refresh)).
 
-You should also send HTTP cache controls and `ETag`, `Last-Modified` or both ([§8.3](/spec/#83-redirects-caching-and-refresh)). Apps that store events revalidate with these, and a `304` response keeps their copy. A response might look like this (header values are illustrative):
+Send HTTP cache controls and `ETag`, `Last-Modified` or both ([§8.3](/spec/#83-redirects-caching-and-refresh)). Apps that store events revalidate with these, and a `304` response keeps their copy. An illustrative response looks like this:
 
 ```http
 HTTP/2 200
@@ -181,9 +181,9 @@ etag: "b7e4c1d0"
 access-control-allow-origin: *
 ```
 
-Derive the `ETag` from the bytes you serve, so it changes whenever the document does. HTTP validators and `updated_at` are separate: you must still advance `updated_at` for material changes when you use validators ([§8.3](/spec/#83-redirects-caching-and-refresh)). The `access-control-allow-origin` header only matters for browser-based tools that fetch your document directly; server-side resolvers do not need it ([§10](/spec/#10-security-and-operational-requirements)).
+Derive the `ETag` from the bytes you serve, so it changes whenever the document does. HTTP validators and `updated_at` are separate: advance `updated_at` for material changes even when you serve validators ([§8.3](/spec/#83-redirects-caching-and-refresh)). The `access-control-allow-origin` header only matters for browser-based tools that fetch your document directly; server-side resolvers do not need it ([§10](/spec/#10-security-and-operational-requirements)).
 
-Keep documents small. Resolvers apply byte limits, and the spec recommends a 1 MiB limit for JSON ([§10](/spec/#10-security-and-operational-requirements)).
+Keep documents small. Resolvers enforce byte limits, with 1 MiB recommended for JSON ([§10](/spec/#10-security-and-operational-requirements)).
 
 ## Add the discovery link to each event page
 
@@ -205,7 +205,7 @@ Following the standard [`<link rel="alternate">`](https://developer.mozilla.org/
 - Only links in `<head>` count. A relative `href` resolves against the final page URL, and resolvers ignore any `<base>` element. An absolute `href` avoids surprises.
 - One event per page. Two links to different documents produce an ambiguity error, so do not put OpenAjang alternates for several events on an organizer profile, calendar or search page.
 - The `href` must return JSON directly. Pointing it at another HTML page does not work; recursive discovery is forbidden.
-- The document's `url` should equal the page's final URL, or the page's canonical link, after the normalization in §8.2. A mismatch produces a relationship warning. Discovery does not treat `http` and `https` as equal or strip trailing slashes, so emit `url` in exactly the form your pages are served at.
+- The document's `url` should equal the page's final URL, or its head canonical link, under the comparison rules in [spec §8.2](/spec/#82-html-discovery). A mismatch produces a relationship warning. Discovery does not equate `http` and `https` or strip trailing slashes, so emit `url` in the exact form your pages are served at.
 
 Add discovery links only to pages you control ([PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md)). For a platform, that is the event pages you serve. That link establishes a source relationship for the linked document, including when the JSON is on another origin, but it does not verify organizer identity. Keep the event page origin and document origin distinct in provenance; [Resolve and import a URL](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification) defines the trust labels.
 
@@ -223,15 +223,11 @@ Each lifecycle action in your dashboard maps to a document change. The id stays 
 | Event date passes | Nothing required; past events may stay `scheduled`, or you may set `completed` | [§5.2](/spec/#52-status) |
 | Deletes the event | The document URL should return `410 Gone` | [§5.3](/spec/#53-updates-postponement-rescheduling-cancellation) |
 
-Rescheduling, postponing, cancelling, changing precision, a sell-out and setting `completed` change a document you keep serving; each is a material change, so advance `updated_at` with it. The passage of time alone does not require an update ([§5.2](/spec/#52-status)), and a removal response such as `410` is not a document, so neither advances `updated_at`.
+Rescheduling, postponing, cancelling, changing precision, a sell-out and setting `completed` each change a served document materially, so advance `updated_at`. Time passing alone does not require an update ([§5.2](/spec/#52-status)), and a removal response such as `410` is not a document, so neither advances `updated_at`.
 
-A cancelled event should stay available as a `200 OK` document so people who saved it learn about the cancellation. A cancelled document is not a deletion. You do not need to strip old registration or ticket fields; consumers must stop encouraging registration while an event is cancelled, postponed or completed ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
+Keep cancelled events online as `200 OK` with `status: "cancelled"`, return `410 Gone` for intentional removal, and reserve `404 Not Found` for temporary unavailability. See [Keep an event current](/docs/keep-an-event-current/) for the publishing rules and [Store and refresh events](/docs/store-and-refresh-events/#refresh-outcomes) for how apps react to each status.
 
-When an organizer deletes an event, return [`410 Gone`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/410). Use [`404 Not Found`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404) only when a resource is temporarily hidden or unavailable. In standard HTTP semantics, a 410 status confirms the resource has been intentionally and permanently removed, whereas apps treat 404 as temporary unavailability and will retry rediscovery ([§8.3](/spec/#83-redirects-caching-and-refresh)). Apps do not read 410 as an event cancellation, so if the event was called off, publish a cancelled document first and keep it up.
-
-If an organizer moves an event off your platform to another host, you should confirm the transfer from your side, for example with a redirect from your document URL to the new one. Matching ids alone do not prove continuity ([§5.1](/spec/#51-identity)).
-
-[Keep an event current](/docs/keep-an-event-current/) covers these changes from the organizer's side.
+If an organizer moves an event off your platform to another host, confirm the transfer from your side, for example with a redirect from your document URL to the new one. Matching ids alone do not prove continuity ([§5.1](/spec/#51-identity)).
 
 ## Keep private data out
 
@@ -311,29 +307,18 @@ The converter declines three kinds of valid events:
 
 Handle `result: null` in your product, for example by hiding the calendar export for that event and showing why. A calendar exporter must not silently turn unknown hours into an all-day block ([§4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)). The SDK also exports `toICalendar` for a single-event `.ics` file. It declines the same cases and also declines instants with fractional seconds ([conversion guide §3](/conversions/#3-icalendar-and-reminders)).
 
-## Checklist
+## Before you ship
 
-The spec defines these as separate conformance capabilities ([§9](/spec/#9-extensions-versions-and-conformance)).
+Verify these behaviors before turning on export for real events:
 
-Basic Publisher, a stable hosted document with lifecycle and timestamp discipline:
+- Every document is one valid UTF-8 JSON object served over HTTPS as `application/vnd.openajang+json` or `application/json`, with no `null` or empty placeholders.
+- Each event keeps one stable effective id; duplicated events and new annual editions get fresh ids.
+- `updated_at` advances on material changes (including decision-affecting `extensions`) and stays put on unchanged rebuilds.
+- Cache controls and `ETag` or `Last-Modified` validators are returned, and cancelled (`200`), unavailable (`404`) and removed (`410`) events behave consistently.
+- No attendee lists, private contacts, credentials or personalized links appear anywhere in the JSON.
+- Each server-rendered event page has one `<link rel="alternate" type="application/vnd.openajang+json">` in `<head>` pointing directly to the JSON, and if you also export Schema.org, JSCalendar or iCalendar, surface declined conversions instead of inventing midnight or durations.
 
-- [ ] Each document is one valid JSON object with the required fields and no `null` or empty placeholders ([§3](/spec/#3-document-and-authoring-rules)).
-- [ ] Served as `application/vnd.openajang+json` or `application/json` ([§3](/spec/#3-document-and-authoring-rules)).
-- [ ] Each event has a stable effective id that is never reused; new editions and copies get new ids ([§5.1](/spec/#51-identity)).
-- [ ] `updated_at` advances on material changes and never on rebuilds or unchanged fetches ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
-- [ ] Postponed, rescheduled and cancelled events use the right `status`; a cancelled event should stay a `200` document and a deleted one should return `410` ([§5.2](/spec/#52-status), [§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
-- [ ] Cache controls and `ETag` or `Last-Modified` are sent (should) ([§8.3](/spec/#83-redirects-caching-and-refresh)).
-- [ ] No attendee data, private contacts, credentials, personalized links or private access URLs ([§6](/spec/#6-parties-locations-and-ancillary-fields), [§10](/spec/#10-security-and-operational-requirements)).
-
-Discoverable Publisher, all of the above plus:
-
-- [ ] Each event page has one alternate link in the `<head>` of its server-rendered HTML, pointing directly at the JSON ([§8.2](/spec/#82-html-discovery)).
-- [ ] The document's `url` matches the page's final URL or canonical link (should) ([§8.2](/spec/#82-html-discovery)).
-
-Converter (optional, reported separately):
-
-- [ ] Schema.org and JSCalendar outputs are generated from the OpenAjang document, never edited or round-tripped back ([conversion guide](/conversions/)).
-- [ ] Declined conversions and reported losses are surfaced; no midnight, all-day block or end time is invented ([conversion guide §2](/conversions/#2-jscalendar), [§4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)).
+Normative requirements for Basic Publisher, Discoverable Publisher and Converter live in [spec §9](/spec/#9-extensions-versions-and-conformance) and the [conversion guide](/conversions/).
 
 ## Next
 

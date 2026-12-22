@@ -1,8 +1,8 @@
 ---
 title: SDKs and tools
 description: Optional TypeScript packages, the browser validator, the Python reference CLI, and how to read the example fixtures, with the known limits of each.
-section: developers
-order: 1
+section: platforms
+order: 2
 ---
 
 OpenAjang maintains libraries and tools for parsing, resolving, validating, and converting event documents.
@@ -109,13 +109,11 @@ const result = await refreshOpenAjang(saved.provenance.documentUrl, {
 
 #### Security and runtime limits
 
-The package README documents these limits:
-
-- It restricts destinations, so private-IP destinations are blocked by default. The `allowPrivateIps` option permits them, and the README says to use it only in trusted environments.
-- It follows bounded redirects, and it limits response size and retrieval time. Defaults are a 1 MiB document limit, five redirects, and a 10-second deadline covering DNS, redirects, and the response body. The specification's network rules, including its recommended 1 MiB JSON limit, are in [section 10](/spec/#10-security-and-operational-requirements).
-- In Node, the default entry pins DNS and verifies the connected socket, the same protections as earlier releases. The portable Fetch entry used by Deno, Bun, Workers, and browsers cannot pin DNS. It checks URL literals and any `dnsLookup` answers before the request, and the host platform's egress controls must block private network access. The two entries do not offer the same protection.
-- Browser clients also need the remote host to allow cross-origin reads, and browsers cannot follow redirects with `redirect: 'manual'`. A redirect in a browser context returns a clear error. A server-side resolver is usually the better choice for arbitrary URLs.
-- The package says additional security testing is planned for network retrieval. Treat it as a starting point, and test your own deployment's network isolation.
+- Private-IP destinations are blocked by default. Pass `allowPrivateIps` only in trusted environments.
+- Defaults enforce a 1 MiB document limit, five redirects, and a 10-second deadline covering DNS, redirects, and the response body. See [spec §10](/spec/#10-security-and-operational-requirements) for the full network security rules.
+- In Node, the default entry pins DNS and verifies the connected socket. The portable Fetch entry used by Deno, Bun, Workers, and browsers cannot pin DNS: it checks URL literals and any `dnsLookup` answers before the request, so the host platform's egress controls must block private network access.
+- Browser clients need the remote host to allow cross-origin reads, and browsers cannot follow redirects with `redirect: 'manual'`. A redirect in a browser context returns an error, so use a server-side resolver for arbitrary URLs.
+- Additional security testing is planned for network retrieval. Treat `@openajang/resolver` as a starting point and test your own deployment's network isolation.
 
 ## Browser validator
 
@@ -162,14 +160,9 @@ The validator does not fetch remote schemas or make network calls. The Python HT
 
 ## Reading the examples
 
-The eight documents on the [examples page](/examples/) and the sample feeds are illustrative fixtures for conformance testing. Four things to know before you build against them:
+The eight documents on the [examples page](/examples/) and the sample feeds are illustrative fixtures for conformance testing, with `example.org` URLs and fixed revision instants; see [example provenance](/docs/reference/#example-provenance) for how they were sourced and which fields intentionally test conservative display rules.
 
-- The event facts in them have not been rechecked against live organizer sites, and they do not show that any organizer authorized the listing or supports OpenAjang discovery. The real-event provenance is on the [reference page](/docs/reference/).
-- Each fixture names `Example fixture publisher` and uses a fixed revision instant, so treat the timestamps as properties of the fixture. Feed document URLs use `example.org` placeholders and are not live endpoints.
-- Past events keep `status: "scheduled"` on purpose. They test that an app classifies a past event by its dates, separately from the status the publisher set (see [conservative interpretation](/spec/#11-occurrence-boundaries-and-conservative-interpretation)).
-- Five of the eight fixtures use date-only dates, and the JSCalendar converter declines them. The per-file notes are in [`generated/conversion-diagnostics.json`](/generated/conversion-diagnostics.json).
-
-Passing the repository's conformance suite verifies local reference behavior. It is not independent interoperability testing or certification by a target validator. [TEST-REPORT.md](https://github.com/nedpals/openajang/blob/master/TEST-REPORT.md) has the results.
+Passing the repository's conformance suite verifies local reference behavior, not independent interoperability certification. See [TEST-REPORT.md](https://github.com/nedpals/openajang/blob/master/TEST-REPORT.md) for current results.
 
 ## Known limits
 
