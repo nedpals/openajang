@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openajang"
+version = "0.1.0rc5"
+description = "Parser, schema and procedural validator, conversions, and offline discovery for the OpenAjang event format"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "Ned Palacios" }]
+dependencies = [
+    "html5lib>=1.1,<2",
+    "jsonschema>=4.23,<5",
+    "pycountry>=24.6,<27",
+    "langcodes>=3.4,<4",
+    "rfc3986-validator>=0.1.1,<1",
+    "tzdata>=2024.1",
+]
+
+[project.urls]
+Homepage = "https://openajang.nedpals.xyz"
+Repository = "https://github.com/nedpals/openajang"
+Documentation = "https://openajang.nedpals.xyz"
+
+[project.scripts]
+openajang = "openajang.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/openajang"]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
+testpaths = ["tests"]
