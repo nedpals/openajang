@@ -54,9 +54,11 @@ import Icon from '../components/Icon.astro';
         <label>
           Event title (required) <input name="title" required />
         </label>
+        <p class="hint">Aim for around 100 characters so cards and mobile screens display it cleanly.</p>
         <label>
           Short summary <textarea name="summary" rows="3"></textarea>
         </label>
+        <p class="hint">Aim for around 240 characters.</p>
         <details class="optional-group" data-fields="description,language,tags">
           <summary>
             More event details <span data-detail-indicator></span>
@@ -64,6 +66,7 @@ import Icon from '../components/Icon.astro';
           <label>
             Full description <textarea name="description" rows="5"></textarea>
           </label>
+          <p class="hint">Plain text only. Separate paragraphs with a blank line.</p>
           <label>
             Event language <input name="language" placeholder="e.g. en or fil" />
           </label>

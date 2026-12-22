@@ -1,4 +1,10 @@
-import { validate, parseJsonStrict, MEDIA_TYPE } from '@openajang/core';
+import {
+  validate,
+  validateForConsumer,
+  parseJsonStrict,
+  OpenAjangValidationError,
+  MEDIA_TYPE
+} from '@openajang/core';
 import type { Diagnostic, OpenAjangEvent } from '@openajang/core';
 import type {
   HttpValidators,
@@ -97,12 +103,26 @@ function isJsonMediaType(contentType: string): boolean {
   return mime === MEDIA_TYPE || mime === 'application/json';
 }
 
-function parseValidatedEvent(text: string, maxJsonBytes: number): OpenAjangEvent {
+function parseValidatedEvent(
+  text: string,
+  maxJsonBytes: number,
+  mode: 'strict' | 'resilient' = 'strict'
+): { event: OpenAjangEvent; warnings: Diagnostic[] } {
   if (utf8ByteLength(text) > maxJsonBytes) {
     throw new ResolverSecurityError('JSON response exceeds limit');
   }
   const rawData = parseJsonStrict(text);
-  return validate(rawData);
+  if (mode === 'resilient') {
+    const result = validateForConsumer(rawData);
+    if (!result.valid) {
+      throw new OpenAjangValidationError(
+        result.errors.map((e) => e.message).join('; '),
+        result.errors
+      );
+    }
+    return { event: result.event!, warnings: result.warnings };
+  }
+  return { event: validate(rawData), warnings: [] };
 }
 
 function documentProvenance(input: {
@@ -366,7 +386,11 @@ export async function resolveOpenAjang(
     );
   }
 
-  const event = parseValidatedEvent(documentText, maxJsonBytes);
+  const { event, warnings: validationWarnings } = parseValidatedEvent(
+    documentText,
+    maxJsonBytes,
+    options.validationMode ?? 'strict'
+  );
   const validators = extractValidators(documentResponseHeaders);
 
   const relationshipWarnings: string[] = [];
@@ -395,7 +419,8 @@ export async function resolveOpenAjang(
   return {
     event,
     provenance,
-    relationshipWarnings
+    relationshipWarnings,
+    validationWarnings
   };
 }
 
@@ -544,8 +569,15 @@ export async function refreshOpenAjang(
     }
 
     let event: OpenAjangEvent;
+    let validationWarnings: Diagnostic[];
     try {
-      event = parseValidatedEvent(fetched.text, maxJsonBytes);
+      const parsed = parseValidatedEvent(
+        fetched.text,
+        maxJsonBytes,
+        options.validationMode ?? 'strict'
+      );
+      event = parsed.event;
+      validationWarnings = parsed.warnings;
     } catch (error) {
       const reason: RefreshFailureReason = error instanceof ResolverSecurityError ? 'security' : 'invalid-document';
       return failed(200, reason, error, withResponse());
@@ -568,7 +600,8 @@ export async function refreshOpenAjang(
       status: 200,
       event,
       provenance,
-      relationshipWarnings: []
+      relationshipWarnings: [],
+      validationWarnings
     };
   } catch (error) {
     const reason: RefreshFailureReason = error instanceof ResolverSecurityError ? 'security' : 'request-failed';

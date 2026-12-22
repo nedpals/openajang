@@ -1,13 +1,80 @@
 import { caseFold } from 'unicode-case-folding';
+import { ISO_3166_1_ALPHA_2, ISO_4217_ALPHA_3 } from './codes.js';
 import {
   OpenAjangValidationError,
   isFullDate,
-  parseStamp,
   compareStamps,
   checkUnicodeSurrogates
 } from './parser.js';
-import type { Diagnostic, OpenAjangEvent, ValidationResult } from './types.js';
+import type { ConsumerValidationResult, Diagnostic, OpenAjangEvent, ValidationResult } from './types.js';
 import { schemaValidate as schemaValidateRaw } from './validator.generated.js';
+
+// Matches schema/0.1/event.json $defs.text non-blank character requirement.
+const NON_BLANK_RE = /[^\u0009-\u000D\u001C-\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/;
+
+const TOP_LEVEL_OPTIONAL_FIELDS = [
+  '$schema',
+  'id',
+  'summary',
+  'description',
+  'language',
+  'status_note',
+  'ends_at',
+  'time_zone',
+  'co_organizers',
+  'publisher',
+  'registration',
+  'tickets',
+  'image',
+  'tags',
+  'series',
+  'same_as',
+  'extensions'
+] as const;
+
+const PARTY_OPTIONAL_FIELDS = ['id', 'url', 'email', 'phone'] as const;
+const ADDRESS_OPTIONAL_FIELDS = ['street', 'locality', 'region', 'postal_code', 'country'] as const;
+const VIRTUAL_OPTIONAL_FIELDS = ['status', 'url', 'platform', 'instructions'] as const;
+const REGISTRATION_OPTIONAL_FIELDS = ['url', 'status', 'opens_at', 'closes_at', 'instructions'] as const;
+const TICKET_OPTIONAL_FIELDS = ['description', 'url', 'seller', 'price', 'availability', 'sales_start', 'sales_end'] as const;
+const IMAGE_OPTIONAL_FIELDS = ['alt', 'width', 'height'] as const;
+const SERIES_OPTIONAL_FIELDS = ['title', 'url'] as const;
+const PLACEHOLDER_VENUES = new Set(['tba', 'tbd', 'to be announced']);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasOwn(obj: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function isBlankString(value: unknown): value is string {
+  return typeof value === 'string' && !NON_BLANK_RE.test(value);
+}
+
+function isEmptyOptional(value: unknown): boolean {
+  return value === null || isBlankString(value) || (Array.isArray(value) && value.length === 0);
+}
+
+function deepClone<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map(item => deepClone(item)) as unknown as T;
+  }
+  if (typeof value === 'object' && value !== null) {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>)) {
+      Object.defineProperty(out, key, {
+        value: deepClone((value as Record<string, unknown>)[key]),
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
+    }
+    return out as T;
+  }
+  return value;
+}
 
 interface SchemaError {
   instancePath: string;
@@ -127,4 +194,196 @@ export function validateSafe(d: unknown): ValidationResult {
     if (e instanceof OpenAjangValidationError) return { valid: false, errors: e.diagnostics };
     throw e;
   }
+}
+
+/**
+ * Consumer-oriented validation helper that deep-clones input, deterministically
+ * normalizes harmless optional-field slips (with warnings), runs strict
+ * validateSafe(), and reports non-fatal publisher-quality warnings.
+ */
+export function validateForConsumer(d: unknown): ConsumerValidationResult {
+  if (!isPlainObject(d)) {
+    return {
+      valid: false,
+      errors: [{ code: 'invalid', path: '', message: 'Document must be a single JSON object' }],
+      warnings: []
+    };
+  }
+
+  const normalized = deepClone(d) as Record<string, unknown>;
+  const warnings: Diagnostic[] = [];
+
+  const stripEmpty = (obj: Record<string, unknown>, basePath: string, fields: readonly string[]): void => {
+    for (const field of fields) {
+      if (hasOwn(obj, field) && isEmptyOptional(obj[field])) {
+        delete obj[field];
+        warnings.push({
+          code: 'normalized-empty-optional',
+          path: `${basePath}/${field}`,
+          message: `Removed empty optional field ${basePath}/${field}`
+        });
+      }
+    }
+  };
+
+  // Top-level optional fields (tags handled below so blank/duplicate entries inside arrays are also normalized).
+  stripEmpty(normalized, '', TOP_LEVEL_OPTIONAL_FIELDS);
+  if (normalized.status !== 'rescheduled' && hasOwn(normalized, 'previous_starts_at') && isEmptyOptional(normalized.previous_starts_at)) {
+    delete normalized.previous_starts_at;
+    warnings.push({
+      code: 'normalized-empty-optional',
+      path: '/previous_starts_at',
+      message: 'Removed empty optional field /previous_starts_at'
+    });
+  }
+
+  // Tags array normalization.
+  if (hasOwn(normalized, 'tags') && Array.isArray(normalized.tags)) {
+    const seenTags = new Set<string>();
+    const nextTags: unknown[] = [];
+    normalized.tags.forEach((entry, i) => {
+      if (entry === null || isBlankString(entry)) {
+        warnings.push({
+          code: 'normalized-empty-optional',
+          path: `/tags/${i}`,
+          message: `Removed empty tag entry at /tags/${i}`
+        });
+        return;
+      }
+      if (typeof entry === 'string') {
+        const folded = caseFold(entry);
+        if (seenTags.has(folded)) {
+          warnings.push({
+            code: 'tag-duplicate-deduped',
+            path: `/tags/${i}`,
+            message: `Removed duplicate tag after case folding at /tags/${i}`
+          });
+          return;
+        }
+        seenTags.add(folded);
+      }
+      nextTags.push(entry);
+    });
+    if (nextTags.length === 0) {
+      delete normalized.tags;
+      warnings.push({
+        code: 'normalized-empty-optional',
+        path: '/tags',
+        message: 'Removed empty optional field /tags'
+      });
+    } else {
+      normalized.tags = nextTags;
+    }
+  }
+
+  // Party objects.
+  if (isPlainObject(normalized.organizer)) {
+    stripEmpty(normalized.organizer, '/organizer', PARTY_OPTIONAL_FIELDS);
+  }
+  if (isPlainObject(normalized.publisher)) {
+    stripEmpty(normalized.publisher, '/publisher', PARTY_OPTIONAL_FIELDS);
+  }
+  if (Array.isArray(normalized.co_organizers)) {
+    normalized.co_organizers.forEach((party, i) => {
+      if (isPlainObject(party)) {
+        stripEmpty(party, `/co_organizers/${i}`, PARTY_OPTIONAL_FIELDS);
+      }
+    });
+  }
+
+  // Location objects.
+  if (isPlainObject(normalized.location)) {
+    const loc = normalized.location;
+    if (isPlainObject(loc.physical)) {
+      const phys = loc.physical;
+      const physFields = phys.status === 'to_be_announced'
+        ? (['status', 'name', 'id', 'url', 'address', 'coordinates', 'instructions'] as const)
+        : (['status', 'id', 'url', 'address', 'coordinates', 'instructions'] as const);
+      stripEmpty(phys, '/location/physical', physFields);
+
+      if (isPlainObject(phys.address)) {
+        const addr = phys.address;
+        stripEmpty(addr, '/location/physical/address', ADDRESS_OPTIONAL_FIELDS);
+        if (typeof addr.country === 'string' && /^[a-zA-Z]{2}$/.test(addr.country)) {
+          const upper = addr.country.toUpperCase();
+          if (addr.country !== upper && ISO_3166_1_ALPHA_2.has(upper)) {
+            addr.country = upper;
+            warnings.push({
+              code: 'normalized-country',
+              path: '/location/physical/address/country',
+              message: `Normalized country code to uppercase ${upper}`
+            });
+          }
+        }
+      }
+    }
+    if (isPlainObject(loc.virtual)) {
+      stripEmpty(loc.virtual, '/location/virtual', VIRTUAL_OPTIONAL_FIELDS);
+    }
+  }
+
+  // Registration.
+  if (isPlainObject(normalized.registration)) {
+    stripEmpty(normalized.registration, '/registration', REGISTRATION_OPTIONAL_FIELDS);
+  }
+
+  // Tickets.
+  if (Array.isArray(normalized.tickets)) {
+    normalized.tickets.forEach((ticket, i) => {
+      if (!isPlainObject(ticket)) return;
+      const base = `/tickets/${i}`;
+      stripEmpty(ticket, base, TICKET_OPTIONAL_FIELDS);
+      if (isPlainObject(ticket.seller)) {
+        stripEmpty(ticket.seller, `${base}/seller`, PARTY_OPTIONAL_FIELDS);
+      }
+      if (isPlainObject(ticket.price)) {
+        const currency = ticket.price.currency;
+        if (typeof currency === 'string' && /^[a-zA-Z]{3}$/.test(currency)) {
+          const upper = currency.toUpperCase();
+          if (currency !== upper && ISO_4217_ALPHA_3.has(upper)) {
+            ticket.price.currency = upper;
+            warnings.push({
+              code: 'normalized-currency',
+              path: `${base}/price/currency`,
+              message: `Normalized currency code to uppercase ${upper}`
+            });
+          }
+        }
+      }
+    });
+  }
+
+  // Image and series.
+  if (isPlainObject(normalized.image)) {
+    stripEmpty(normalized.image, '/image', IMAGE_OPTIONAL_FIELDS);
+  }
+  if (isPlainObject(normalized.series)) {
+    stripEmpty(normalized.series, '/series', SERIES_OPTIONAL_FIELDS);
+  }
+
+  const result = validateSafe(normalized);
+  if (result.valid && result.event) {
+    const venue = result.event.location?.physical?.name;
+    if (typeof venue === 'string' && PLACEHOLDER_VENUES.has(caseFold(venue.trim()))) {
+      warnings.push({
+        code: 'placeholder-venue',
+        path: '/location/physical/name',
+        message: 'Use physical.status, not a placeholder venue'
+      });
+    }
+    if (isFullDate(result.event.starts_at) && !result.event.time_zone) {
+      warnings.push({
+        code: 'missing-time-zone',
+        path: '/time_zone',
+        message: 'Date-only event omits time_zone; consumers must apply conservative date bounds'
+      });
+    }
+  }
+
+  return {
+    valid: result.valid,
+    ...(result.event ? { event: result.event } : {}),
+    errors: result.errors,
+    warnings
+  };
 }

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   validate,
   validateSafe,
+  validateForConsumer,
   parseJsonStrict,
   eventId,
   OPENAJANG_VERSION,
@@ -17,6 +18,7 @@ import {
 } from '../dist/index.js';
 
 import {
+  classifyPricing,
   eventActionPolicy,
   registrationAction,
   toSchemaOrg,
@@ -304,10 +306,13 @@ test('location rules and venue status', () => {
     assert.throws(() => validate(d), OpenAjangValidationError);
   }
 
-  // Placeholder venue names are allowed by strict validate().
+  // Placeholder venue names are allowed by strict validate() and warned in validateForConsumer().
   const placeholder: any = baseline();
   placeholder.location = { type: 'physical', physical: { name: 'TBA' } };
   assert.doesNotThrow(() => validate(placeholder));
+  const placeholderConsumer = validateForConsumer(placeholder);
+  assert.strictEqual(placeholderConsumer.valid, true);
+  assert.ok(placeholderConsumer.warnings.some(w => w.code === 'placeholder-venue' && w.path === '/location/physical/name'));
 
   // To be announced physical venue
   const d: any = baseline();
@@ -508,7 +513,7 @@ test('registration policy suppresses elapsed events and registration windows', (
     now: new Date('2026-12-18T12:00:00Z'),
     freshness: 'fresh'
   });
-  assert.deepStrictEqual(ended, { action: null, displayState: 'suppressed', allowActivePrompts: false });
+  assert.deepStrictEqual(ended, { action: null, displayState: 'suppressed', allowActivePrompts: false, cautious: false });
   assert.strictEqual(registrationAction(fixture)?.label, 'Register');
 
   const atKnownEnd = eventActionPolicy(fixture, {
@@ -517,54 +522,111 @@ test('registration policy suppresses elapsed events and registration windows', (
   });
   assert.strictEqual(atKnownEnd.action, null);
   assert.strictEqual(atKnownEnd.allowActivePrompts, false);
+  assert.strictEqual(atKnownEnd.cautious, false);
 
   const ongoingExpiredWindow = eventActionPolicy(fixture, {
     now: new Date('2026-11-14T11:00:00Z'),
     freshness: 'fresh'
   });
-  assert.strictEqual(ongoingExpiredWindow.action, null);
-  assert.strictEqual(ongoingExpiredWindow.displayState, 'suppressed');
-  assert.strictEqual(ongoingExpiredWindow.allowActivePrompts, true);
+  assert.deepStrictEqual(ongoingExpiredWindow, {
+    action: { label: 'View registration', url: fixture.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
 
   const futureWindow: any = baseline();
   futureWindow.registration.opens_at = '2026-11-01T00:00:00+08:00';
   futureWindow.registration.closes_at = '2026-11-10T23:59:00+08:00';
-  assert.strictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-10-31T15:59:59Z'), freshness: 'fresh' }).action, null);
+  assert.deepStrictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-10-31T15:59:59Z'), freshness: 'fresh' }), {
+    action: { label: 'View registration', url: futureWindow.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
   assert.strictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-10-31T16:00:00Z'), freshness: 'fresh' }).action?.label, 'Register');
-  assert.strictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-11-10T15:59:00Z'), freshness: 'fresh' }).action, null);
+  assert.deepStrictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-11-10T15:59:00Z'), freshness: 'fresh' }), {
+    action: { label: 'View registration', url: futureWindow.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
 
   const waitlist: any = baseline();
   waitlist.registration.status = 'waitlist';
   waitlist.registration.closes_at = '2026-11-10T23:59:00+08:00';
-  assert.strictEqual(eventActionPolicy(waitlist, { now: new Date('2026-11-10T16:00:00Z'), freshness: 'fresh' }).action, null);
+  assert.deepStrictEqual(eventActionPolicy(waitlist, { now: new Date('2026-11-10T16:00:00Z'), freshness: 'fresh' }), {
+    action: { label: 'View registration', url: waitlist.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
 
   const contradictory: any = baseline();
   contradictory.registration.status = 'not_yet_open';
   contradictory.registration.opens_at = '2026-11-01T00:00:00+08:00';
   const notYetOpen = eventActionPolicy(contradictory, { now: new Date('2026-11-02T00:00:00Z'), freshness: 'fresh' });
-  assert.strictEqual(notYetOpen.action, null);
-  assert.strictEqual(notYetOpen.displayState, 'suppressed');
+  assert.deepStrictEqual(notYetOpen, {
+    action: { label: 'View registration', url: contradictory.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
   delete contradictory.registration.opens_at;
   contradictory.registration.closes_at = '2026-11-01T00:00:00+08:00';
   const expiredNotYetOpen = eventActionPolicy(contradictory, { now: new Date('2026-11-02T00:00:00Z'), freshness: 'fresh' });
-  assert.strictEqual(expiredNotYetOpen.action, null);
-  assert.strictEqual(expiredNotYetOpen.displayState, 'suppressed');
+  assert.deepStrictEqual(expiredNotYetOpen, {
+    action: { label: 'View registration', url: contradictory.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
+
+  const validNotYetOpen: any = baseline();
+  validNotYetOpen.registration.status = 'not_yet_open';
+  validNotYetOpen.registration.opens_at = '2026-11-05T00:00:00+08:00';
+  assert.deepStrictEqual(eventActionPolicy(validNotYetOpen, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'stale' }), {
+    action: null,
+    displayState: 'not_yet_open',
+    allowActivePrompts: false,
+    cautious: false
+  });
+
+  const closedReg: any = baseline();
+  closedReg.registration.status = 'closed';
+  assert.deepStrictEqual(eventActionPolicy(closedReg, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'stale' }), {
+    action: null,
+    displayState: 'closed',
+    allowActivePrompts: false,
+    cautious: false
+  });
 
   const invalidWindow: any = baseline();
   invalidWindow.registration.opens_at = '2026-11-10T00:00:00Z';
   invalidWindow.registration.closes_at = '2026-11-01T00:00:00Z';
-  assert.strictEqual(eventActionPolicy(invalidWindow, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }).displayState, 'suppressed');
+  assert.deepStrictEqual(eventActionPolicy(invalidWindow, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }), {
+    action: { label: 'View registration', url: invalidWindow.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
 
   const noUrl: any = baseline();
   delete noUrl.registration.url;
   assert.deepStrictEqual(eventActionPolicy(noUrl, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }), {
     action: null,
     displayState: 'open',
-    allowActivePrompts: true
+    allowActivePrompts: true,
+    cautious: false
   });
   const missing: any = baseline();
   delete missing.registration;
-  assert.strictEqual(eventActionPolicy(missing, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }).displayState, 'none');
+  assert.deepStrictEqual(eventActionPolicy(missing, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' }), {
+    action: null,
+    displayState: 'none',
+    allowActivePrompts: true,
+    cautious: false
+  });
 });
 
 test('registration policy handles date-only events and explicit zones conservatively', () => {
@@ -609,12 +671,20 @@ test('registration policy handles unknown ends and source freshness conservative
   const d: any = baseline();
   for (const freshness of ['stale', 'unknown'] as const) {
     const policy = eventActionPolicy(d, { now: new Date('2026-10-30T09:00:00Z'), freshness });
-    assert.strictEqual(policy.action, null);
-    assert.strictEqual(policy.displayState, 'suppressed');
-    assert.strictEqual(policy.allowActivePrompts, false);
+    assert.deepStrictEqual(policy, {
+      action: { label: 'View registration', url: d.registration.url },
+      displayState: 'view',
+      allowActivePrompts: false,
+      cautious: true
+    });
   }
   assert.strictEqual(eventActionPolicy(d, { now: new Date(NaN), freshness: 'fresh' }).action, null);
-  assert.strictEqual(eventActionPolicy(d, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'missing' as any }).action, null);
+  assert.deepStrictEqual(eventActionPolicy(d, { now: new Date('2026-10-30T09:00:00Z'), freshness: 'missing' as any }), {
+    action: { label: 'View registration', url: d.registration.url },
+    displayState: 'view',
+    allowActivePrompts: false,
+    cautious: true
+  });
 
   const unknownTiming: any = baseline();
   unknownTiming.starts_at = 'tomorrow';
@@ -854,4 +924,121 @@ test('icalendar export of examples matches committed fixtures', () => {
     }
   }
   assert.ok(produced >= 1);
+});
+
+test('validateForConsumer normalizes optional slips, warns, and preserves caller input and cancellations', () => {
+  const input: any = baseline();
+  input.summary = null;
+  input.description = '   \u00A0\uFEFF ';
+  input.same_as = [];
+  input.previous_starts_at = [];
+  input.organizer.email = '';
+  input.location.physical.address = { street: ' ', country: 'ph' };
+  input.tickets = [
+    { id: 'early', name: 'Early', description: null, price: { amount: '100', currency: 'php' } }
+  ];
+  input.tags = ['Python', ' ', null, 'python', 'Davao'];
+  input.extensions = { 'org.example:raw': null, 'org.example:blank': '  ' };
+  input.custom_unknown = null;
+
+  const snapshot = structuredClone(input);
+  const res = validateForConsumer(input);
+
+  assert.deepStrictEqual(input, snapshot);
+  assert.strictEqual(res.valid, true);
+  assert.deepStrictEqual(res.errors, []);
+  assert.ok(res.event);
+  assert.strictEqual('summary' in res.event, false);
+  assert.strictEqual('description' in res.event, false);
+  assert.strictEqual('same_as' in res.event, false);
+  assert.strictEqual('previous_starts_at' in res.event, false);
+  assert.strictEqual('email' in res.event.organizer, false);
+  assert.strictEqual('street' in res.event.location.physical.address!, false);
+  assert.strictEqual(res.event.location.physical.address?.country, 'PH');
+  assert.strictEqual(res.event.tickets?.[0].price?.currency, 'PHP');
+  assert.deepStrictEqual(res.event.tags, ['Python', 'Davao']);
+  assert.deepStrictEqual(res.event.extensions, { 'org.example:raw': null, 'org.example:blank': '  ' });
+  assert.strictEqual(res.event.custom_unknown, null);
+
+  assert.ok(res.warnings.some(w => w.code === 'normalized-country' && w.path === '/location/physical/address/country'));
+  assert.ok(res.warnings.some(w => w.code === 'normalized-currency' && w.path === '/tickets/0/price/currency'));
+  assert.ok(res.warnings.some(w => w.code === 'tag-duplicate-deduped' && w.path === '/tags/3'));
+  assert.ok(res.warnings.some(w => w.code === 'normalized-empty-optional' && w.path === '/tags/1'));
+  assert.ok(res.warnings.some(w => w.code === 'normalized-empty-optional' && w.path === '/tags/2'));
+
+  // All-blank tags omits the tags field.
+  const blankTags: any = baseline();
+  blankTags.tags = ['  ', null];
+  const blankTagsRes = validateForConsumer(blankTags);
+  assert.strictEqual(blankTagsRes.valid, true);
+  assert.strictEqual('tags' in blankTagsRes.event!, false);
+  assert.ok(blankTagsRes.warnings.some(w => w.code === 'normalized-empty-optional' && w.path === '/tags'));
+
+  // Cancelled event with placeholder venue and missing time_zone on date-only stays valid with warnings.
+  const cancelled: any = baseline();
+  cancelled.status = 'cancelled';
+  cancelled.starts_at = '2026-11-14';
+  delete cancelled.ends_at;
+  cancelled.location = { type: 'physical', physical: { name: 'To Be Announced' } };
+  const cancelledRes = validateForConsumer(cancelled);
+  assert.strictEqual(cancelledRes.valid, true);
+  assert.strictEqual(cancelledRes.event?.status, 'cancelled');
+  assert.ok(cancelledRes.warnings.some(w => w.code === 'placeholder-venue'));
+  assert.ok(cancelledRes.warnings.some(w => w.code === 'missing-time-zone'));
+
+  // Non-object rejected cleanly.
+  const bad = validateForConsumer([1, 2, 3]);
+  assert.strictEqual(bad.valid, false);
+  assert.strictEqual(bad.errors[0].code, 'invalid');
+
+  // Required physical.name when not to_be_announced is never stripped.
+  const missingName: any = baseline();
+  missingName.location.physical.name = '   ';
+  assert.strictEqual(validateForConsumer(missingName).valid, false);
+
+  // Required previous_starts_at when rescheduled is never stripped.
+  const rescheduled: any = baseline();
+  rescheduled.status = 'rescheduled';
+  rescheduled.previous_starts_at = [];
+  assert.strictEqual(validateForConsumer(rescheduled).valid, false);
+});
+
+test('classifyPricing handles free, paid, mixed, and unpublished states', () => {
+  const mk = (tickets: unknown) => ({ ...baseline(), tickets });
+  assert.strictEqual(classifyPricing(baseline()), 'unpublished');
+  assert.strictEqual(classifyPricing(mk([])), 'unpublished');
+  assert.strictEqual(classifyPricing(mk([{ id: 'a', name: 'A' }])), 'unpublished');
+  assert.strictEqual(classifyPricing(mk([{ id: 'a', name: 'A', price: { amount: '0', currency: 'PHP' } }])), 'free');
+  assert.strictEqual(
+    classifyPricing(mk([
+      { id: 'a', name: 'A', price: { amount: '0.00', currency: 'PHP' } },
+      { id: 'b', name: 'B', price: { amount: '0', currency: 'PHP' } }
+    ])),
+    'free'
+  );
+  assert.strictEqual(
+    classifyPricing(mk([
+      { id: 'a', name: 'A', price: { amount: '0', currency: 'PHP' } },
+      { id: 'b', name: 'B' }
+    ])),
+    'unpublished'
+  );
+  assert.strictEqual(
+    classifyPricing(mk([{ id: 'a', name: 'A', price: { amount: '0.01', currency: 'PHP' } }])),
+    'paid'
+  );
+  assert.strictEqual(
+    classifyPricing(mk([
+      { id: 'a', name: 'A', price: { amount: '250', currency: 'PHP' } },
+      { id: 'b', name: 'B' }
+    ])),
+    'paid'
+  );
+  assert.strictEqual(
+    classifyPricing(mk([
+      { id: 'a', name: 'A', price: { amount: '0', currency: 'PHP' } },
+      { id: 'b', name: 'B', price: { amount: '500', currency: 'PHP' } }
+    ])),
+    'mixed'
+  );
 });

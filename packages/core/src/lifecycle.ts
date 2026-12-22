@@ -4,13 +4,14 @@ import { parseStamp } from './parser.js';
 import { eventId } from './identity.js';
 import { registrationAction } from './registration.js';
 
-export { eventActionPolicy, registrationAction } from './registration.js';
+export { classifyPricing, eventActionPolicy, registrationAction } from './registration.js';
 export type {
   EventActionContext,
   EventActionPolicy,
   Freshness,
   RegistrationDisplayState
 } from './registration.js';
+export type { PricingClassification } from './types.js';
 
 /**
  * Formats an RFC 3339 timestamp as UTC string, preserving up to 6 fractional digits.

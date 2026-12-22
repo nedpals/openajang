@@ -458,3 +458,92 @@ test('refresh returns failed outcome for transport errors and security errors', 
     assert.equal(network.errorName, 'Error');
   }
 });
+
+test('validationMode resilient accepts cancelled refresh with empty optional fields while strict rejects it', async () => {
+  const cancelledWithEmptyOptionals = {
+    ...EVENT,
+    status: 'cancelled',
+    summary: '',
+    tags: []
+  };
+  const body = JSON.stringify(cancelledWithEmptyOptionals);
+  const transport: Transport = {
+    async request() {
+      return {
+        status: 200,
+        headers: { 'content-type': MEDIA_TYPE, etag: '"cancelled-v1"' },
+        text: body
+      };
+    }
+  };
+
+  // Default strict mode rejects empty optional fields.
+  const strictRefresh = await refreshOpenAjang('https://example.org/event.json', { transport });
+  assert.equal(strictRefresh.outcome, 'failed');
+  if (strictRefresh.outcome === 'failed') {
+    assert.equal(strictRefresh.reason, 'invalid-document');
+    assert.equal(strictRefresh.errorName, 'OpenAjangValidationError');
+  }
+
+  await assert.rejects(
+    resolveOpenAjang('https://example.org/event.json', { transport, validationMode: 'strict' }),
+    (error: unknown) => error instanceof Error && error.name === 'OpenAjangValidationError'
+  );
+
+  // Resilient mode normalizes empty optional fields and records warnings.
+  const resilientRefresh = await refreshOpenAjang('https://example.org/event.json', {
+    transport,
+    validationMode: 'resilient'
+  });
+  assert.equal(resilientRefresh.outcome, 'updated');
+  if (resilientRefresh.outcome === 'updated') {
+    assert.equal(resilientRefresh.event.status, 'cancelled');
+    assert.equal(resilientRefresh.event.summary, undefined);
+    assert.equal(resilientRefresh.event.tags, undefined);
+    assert.ok(resilientRefresh.validationWarnings.length >= 2);
+    assert.ok(resilientRefresh.validationWarnings.some((w) => w.path === '/summary'));
+    assert.ok(resilientRefresh.validationWarnings.some((w) => w.path === '/tags'));
+  }
+
+  const resilientResolve = await resolveOpenAjang('https://example.org/event.json', {
+    transport,
+    validationMode: 'resilient'
+  });
+  assert.equal(resilientResolve.event.status, 'cancelled');
+  assert.ok(resilientResolve.validationWarnings.some((w) => w.path === '/summary'));
+  assert.ok(resilientResolve.validationWarnings.some((w) => w.path === '/tags'));
+
+  // Strict resolve on a clean event returns empty validationWarnings.
+  const cleanStrict = await resolveOpenAjang('https://example.org/event.json', {
+    transport: {
+      async request() {
+        return {
+          status: 200,
+          headers: { 'content-type': MEDIA_TYPE },
+          text: JSON.stringify(EVENT)
+        };
+      }
+    }
+  });
+  assert.deepEqual(cleanStrict.validationWarnings, []);
+
+  // Resilient mode still rejects genuinely invalid documents.
+  const invalidResilient = await refreshOpenAjang('https://example.org/event.json', {
+    transport: {
+      async request() {
+        return {
+          status: 200,
+          headers: { 'content-type': MEDIA_TYPE },
+          text: '{"openajang":"0.1","type":"event"}'
+        };
+      }
+    },
+    validationMode: 'resilient'
+  });
+  assert.equal(invalidResilient.outcome, 'failed');
+  if (invalidResilient.outcome === 'failed') {
+    assert.equal(invalidResilient.reason, 'invalid-document');
+    assert.equal(invalidResilient.errorName, 'OpenAjangValidationError');
+    assert.ok(Array.isArray(invalidResilient.diagnostics) && invalidResilient.diagnostics.length > 0);
+  }
+});

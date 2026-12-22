@@ -105,11 +105,20 @@ so integers above 2^53 may not round-trip exactly. Property names are
 case-sensitive and core names use `snake_case`.
 Human-readable strings MUST contain at least one character outside the blank set:
 Unicode White_Space characters, U+FEFF (BOM), and the ASCII information
-separators U+001C through U+001F. Display text is plain text, not HTML. Do not
-insert markup and expect formatting; consumers MUST render it as text.
-Unknown optional values SHOULD be omitted, not set to `null`, empty strings, or
-misleading placeholders. No core property permits `null`.
-Published core arrays MUST be nonempty; omit an optional array with no values.
+separators U+001C through U+001F. Display text is plain text, not HTML or Markdown. Do not insert markup and expect
+formatting; consumers MUST render it as text. In multi-line text fields
+(`description`, `instructions`, `status_note`), double newlines (`\n\n`)
+separate paragraphs. Consumers SHOULD preserve paragraph and line breaks while
+rendering strictly as plain text. As non-normative display guidance, keep `title`
+around 100 characters and `summary` around 240 characters so directory cards and
+mobile screens can show them cleanly.
+
+Publishers, builders, and strict validators MUST omit unknown optional values
+instead of setting them to `null`, empty strings, empty arrays, or misleading
+placeholders. No core property permits `null`. Published core arrays MUST be
+nonempty; omit an optional array with no values. See
+[Resilient consumer ingestion](#resilient-consumer-ingestion) in section 8.1 for
+the optional normalization pass consumers may run before validation.
 
 URLs MUST be absolute HTTP or HTTPS URLs without user-info credentials. HTTP(S)
 URLs MUST use the `scheme://authority` form with a nonempty host, and the
@@ -200,7 +209,7 @@ sufficient if it serves the accepted media type. Raw repository URLs that serve
 | `tags` | array of text | Optional free-form labels. |
 | `series` | object | Optional related-occurrence collection. |
 | `same_as` | array of URLs | Optional duplicate hints, not authority proof. |
-| `updated_at` | date-time | Required material event-data modification instant. |
+| `updated_at` | date-time | Required material modification instant maintained by the document publisher. |
 | `extensions` | object | Optional namespaced additions. |
 
 ## 4. Dates and time precision
@@ -272,6 +281,12 @@ by the previous source. Matching IDs alone are insufficient. When introducing
 `id` to a previously published id-less event, set it to its previous effective ID
 (the previous URL), not a freshly generated UUID. Fresh IDs are for new occurrences.
 
+When an organizer later publishes a native OpenAjang document for an event
+previously curated by a directory or converted by a third party, the directory
+confirms continuity or explicitly links and migrates the listing while recording
+provenance for both sources. Personal apps may prompt the user to switch their
+followed source instead of building a full conflict-quarantine interface.
+
 ### 5.2 Status
 
 | Value | Meaning |
@@ -290,11 +305,16 @@ SHOULD use event-zone context where available and be conservative near day bound
 
 ### 5.3 Updates, postponement, rescheduling, cancellation
 
-A material change MUST advance `updated_at`; unchanged fetches and rebuilds MUST
-NOT advance it. Material changes include dates, venue, lifecycle, registration,
-ticket prices, and availability. A change to extension data that affects a
-participant's decision is also material, even when no core field changes. HTTP validators and consumer retrieval time remain
-separate. A contract-only migration preserving event meaning need not advance it.
+The document publisher maintains `updated_at`. When the organizer does not yet
+host an OpenAjang document, that publisher may be a directory or third-party
+converter. A material change MUST advance `updated_at`; unchanged fetches and
+rebuilds MUST NOT advance it. For converted documents without an upstream
+modification time, preserve the stored `updated_at` across unchanged re-fetches
+and advance it only on material changes. Material changes include dates, venue,
+lifecycle, registration, ticket prices, and availability. A change to extension
+data that affects a participant's decision is also material, even when no core
+field changes. HTTP validators and consumer retrieval time remain separate. A
+contract-only migration preserving event meaning need not advance it.
 
 Postponement retains the last scheduled start; consumers MUST NOT treat that start
 as confirmed attendance. Publishers SHOULD explain the uncertainty in `status_note`.
@@ -388,17 +408,22 @@ published, not that no registration is required. Online registration requires a 
 offline registration MAY be described through instructions without a URL.
 `not_yet_open` is distinct from `closed`.
 
-A consumer MAY show **Register** when a URL exists and status is `open`,
-**Join waitlist** for `waitlist`, and **View registration** for unknown or omitted
-status. It MUST NOT claim registration is currently open without that assertion.
-For `closed` or `not_yet_open`, display that state; a normal source link MAY remain.
-Lifecycle and past-event handling in section 5 takes precedence. Registration
-opening/closing times SHOULD be checked for contradictory or stale state before
-presenting an actionable claim; do not invent a publisher status from a deadline.
+Apply these display rules in order, stopping at the first matching row:
 
-The registration link remains authoritative at submission time. A form can close
-without the JSON changing. Consumers SHOULD expose freshness and refresh before
-time-sensitive claims; OpenAjang does not guarantee live form availability.
+| Step | Condition | Consumer display |
+| --- | --- | --- |
+| 1 | Event `status` is `cancelled`, `postponed`, or `completed`. | Suppress registration and purchase actions. |
+| 2 | Event is past (ended, or started without `ends_at`). | Suppress active registration prompts and move the event out of upcoming lists. |
+| 3 | Registration `status` is `closed`, or `not_yet_open` before `opens_at`. | Show that state with no primary action button; a normal source link may remain. |
+| 4 | Deadlines contradict `status` (`open` after `closes_at`, or `not_yet_open` after `opens_at`), or cache freshness is `stale` or `unknown`. | Downgrade to a cautious **View registration** link with a warning or freshness notice, without claiming live availability. Keep the link visible. |
+| 5 | Otherwise. | Show **Register** for `open`, **Join waitlist** for `waitlist`, and **View registration** for `unknown` or omitted status. |
+
+Consumers MUST NOT claim registration is currently open without a publisher
+`open` assertion and fresh data, and MUST NOT invent a publisher status from a
+deadline. Offline registration without a URL shows `instructions` with no action
+link. The registration link remains authoritative at submission time. A form can
+close without the JSON changing. Consumers SHOULD expose freshness and refresh
+before time-sensitive claims; OpenAjang does not guarantee live form availability.
 
 ### 7.2 Tickets
 
@@ -418,6 +443,20 @@ that option; omission denotes unknown price. Currency minor-unit enforcement is
 not part of this core. Museum admission, eligibility, payment methods, fees,
 taxes, discounts, bundles, and date/component coverage may need descriptive text.
 
+There is no separate `is_free` boolean. Consumers classify event pricing from
+`tickets` using four states:
+
+| State | Rule |
+| --- | --- |
+| Free | `tickets` is present and every ticket has `price.amount` equal to decimal `0`. Publishers of free events emit one `"0"` tier when they want consumers to classify the event as free. |
+| Paid | `tickets` is present and every ticket has `price.amount > 0`. |
+| Free and paid options | `tickets` includes both `0` and `> 0` prices. Do not label the whole event "Free". |
+| Price not published | `tickets` is absent, or prices are omitted with no `> 0` tier. Never infer free from omitted `tickets` or omitted `price`. |
+
+If a ticket list mixes omitted prices with a `> 0` tier, do not assume the
+omitted tier is free; show the published price range or note that some tiers
+omit prices.
+
 Consumers MUST NOT infer that the cheapest listed option is available to everyone,
 that an omitted price is zero, that a ticket covers the full date envelope, or
 that an advertised amount is the final payable total. Preserve tier descriptions
@@ -431,6 +470,23 @@ Resolvers accept an absolute HTTP(S) URL and fetch it subject to section 10. An
 accepted JSON media type means parse and validate exactly one document. Media type
 comparison is case-insensitive and ignores parameters. An invalid JSON document
 is an error, not an invitation to scrape or fall back to another representation.
+
+#### Resilient consumer ingestion
+
+Harmless CMS or serializer mistakes should not block critical updates such as
+`status: "cancelled"`. Before validation, a consumer MAY run a deterministic,
+lossless normalization pass and emit publisher-quality warnings for each fix:
+
+- Strip `null`, blank strings, and empty arrays from optional properties. Never
+  strip them from required properties or from `previous_starts_at` when `status`
+  is `rescheduled`.
+- Uppercase 2-letter `address.country` and 3-letter `price.currency` codes when
+  the uppercased value is valid.
+- Deduplicate `tags` after Unicode case folding, keeping the first occurrence.
+
+Normalization does not relax required properties, URL syntax, date validity, or
+duplicate JSON property rejection. Publishers, builders, and strict validators
+MUST still follow the strict authoring rules in sections 3, 6, and 7.
 
 ### 8.2 HTML discovery
 
@@ -512,6 +568,8 @@ records the source the user followed as the saved event's binding, keeps the
 unverified relationship visible, and does not treat a same-ID document from a
 different source as an update without continuity confirmed by the previous source.
 This matters most when a competing copy changes registration or ticket URLs.
+When a directory-curated or converted listing gains an organizer-native document,
+follow the handoff guidance in section 5.1.
 
 Publishers MUST advance `updated_at` for material changes even when using HTTP
 validators. Consumers MUST NOT skip fetching solely because a stored timestamp is
@@ -574,7 +632,9 @@ Conformance capabilities are separate:
 - **Basic Publisher:** stable hosted document, lifecycle and timestamp discipline.
 - **Discoverable Publisher:** Basic Publisher plus HTML head link.
 - **URL Resolver:** discovery, relationship checks, limits, and retrieval security.
-- **Storing Consumer:** validator/resolver plus identity, refresh, and provenance.
+- **Storing Consumer:** validator/resolver (optionally applying
+  [resilient consumer ingestion](#resilient-consumer-ingestion) before validation
+  with warnings) plus identity, refresh, and provenance.
 - **Converter / Atom Service:** optional companion capabilities, reported separately.
 
 Unknown fields are ignored, not grounds for rejection, except explicitly reserved

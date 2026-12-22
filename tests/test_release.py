@@ -90,16 +90,20 @@ class Documents(unittest.TestCase):
     d=baseline();d['location']=loc
     with self.assertRaises(oa.Invalid):oa.validate(d)
   d=baseline();d['location']={'type':'physical','physical':{'name':'TBA'}};oa.validate(d)
+  res=oa.validate_for_consumer(d);self.assertTrue(res['valid']);self.assertTrue(any(w['code']=='placeholder-venue' for w in res['warnings']))
   d=baseline();d['location']={'type':'physical','physical':{'status':'to_be_announced','address':{'country':'PH'}}};oa.validate(d)
   for t,loc in [('virtual',{'virtual':{'url':'https://example.org/info'}}),('virtual',{'virtual':{'status':'to_be_announced'}}),('virtual',{'virtual':{'instructions':'Link sent by email'}}),('hybrid',{'physical':{'name':'Hall'},'virtual':{'url':'https://example.org/info'}})]:
    d=baseline();d['location']={'type':t,**loc};oa.validate(d)
- def test_co_organizers(self):
+ def test_co_organizers_and_consumer_validation(self):
   d=baseline();d['co_organizers']=[{'name':'Partner Community','url':'https://partner.example.org/'}]
   oa.validate(d)
   s,_=oa.schema_org(d);self.assertIsInstance(s['organizer'],list);self.assertEqual(len(s['organizer']),2)
   j,_=oa.jscalendar(d);self.assertIn('Co-organizers: Partner Community',j['description']);self.assertIn('coOrganizer0',j['links'])
   d['co_organizers']=[]
   with self.assertRaises(oa.Invalid):oa.validate(d)
+  d['summary']='';d['tags']=[];d['status']='cancelled'
+  res=oa.validate_for_consumer(d)
+  self.assertTrue(res['valid']);self.assertNotIn('co_organizers',res['event']);self.assertNotIn('summary',res['event']);self.assertNotIn('tags',res['event'])
  def test_tickets_and_tags(self):
   for amount in ['-1','01','1e2','PHP 10','1,000','1.']:
    with self.subTest(amount=amount):

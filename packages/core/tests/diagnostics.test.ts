@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { validateSafe, OPENAJANG_VERSION, SCHEMA_ID } from '../dist/index.js';
+import { validateSafe, validateForConsumer, OPENAJANG_VERSION, SCHEMA_ID } from '../dist/index.js';
 
 function baseline(): any {
   return {
@@ -43,13 +43,20 @@ test('procedural rules report stable codes at the offending path', () => {
   ]);
 });
 
-test('placeholder-venue is not a strict error', () => {
+test('placeholder-venue and missing-time-zone are consumer warnings, not strict errors', () => {
   const event = baseline();
   event.starts_at = '2026-11-14';
   event.location.physical.name = 'TBA';
   const strict = validateSafe(event);
   assert.strictEqual(strict.valid, true);
   assert.deepStrictEqual(strict.errors, []);
+
+  const consumer = validateForConsumer(event);
+  assert.strictEqual(consumer.valid, true);
+  assert.deepStrictEqual(
+    consumer.warnings.map(w => `${w.code} ${w.path}`).sort(),
+    ['missing-time-zone /time_zone', 'placeholder-venue /location/physical/name']
+  );
 });
 
 test('procedural errors are collected alongside schema errors without crashing', () => {

@@ -60,7 +60,15 @@ Compare media types case-insensitively and ignore parameters, so `application/js
 
 Documents are served as `application/vnd.openajang+json` or `application/json` ([§3](/spec/#3-document-and-authoring-rules)). For either type, parse and validate exactly one document.
 
-If the document is invalid, report an error. Do not scrape the page or fall back to another representation ([§8.1](/spec/#81-inputs-and-direct-json)).
+To keep harmless CMS or serializer mistakes from blocking critical updates such as `status: "cancelled"`, consumers may run [resilient consumer ingestion](/spec/#resilient-consumer-ingestion) before validation and record publisher-quality warnings for each fix:
+
+- Strip `null`, blank strings, and empty arrays from optional properties (never from required properties or `previous_starts_at` on a `rescheduled` event).
+- Uppercase 2-letter `address.country` and 3-letter `price.currency` codes when the uppercased code is valid.
+- Deduplicate `tags` after Unicode case folding, keeping the first occurrence.
+
+In `@openajang/core`, call `validateForConsumer(parsed)`. In `@openajang/resolver`, pass `validationMode: 'resilient'` to `resolveOpenAjang` or `refreshOpenAjang`. Strict validation stays the default for publishers, builders, and validators.
+
+If the document is still invalid after normalization, report an error. Do not scrape the page or fall back to another representation ([§8.1](/spec/#81-inputs-and-direct-json)).
 
 ### HTML
 
@@ -144,6 +152,8 @@ The Event ID survives path moves, host moves and migrations, so a migration keep
 - For a retained HTML Event URL, rediscovery from the page you already follow finding a changed alternate link with the same Event ID while the page's source relationship still holds.
 
 Record the previous source, the confirming URL or response, the new source, its time and the outcome. Keep the same ID and the provenance history. If the old source is unreachable and no continuity evidence exists, keep the claim as a visible conflict. When introducing `id` to a previously id-less event, use the previous effective Event URL, not a fresh UUID ([Spec §5.1](/spec/#51-identity)).
+
+When an organizer later publishes a native OpenAjang document for an event previously curated by a directory or converted by a third party, directories confirm continuity or explicitly link and migrate the listing while recording provenance for both sources. Personal apps may prompt the user to switch their followed source instead of building a full conflict-quarantine interface ([Spec §5.1](/spec/#51-identity)).
 
 ### Feeds and conflicting claims
 

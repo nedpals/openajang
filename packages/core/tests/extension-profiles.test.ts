@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Ajv2020Pkg from 'ajv/dist/2020.js';
-import { validate } from '../dist/index.js';
+import { validate, validateForConsumer } from '../dist/index.js';
 import { isValidLanguageTag } from '../dist/parser.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -62,6 +62,9 @@ for (const profile of profiles) {
       const event = structuredClone(without);
       event.extensions = { [profile.key]: fixture.value };
       assert.doesNotThrow(() => validate(event), fixture.name);
+      const consumer = validateForConsumer(event);
+      assert.equal(consumer.valid, true, fixture.name);
+      assert.deepEqual(consumer.event?.extensions?.[profile.key], fixture.value, fixture.name);
     }
   });
 }

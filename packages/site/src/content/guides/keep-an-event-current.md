@@ -43,7 +43,7 @@ If the page moves to a different host, keep a redirect or updated file on the ol
 
 ## When to update `updated_at`
 
-`updated_at` tells apps when your event information last changed in a way that matters to attendees:
+`updated_at` belongs to the document publisher and tells apps when your event information last changed in a way that matters to attendees. When a directory or converter publishes the document because the organizer does not yet host one, that publisher maintains `updated_at` ([spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)):
 
 - Advance `updated_at` on every material change: dates, clock times added on the same date, venue, status, registration details, ticket prices, or availability.
 - Advance `updated_at` when you change meaningful data inside `extensions`, even if every core field stays identical.

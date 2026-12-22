@@ -11,7 +11,7 @@ npm install @openajang/resolver@next
 ```ts
 import { resolveOpenAjang } from '@openajang/resolver';
 
-const { event, provenance, relationshipWarnings } = await resolveOpenAjang(url);
+const { event, provenance, relationshipWarnings, validationWarnings } = await resolveOpenAjang(url);
 ```
 
 The package runs in Node.js 22 and newer, Deno, Bun, Cloudflare Workers, and browsers. It has no runtime `node:*` imports in its portable entry. Node resolves the default import to a hardened entry that keeps the existing DNS-pinning and socket-destination checks. Bun and Deno select the Fetch entry through their package conditions.
@@ -28,6 +28,19 @@ import { createFetchTransport } from '@openajang/resolver/fetch';
 ```
 
 Both transports accept an optional `dnsLookup` for pre-flight checks. `ResolverOptions.transport` replaces the transport entirely, and `ResolverOptions.validateRedirect` adds a caller check to every redirect.
+
+## Validation modes
+
+By default, `resolveOpenAjang` and `refreshOpenAjang` run with `validationMode: 'strict'`. Strict mode validates documents with `validate()` from `@openajang/core`, rejects any schema or procedural violation, and sets `validationWarnings` to `[]` on `ResolvedEvent` and on the `updated` variant of `RefreshOutcome`.
+
+Pass `validationMode: 'resilient'` to validate with `validateForConsumer()` from `@openajang/core` instead. Resilient mode strips empty optional fields (such as `""` or `[]`), deduplicates case-folded tags, uppercases valid lowercase country and currency codes, and reports each adjustment or publisher-quality warning in `validationWarnings`. Invalid required fields, broken JSON, unsupported `openajang` versions, and other core errors still fail validation with `OpenAjangValidationError` (or `reason: 'invalid-document'` during refresh).
+
+```ts
+const refreshed = await refreshOpenAjang(stored.provenance.documentUrl, {
+  validators: stored.validators,
+  validationMode: 'resilient'
+});
+```
 
 ## Refresh a saved event
 

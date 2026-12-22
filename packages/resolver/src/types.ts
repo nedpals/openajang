@@ -52,6 +52,13 @@ export interface ResolverOptions {
    * Throw to reject the redirect. Protocol downgrade checks always run first.
    */
   validateRedirect?: (from: URL, to: URL) => void;
+
+  /**
+   * Validation mode for retrieved event documents.
+   * - 'strict' (default): validates strictly with validate() and returns validationWarnings: [].
+   * - 'resilient': uses validateForConsumer() to normalize harmless optional-field slips and collect warnings.
+   */
+  validationMode?: 'strict' | 'resilient';
 }
 
 export interface HttpValidators {
@@ -88,6 +95,7 @@ export interface ResolvedEvent {
   event: OpenAjangEvent;
   provenance: RetrievalProvenance;
   relationshipWarnings: string[];
+  validationWarnings: Diagnostic[];
 }
 
 export interface RefreshProvenance {
@@ -119,6 +127,7 @@ export type RefreshOutcome =
       event: OpenAjangEvent;
       provenance: RetrievalProvenance;
       relationshipWarnings: string[];
+      validationWarnings: Diagnostic[];
     }
   | {
       outcome: 'unchanged';

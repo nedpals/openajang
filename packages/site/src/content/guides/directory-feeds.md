@@ -41,6 +41,8 @@ Refresh saved events directly, independent of whether the event is still in the 
 
 In a feed, entry `updated` records when the directory modified its entry, which is separate from the document's `updated_at` and your app's retrieval time. Never copy `updated_at` into entry `updated` or use entry `updated` to resolve conflicts between sources; see [Three clocks](/docs/store-and-refresh-events/#three-clocks) for the full comparison.
 
+When a directory or converter publishes the document because the organizer does not yet host one, that publisher maintains `updated_at`. For converted documents without an upstream modification time, preserve `updated_at` across unchanged re-fetches and advance it only on material changes.
+
 ## Running a feed
 
 A directory claiming this profile must follow RFC 4287 and [FEEDS.md](/feeds/), offering Atom for interoperable subscriptions (RSS or another interface may be offered alongside it). No new XML vocabulary or JSON wrapper is introduced.
@@ -95,7 +97,7 @@ If your directory edits a title or summary, that edit must not be written back t
 
 ### When entry `updated` changes
 
-Entry `updated` changes when your service incorporates a material event revision, or when you make a significant editorial change. It is not a copy of the organizer's `updated_at` and not a retrieval timestamp. Keep the organizer's timestamp in the event document. An event update keeps the entry `id` and advances entry `updated` ([§1](/feeds/#1-feed-contract), [§3](/feeds/#3-changes-cancellation-and-disappearance)).
+Entry `updated` changes when your service incorporates a material event revision, or when you make a significant editorial change. It is not a copy of the document publisher's `updated_at` and not a retrieval timestamp. Keep the document publisher's timestamp in the event document. An event update keeps the entry `id` and advances entry `updated` ([§1](/feeds/#1-feed-contract), [§3](/feeds/#3-changes-cancellation-and-disappearance)).
 
 Before you claim a new change at a source, refresh that source under your own documented freshness policy ([§2](/feeds/#2-refresh-identity-and-source-provenance)).
 
