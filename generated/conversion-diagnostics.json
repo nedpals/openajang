@@ -115,6 +115,7 @@
         "Physical venue certainty not preserved structurally",
         "Registration required/state are not preserved as native structured fields; action is an adapter convention",
         "Date-only range retains unpublished hours; target display semantics may vary",
+        "Separate civil time_zone omitted; encoded dates/offsets retained",
         "publisher omitted from structured mapping",
         "Source updated_at has no selected native Event mapping; omitted",
         "Party kind unspecified; no Person/Organization type inferred",
@@ -153,6 +154,7 @@
       "generated": true,
       "diagnostics": [
         "Registration required/state are not preserved as native structured fields; action is an adapter convention",
+        "Separate civil time_zone omitted; encoded dates/offsets retained",
         "publisher omitted from structured mapping",
         "Source updated_at has no selected native Event mapping; omitted",
         "Party kind unspecified; no Person/Organization type inferred",
@@ -165,6 +167,7 @@
         "Registration semantics retained descriptively; link key is an adapter convention",
         "Ticket prices/availability/coverage have no native mapping here; descriptive text and links only; seller omitted",
         "Organizer retained descriptively; no calendar ownership or invitation role inferred",
+        "time_zone not preserved structurally",
         "publisher not preserved structurally",
         "tags not preserved structurally",
         "language not preserved structurally"

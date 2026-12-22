@@ -1,14 +1,19 @@
 {
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "url": "https://example.org/events/community-meetup",
   "title": "Community Meetup",
   "status": "scheduled",
   "starts_at": "2027-05-20T18:00:00+08:00",
-  "organizer": { "name": "Example Org" },
+  "organizer": {
+    "name": "Example Org"
+  },
   "location": {
     "type": "physical",
-    "physical": { "name": "Example Hall" }
+    "physical": {
+      "name": "Example Hall"
+    }
   },
   "registration": {
     "required": true,

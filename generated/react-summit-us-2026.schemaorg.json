@@ -30,6 +30,7 @@
     {
       "@type": "VirtualLocation",
       "url": "https://reactsummit.us/",
+      "name": "GitNation",
       "description": "Virtual access details are provided through the event and ticketing pages."
     }
   ],

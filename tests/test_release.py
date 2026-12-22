@@ -6,7 +6,7 @@ spec=importlib.util.spec_from_file_location('oa',ROOT/'tools/openajang.py');oa=i
 FILES=sorted((ROOT/'examples').glob('*.openajang.json'))
 
 def baseline():
- return {'$schema':oa.SCHEMA_URL,'type':'event','id':'urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87','url':'https://example.org/events/build-night-2026','title':'Community Build Night','status':'scheduled','starts_at':'2026-11-14T18:00:00+08:00','ends_at':'2026-11-14T20:00:00+08:00','organizer':{'name':'Example Community'},'location':{'type':'physical','physical':{'name':'Community Hall'}},'registration':{'required':True,'status':'open','url':'https://docs.google.com/forms/d/e/EXAMPLE/viewform'},'updated_at':'2026-10-29T08:00:00Z'}
+ return {'$schema':oa.SCHEMA_URL,'openajang':'0.1','type':'event','id':'urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87','url':'https://example.org/events/build-night-2026','title':'Community Build Night','status':'scheduled','starts_at':'2026-11-14T18:00:00+08:00','ends_at':'2026-11-14T20:00:00+08:00','organizer':{'name':'Example Community'},'location':{'type':'physical','physical':{'name':'Community Hall'}},'registration':{'required':True,'status':'open','url':'https://docs.google.com/forms/d/e/EXAMPLE/viewform'},'updated_at':'2026-10-29T08:00:00Z'}
 
 class Documents(unittest.TestCase):
  def test_all_eight_examples(self):
@@ -25,15 +25,17 @@ class Documents(unittest.TestCase):
   self.assertGreater(len(blocks),0)
   for block in blocks:oa.validate(oa.loads(block))
  def test_required_fields(self):
-  for k in ['$schema','type','url','title','status','starts_at','location','organizer','updated_at']:
+  for k in ['openajang','type','url','title','status','starts_at','location','organizer','updated_at']:
    with self.subTest(field=k):
     d=baseline();d.pop(k)
     with self.assertRaises(oa.Invalid):oa.validate(d)
+  d=baseline();d.pop('$schema');oa.validate(d)
  def test_invalid_scalar_values(self):
-  for field,value in [('title',' '),('title',None),('type','Event'),('status','sold_out'),('$schema','https://example.org/schema/other.json'),('url','ftp://example.org/a'),('url','https://user:secret@example.org/a'),('url','https://example.org:99999/a'),('id','relative-id'),('time_zone','Moon/Tranquility'),('language','en--US')]:
+  for field,value in [('openajang','0.2'),('title',' '),('title',None),('type','Event'),('status','sold_out'),('$schema','ftp://example.org/schema/other.json'),('url','ftp://example.org/a'),('url','https://user:secret@example.org/a'),('url','https://example.org:99999/a'),('id','relative-id'),('time_zone','Moon/Tranquility'),('language','en--US')]:
    with self.subTest(field=field,value=value):
     d=baseline();d[field]=value
     with self.assertRaises(oa.Invalid):oa.validate(d)
+  d=baseline();d['$schema']='https://example.org/schema/other.json';oa.validate(d)
  def test_strict_json(self):
   for source in ['{"title":"a","title":"b"}','{"x":NaN}','{"x":Infinity}','{"x":-Infinity}','{"x":1e400}','{"x":'+'9'*310+'}','{"title":"\ud800"}']:
    with self.subTest(source=source[:30]):
@@ -71,26 +73,33 @@ class Documents(unittest.TestCase):
   with self.assertRaises(oa.Invalid):oa.validate(d)
   d.pop('previous_starts_at')
   with self.assertRaises(oa.Invalid):oa.validate(d)
- def test_submicrosecond_end_order(self):
-  d=baseline();d['starts_at']='2026-11-14T10:00:00.0000001Z';d['ends_at']='2026-11-14T10:00:00.0000002Z';oa.validate(d)
-  d['ends_at']='2026-11-14T10:00:00.0000000Z'
-  with self.assertRaises(oa.Invalid):oa.validate(d)
-  d['starts_at']='2026-11-14T10:00:00.00000000000000000001Z';d['ends_at']='2026-11-14T10:00:00.00000000000000000002Z';oa.validate(d)
+ def test_microsecond_precision_and_cap(self):
+  d=baseline();d['starts_at']='2026-11-14T10:00:00.000001Z';d['ends_at']='2026-11-14T10:00:00.000002Z';oa.validate(d)
   self.assertGreater(oa.parse_stamp(d['ends_at']),oa.parse_stamp(d['starts_at']))
-  d['ends_at']='2026-11-14T10:00:00.00000000000000000001Z'
+  d['ends_at']='2026-11-14T10:00:00.000001Z'
+  with self.assertRaises(oa.Invalid):oa.validate(d)
+  d['starts_at']='2026-11-14T10:00:00.0000001Z';d['ends_at']='2026-11-14T10:00:00.0000002Z'
   with self.assertRaises(oa.Invalid):oa.validate(d)
  def test_year_boundary_offsets(self):
   d=baseline();d['starts_at']='0001-01-01T00:00:00+01:00';d['ends_at']='0001-01-01T00:00:00Z';oa.validate(d)
   d['starts_at']='9999-12-31T23:59:59Z';d['ends_at']='9999-12-31T23:59:59-01:00';oa.validate(d)
  def test_location_rules(self):
-  cases=[{'type':'physical','physical':{}},{'type':'physical','physical':{'name':'TBA'}},{'type':'virtual','virtual':{'url':'https://example.org/info'},'physical':{'name':'Hall'}},{'type':'hybrid','physical':{'name':'Hall'}},{'type':'physical','physical':{'name':'Hall','coordinates':{'latitude':91,'longitude':0}}},{'type':'physical','physical':{'name':'Hall','address':{'country':'ZZ'}}}]
+  cases=[{'type':'physical','physical':{}},{'type':'virtual','virtual':{'status':'confirmed'}},{'type':'virtual','virtual':{'url':'https://example.org/info'},'physical':{'name':'Hall'}},{'type':'hybrid','physical':{'name':'Hall'}},{'type':'physical','physical':{'name':'Hall','coordinates':{'latitude':91,'longitude':0}}},{'type':'physical','physical':{'name':'Hall','address':{'country':'ZZ'}}}]
   for loc in cases:
    with self.subTest(location=loc):
     d=baseline();d['location']=loc
     with self.assertRaises(oa.Invalid):oa.validate(d)
+  d=baseline();d['location']={'type':'physical','physical':{'name':'TBA'}};oa.validate(d)
   d=baseline();d['location']={'type':'physical','physical':{'status':'to_be_announced','address':{'country':'PH'}}};oa.validate(d)
-  for t,loc in [('virtual',{'virtual':{'url':'https://example.org/info'}}),('hybrid',{'physical':{'name':'Hall'},'virtual':{'url':'https://example.org/info'}})]:
+  for t,loc in [('virtual',{'virtual':{'url':'https://example.org/info'}}),('virtual',{'virtual':{'status':'to_be_announced'}}),('virtual',{'virtual':{'instructions':'Link sent by email'}}),('hybrid',{'physical':{'name':'Hall'},'virtual':{'url':'https://example.org/info'}})]:
    d=baseline();d['location']={'type':t,**loc};oa.validate(d)
+ def test_co_organizers(self):
+  d=baseline();d['co_organizers']=[{'name':'Partner Community','url':'https://partner.example.org/'}]
+  oa.validate(d)
+  s,_=oa.schema_org(d);self.assertIsInstance(s['organizer'],list);self.assertEqual(len(s['organizer']),2)
+  j,_=oa.jscalendar(d);self.assertIn('Co-organizers: Partner Community',j['description']);self.assertIn('coOrganizer0',j['links'])
+  d['co_organizers']=[]
+  with self.assertRaises(oa.Invalid):oa.validate(d)
  def test_tickets_and_tags(self):
   for amount in ['-1','01','1e2','PHP 10','1,000','1.']:
    with self.subTest(amount=amount):
@@ -181,7 +190,8 @@ class Outputs(unittest.TestCase):
   out,_=oa.jscalendar(d);self.assertEqual(out['duration'],'PT7200S');self.assertEqual(out['start'],'2026-11-01T05:30:00')
   d['starts_at']='2026-11-14T10:00:00.000001Z';d['ends_at']='2026-11-14T10:00:00.000002Z'
   out,_=oa.jscalendar(d);self.assertEqual(out['duration'],'PT0.000001S')
-  d['starts_at']='2026-11-14T10:00:00.0000001Z';out,notes=oa.jscalendar(d);self.assertIsNone(out)
+  d['starts_at']='2026-11-14T10:00:00.0000001Z'
+  with self.assertRaises(oa.Invalid):oa.jscalendar(d)
  def test_postponed_declined_and_cancelled_inactive(self):
   d=baseline();d['status']='postponed';self.assertIsNone(oa.jscalendar(d)[0])
   d['status']='cancelled';s,_=oa.schema_org(d);j,_=oa.jscalendar(d)

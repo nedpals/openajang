@@ -16,7 +16,7 @@ from langcodes.tag_parser import parse_tag
 ROOT=Path(__file__).resolve().parents[1]
 MEDIA='application/vnd.openajang+json'
 DATE_RE=re.compile(r'^\d{4}-\d{2}-\d{2}$')
-STAMP_RE=re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$')
+STAMP_RE=re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$')
 URI_ASCII_RE=re.compile(r'^[\x21-\x7e]+$')
 FORBIDDEN_HOST_CHARS=set('\x00\t\n\r #/:<>?@[\\]^|%')
 class Invalid(ValueError):pass
@@ -140,8 +140,6 @@ def validate(d):
     if len(set(ticket_ids))!=len(ticket_ids):raise Invalid('Duplicate ticket IDs')
     tags=[s.casefold() for s in d.get('tags',[])]
     if len(set(tags))!=len(tags):raise Invalid('Duplicate tags after case folding')
-    p=d['location'].get('physical',{})
-    if p.get('name','').strip().casefold() in ('tba','tbd','to be announced'):raise Invalid('Use physical.status, not a placeholder venue')
     return d
 
 def event_id(d):return d.get('id',d['url'])
@@ -149,8 +147,6 @@ def event_id(d):return d.get('id',d['url'])
 def utc_string(value,local=False):
     # Validate before datetime conversion; preserve input precision up to microseconds.
     parse_stamp(value)
-    m=STAMP_RE.fullmatch(value)
-    if m[2] and len(m[2])-1>6:raise Invalid('Adapter declines precision beyond six fractional digits')
     v=dt.datetime.fromisoformat(value.replace('Z','+00:00')).astimezone(dt.timezone.utc)
     return v.isoformat().replace('+00:00','' if local else 'Z')
 
@@ -168,7 +164,7 @@ def schema_org(d):
     out['eventAttendanceMode']='https://schema.org/'+modes[d['location']['type']]
     # The source party has no kind field. Do not invent Person/Organization type.
     party=lambda p:{({'id':'@id','phone':'telephone'}.get(k,k)):v for k,v in p.items() if k in ('name','id','url','email','phone')}
-    out['organizer']=party(d['organizer'])
+    out['organizer']=[party(d['organizer']),*[party(p) for p in d['co_organizers']]] if d.get('co_organizers') else party(d['organizer'])
     loc=[]
     if 'physical' in d['location']:
         p=d['location']['physical']; place={'@type':'Place'}
@@ -182,8 +178,12 @@ def schema_org(d):
         if p.get('status','confirmed')!='confirmed':notes.append('Physical venue certainty not preserved structurally')
         loc.append(place)
     if 'virtual' in d['location']:
-        v=d['location']['virtual']; item={'@type':'VirtualLocation','url':v['url']}
+        v=d['location']['virtual']; item={'@type':'VirtualLocation'}
+        if 'url' in v:item['url']=v['url']
+        if 'platform' in v:item['name']=v['platform']
         if 'instructions' in v:item['description']=v['instructions']
+        if v.get('status','confirmed')!='confirmed':notes.append('Virtual venue certainty not preserved structurally')
+        if 'url' not in v:notes.append('Virtual location url omitted; VirtualLocation has no url')
         loc.append(item)
     out['location']=loc[0] if len(loc)==1 else loc
     if 'image' in d:out['image']=d['image']['url']
@@ -222,20 +222,22 @@ def jscalendar(d):
     if DATE_RE.fullmatch(d['starts_at']):return None,['Declined: clock times unpublished; no invented midnight or all-day event']
     if d['status']=='postponed':return None,['Declined: postponed start is not active confirmed attendance']
     if 'ends_at' not in d:return None,['Declined: unknown end cannot be preserved by JSCalendar default zero duration']
-    try:
-        start=utc_string(d['starts_at'],local=True);updated=utc_string(d['updated_at'])
-        if 'ends_at' in d:utc_string(d['ends_at'])
-    except Invalid as e:return None,['Declined: '+str(e)]
+    start=utc_string(d['starts_at'],local=True);updated=utc_string(d['updated_at'])
     out={'@type':'Event','uid':event_id(d),'title':d['title'],'start':start,'timeZone':'Etc/UTC','updated':updated,'status':'cancelled' if d['status']=='cancelled' else 'confirmed'}
     notes=[]
     seconds=parse_stamp(d['ends_at'])-parse_stamp(d['starts_at'])
     out['duration']='PT'+format(seconds,'f')+'S'
-    description=[d.get('description',d.get('summary','')),'Organizer: '+d['organizer']['name'],'Source: '+d['url']]
+    description=[d.get('description',d.get('summary','')),'Organizer: '+d['organizer']['name']]
+    if d.get('co_organizers'):
+        description.append('Co-organizers: '+', '.join(p['name'] for p in d['co_organizers']))
+    description.append('Source: '+d['url'])
     if 'status_note' in d:description.append(d['status_note'])
     if d['status'] in ('rescheduled','completed'):
         description.append('OpenAjang status: '+d['status']);notes.append('Lifecycle mapped to confirmed; original status preserved descriptively')
     links={'event':{'@type':'Link','href':d['url'],'title':'Event page'}}
     if 'url' in d['organizer']:links['organizer']={'@type':'Link','href':d['organizer']['url'],'title':d['organizer']['name']}
+    for i,p in enumerate(d.get('co_organizers',[])):
+        if 'url' in p:links['coOrganizer'+str(i)]={'@type':'Link','href':p['url'],'title':p['name']}
     if 'physical' in d['location']:
         p=d['location']['physical'];loc={'@type':'Location'}
         if 'name' in p:loc['name']=p['name']
@@ -246,7 +248,21 @@ def jscalendar(d):
         if 'coordinates' in p:loc['coordinates']='geo:'+str(p['coordinates']['latitude'])+','+str(p['coordinates']['longitude'])
         out['locations']={'venue':loc}
     if 'virtual' in d['location']:
-        v=d['location']['virtual'];out['virtualLocations']={'online':{'@type':'VirtualLocation','uri':v['url'],'name':v.get('platform','Online attendance'),'description':'Public attendance/access-information page. '+v.get('instructions','')}}
+        v=d['location']['virtual']
+        if 'url' in v:
+            v_desc=['Public attendance/access-information page.']
+            if v.get('status','confirmed')!='confirmed':v_desc.append('Virtual venue status: '+v['status'])
+            if 'instructions' in v:v_desc.append(v['instructions'])
+            out['virtualLocations']={'online':{'@type':'VirtualLocation','uri':v['url'],'name':v.get('platform','Online attendance'),'description':' '.join(v_desc)}}
+        else:
+            v_parts=[]
+            if 'status' in v:v_parts.append('Status: '+v['status'])
+            if 'platform' in v:v_parts.append('Platform: '+v['platform'])
+            if 'instructions' in v:v_parts.append(v['instructions'])
+            description.append('Virtual attendance: '+('. '.join(v_parts) if v_parts else 'to be announced'))
+            notes.append('Virtual location omitted from virtualLocations because uri is absent; retained descriptively')
+        if v.get('status','confirmed')!='confirmed':
+            notes.append('Virtual venue certainty preserved descriptively only')
     reg=d.get('registration',{})
     if reg:
         description.append('Registration: '+reg.get('status','unknown')+'. '+reg.get('instructions',''))

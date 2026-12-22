@@ -1,5 +1,6 @@
 {
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "https://devcon.org/en/",
   "url": "https://devcon.org/en/",

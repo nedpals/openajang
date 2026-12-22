@@ -59,6 +59,7 @@
       "Registration retained descriptively; iCalendar has no registration semantics",
       "Ticket prices/availability/coverage have no native mapping; descriptive text only; seller omitted",
       "Organizer retained descriptively; no ORGANIZER, ATTENDEE, or METHOD emitted (not an invitation)",
+      "Separate civil time_zone omitted; exact instants exported as UTC",
       "publisher not preserved structurally",
       "language not preserved structurally"
     ]
