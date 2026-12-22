@@ -29,7 +29,7 @@
   "scripts": {
     "build": "node ../../scripts/generate-schema.mjs && node ../../scripts/generate-validator.mjs && tsc -p tsconfig.json",
     "typecheck": "node ../../scripts/generate-schema.mjs && node ../../scripts/generate-validator.mjs && tsc -p tsconfig.json --noEmit",
-    "test": "pnpm run build && node --test tests/core.test.ts"
+    "test": "pnpm run build && node --test tests/*.test.ts"
   },
   "dependencies": {
     "bcp-47": "^2.1.2",

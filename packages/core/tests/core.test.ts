@@ -32,7 +32,7 @@ import {
 import ICAL from 'ical.js';
 
 // Internal helpers for deep unit tests
-import { parseStamp, compareStamps, isValidUrl, isValidUri } from '../dist/parser.js';
+import { parseStamp, compareStamps } from '../dist/parser.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,15 +51,12 @@ test('JSON property names cannot change the parsed object prototype', () => {
 
 test('parser rejects unpaired Unicode and validation returns structured errors', () => {
   assert.throws(() => parseJsonStrict('{"x":"\\ud800"}'));
+  const bad: any = baseline();
+  bad.title = '\ud800';
+  assert.throws(() => validate(bad), OpenAjangValidationError);
   const result = validateSafe({});
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.code === 'required' && error.path === ''));
-});
-
-test('tag uniqueness uses Unicode case folding', () => {
-  const event = baseline();
-  assert.doesNotThrow(() => validate({ ...event, tags: ['i', 'ı'] }));
-  assert.throws(() => validate({ ...event, tags: ['Straße', 'STRASSE'] }));
 });
 
 function baseline() {
@@ -162,56 +159,17 @@ test('invalid scalar values rejected', () => {
   }
 });
 
-test('strict json parsing rules', () => {
-  assert.throws(() => parseJsonStrict('{"title":"a","title":"b"}'));
-  assert.throws(() => parseJsonStrict('{"x":NaN}'));
-  assert.throws(() => parseJsonStrict('{"x":Infinity}'));
-  assert.throws(() => parseJsonStrict('{"x":-Infinity}'));
-  assert.throws(() => parseJsonStrict('{"x":1e400}'));
-  assert.throws(() => parseJsonStrict('{"x":' + '9'.repeat(310) + '}'));
-
-  const d: any = baseline();
-  d.title = '\ud800';
-  assert.throws(() => validate(d), OpenAjangValidationError);
-});
-
-test('uri and url rules', () => {
+test('uri and url rules not covered by conformance corpus', () => {
   for (const val of [
     'https://example.org/<script>',
     'https://example.org/%broken',
     'https://example.org/a#b#c',
     'https://example.org/é',
-    'https:example.org/event',
-    'https:/example.org/event',
-    'https:///event',
-    'https://example.org/event\n',
-    'https://example.org/%2',
-    'https://example.org/%zz',
-    'https://example.org%2f/event',
-    'https://example.org/a b',
-    'https://user:@example.org/event',
-    'https://@example.org/event',
-    'https://999.1.1.1/event',
-    'https://[2001:db8:::1]/event'
+    'https://999.1.1.1/event'
   ]) {
     const d: any = baseline();
     d.url = val;
     assert.throws(() => validate(d), OpenAjangValidationError, `Should fail for url ${val}`);
-  }
-  for (const val of [
-    'https://example.org/%C3%A9',
-    'https://example.org:/event',
-    'https://example.org:080/event',
-    'https://[2001:db8::1]:443/event'
-  ]) {
-    const d: any = baseline();
-    d.url = val;
-    assert.doesNotThrow(() => validate(d), `Should accept url ${val}`);
-  }
-  for (const id of ['urn:example:event\n', 'urn:example:%zz']) {
-    const d: any = baseline();
-    d.id = id;
-    assert.throws(() => validate(d), OpenAjangValidationError, `Should fail for id ${id}`);
   }
   const d: any = baseline();
   d.url = 'https://example.org/%C3%A9';
@@ -244,16 +202,6 @@ test('date and date-time ordering and rules', () => {
   assert.doesNotThrow(() => validate(d));
   d.ends_at = '2026-11-13';
   assert.throws(() => validate(d), OpenAjangValidationError);
-});
-
-test('date-time offset ordering at calendar-year boundaries', () => {
-  const d: any = baseline();
-  d.starts_at = '0001-01-01T00:00:00+01:00';
-  d.ends_at = '0001-01-01T00:00:00Z';
-  assert.doesNotThrow(() => validate(d));
-  d.starts_at = '9999-12-31T23:59:59Z';
-  d.ends_at = '9999-12-31T23:59:59-01:00';
-  assert.doesNotThrow(() => validate(d));
 });
 
 test('rescheduled history precision and validation', () => {
@@ -438,34 +386,6 @@ test('reserved schedule property rejected', () => {
   assert.throws(() => validate(d), OpenAjangValidationError);
 });
 
-test('registration actions', () => {
-  const states: Array<[string | undefined, string | null]> = [
-    ['open', 'Register'],
-    ['waitlist', 'Join waitlist'],
-    ['unknown', 'View registration'],
-    [undefined, 'View registration'],
-    ['closed', null],
-    ['not_yet_open', null]
-  ];
-
-  for (const [state, label] of states) {
-    const d: any = baseline();
-    if (state !== undefined) {
-      d.registration.status = state;
-    } else {
-      delete d.registration.status;
-    }
-    const act = registrationAction(d);
-    assert.strictEqual(act ? act.label : null, label);
-  }
-
-  for (const st of ['cancelled', 'postponed', 'completed']) {
-    const d: any = baseline();
-    d.status = st;
-    assert.strictEqual(registrationAction(d), null);
-  }
-});
-
 test('registration policy contextual actions and old compatibility', () => {
   const d: any = baseline();
   const future = { now: new Date('2026-10-30T09:00:00Z'), freshness: 'fresh' as const };
@@ -490,16 +410,19 @@ test('registration policy contextual actions and old compatibility', () => {
     assert.strictEqual(registrationAction(event), null);
   }
 
-  const states: Array<[string, string | null, string]> = [
+  const states: Array<[string | undefined, string | null, string]> = [
     ['open', 'Register', 'open'],
     ['waitlist', 'Join waitlist', 'waitlist'],
     ['unknown', 'View registration', 'view'],
+    [undefined, 'View registration', 'view'],
     ['closed', null, 'closed'],
     ['not_yet_open', null, 'not_yet_open']
   ];
   for (const [state, label, displayState] of states) {
     const event: any = baseline();
-    event.registration.status = state;
+    if (state !== undefined) event.registration.status = state;
+    else delete event.registration.status;
+    assert.strictEqual(registrationAction(event)?.label ?? null, label);
     const policy = eventActionPolicy(event, future);
     assert.strictEqual(policy.action ? policy.action.label : null, label);
     assert.strictEqual(policy.displayState, displayState);
