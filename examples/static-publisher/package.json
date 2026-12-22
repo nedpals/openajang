@@ -11,6 +11,6 @@
     "verify": "node verify.mjs"
   },
   "dependencies": {
-    "@openajang/core": "0.1.0-rc.4"
+    "@openajang/core": "0.1.0-rc.5"
   }
 }
