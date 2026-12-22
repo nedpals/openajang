@@ -1,0 +1,612 @@
+{
+  "description": "Pricing, timing, registration action, and event action policy conformance cases. Optional `changes` use dotted paths applied to a deep clone of `baseline`; optional `omit` deletes dotted paths.",
+  "baseline": {
+    "openajang": "0.1",
+    "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+    "type": "event",
+    "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+    "url": "https://example.org/events/build-night-2026",
+    "title": "Community Build Night",
+    "status": "scheduled",
+    "starts_at": "2026-11-14T18:00:00+08:00",
+    "ends_at": "2026-11-14T20:00:00+08:00",
+    "organizer": { "name": "Example Community" },
+    "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+    "registration": {
+      "required": true,
+      "status": "open",
+      "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+    },
+    "updated_at": "2026-10-29T08:00:00Z"
+  },
+  "classifyPricing": [
+    { "name": "no tickets", "expected": "unpublished" },
+    { "name": "empty tickets array", "changes": { "tickets": [] }, "expected": "unpublished" },
+    { "name": "ticket without price", "changes": { "tickets": [{ "id": "a", "name": "A" }] }, "expected": "unpublished" },
+    { "name": "single zero price ticket", "changes": { "tickets": [{ "id": "a", "name": "A", "price": { "amount": "0", "currency": "PHP" } }] }, "expected": "free" },
+    {
+      "name": "multiple zero price tickets",
+      "changes": {
+        "tickets": [
+          { "id": "a", "name": "A", "price": { "amount": "0.00", "currency": "PHP" } },
+          { "id": "b", "name": "B", "price": { "amount": "0", "currency": "PHP" } }
+        ]
+      },
+      "expected": "free"
+    },
+    {
+      "name": "free ticket plus unpriced ticket",
+      "changes": {
+        "tickets": [
+          { "id": "a", "name": "A", "price": { "amount": "0", "currency": "PHP" } },
+          { "id": "b", "name": "B" }
+        ]
+      },
+      "expected": "unpublished"
+    },
+    { "name": "single paid ticket", "changes": { "tickets": [{ "id": "a", "name": "A", "price": { "amount": "0.01", "currency": "PHP" } }] }, "expected": "paid" },
+    {
+      "name": "paid ticket plus unpriced ticket",
+      "changes": {
+        "tickets": [
+          { "id": "a", "name": "A", "price": { "amount": "250", "currency": "PHP" } },
+          { "id": "b", "name": "B" }
+        ]
+      },
+      "expected": "paid"
+    },
+    {
+      "name": "free ticket plus paid ticket",
+      "changes": {
+        "tickets": [
+          { "id": "a", "name": "A", "price": { "amount": "0", "currency": "PHP" } },
+          { "id": "b", "name": "B", "price": { "amount": "500", "currency": "PHP" } }
+        ]
+      },
+      "expected": "mixed"
+    }
+  ],
+  "classifyEventTiming": [
+    { "name": "timed before start is upcoming", "now": "2026-11-14T09:59:59Z", "expected": "upcoming" },
+    { "name": "timed at start is ongoing", "now": "2026-11-14T10:00:00Z", "expected": "ongoing" },
+    { "name": "timed at end is ended", "now": "2026-11-14T12:00:00Z", "expected": "ended" },
+    { "name": "no end at start is started", "omit": ["ends_at"], "now": "2026-11-14T10:00:00Z", "expected": "started" },
+    { "name": "date-only zoned before day is upcoming", "changes": { "starts_at": "2026-11-14", "time_zone": "Asia/Manila" }, "omit": ["ends_at"], "now": "2026-11-13T15:59:59Z", "expected": "upcoming" },
+    { "name": "date-only zoned on day is date-only", "changes": { "starts_at": "2026-11-14", "time_zone": "Asia/Manila" }, "omit": ["ends_at"], "now": "2026-11-13T16:00:00Z", "expected": "date-only" },
+    { "name": "date-only zoned after day is ended", "changes": { "starts_at": "2026-11-14", "time_zone": "Asia/Manila" }, "omit": ["ends_at"], "now": "2026-11-14T16:00:00Z", "expected": "ended" },
+    { "name": "invalid now yields unknown", "now": null, "expected": "unknown" },
+    { "name": "invalid starts_at yields unknown", "changes": { "starts_at": "invalid" }, "now": "2026-11-14T09:00:00Z", "expected": "unknown" }
+  ],
+  "registrationAction": [
+    { "name": "open", "changes": { "registration.status": "open" }, "expectedLabel": "Register" },
+    { "name": "waitlist", "changes": { "registration.status": "waitlist" }, "expectedLabel": "Join waitlist" },
+    { "name": "unknown", "changes": { "registration.status": "unknown" }, "expectedLabel": "View registration" },
+    { "name": "omitted registration status", "omit": ["registration.status"], "expectedLabel": "View registration" },
+    { "name": "closed", "changes": { "registration.status": "closed" }, "expectedLabel": null },
+    { "name": "not_yet_open", "changes": { "registration.status": "not_yet_open" }, "expectedLabel": null },
+    { "name": "cancelled lifecycle status", "changes": { "status": "cancelled" }, "expectedLabel": null },
+    { "name": "postponed lifecycle status", "changes": { "status": "postponed" }, "expectedLabel": null },
+    { "name": "completed lifecycle status", "changes": { "status": "completed" }, "expectedLabel": null },
+    { "name": "missing registration url", "omit": ["registration.url"], "expectedLabel": null },
+    { "name": "missing registration object", "omit": ["registration"], "expectedLabel": null }
+  ],
+  "eventActionPolicy": [
+    {
+      "name": "open fresh upcoming",
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "waitlist fresh upcoming",
+      "changes": { "registration.status": "waitlist" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Join waitlist", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "waitlist",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "unknown registration status fresh upcoming",
+      "changes": { "registration.status": "unknown" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "closed registration status fresh upcoming",
+      "changes": { "registration.status": "closed" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "closed",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "not_yet_open registration status fresh upcoming",
+      "changes": { "registration.status": "not_yet_open" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "not_yet_open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "cancelled suppresses actions and keeps timing",
+      "changes": { "status": "cancelled" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "postponed suppresses actions",
+      "changes": { "status": "postponed" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "completed suppresses actions",
+      "changes": { "status": "completed" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "ended event suppresses actions",
+      "now": "2026-11-14T12:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "ended"
+      }
+    },
+    {
+      "name": "ongoing with expired registration window downgrades to cautious view",
+      "changes": {
+        "ends_at": "2026-11-14T21:00:00+08:00",
+        "registration.closes_at": "2026-11-10T23:59:00+08:00"
+      },
+      "now": "2026-11-14T11:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "ongoing"
+      }
+    },
+    {
+      "name": "before opens_at downgrades to cautious view",
+      "changes": {
+        "registration.opens_at": "2026-11-01T00:00:00+08:00",
+        "registration.closes_at": "2026-11-10T23:59:00+08:00"
+      },
+      "now": "2026-10-31T15:59:59Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "at opens_at allows Register",
+      "changes": {
+        "registration.opens_at": "2026-11-01T00:00:00+08:00",
+        "registration.closes_at": "2026-11-10T23:59:00+08:00"
+      },
+      "now": "2026-10-31T16:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "at closes_at downgrades to cautious view",
+      "changes": {
+        "registration.opens_at": "2026-11-01T00:00:00+08:00",
+        "registration.closes_at": "2026-11-10T23:59:00+08:00"
+      },
+      "now": "2026-11-10T15:59:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "waitlist past closes_at downgrades to cautious view",
+      "changes": {
+        "registration.status": "waitlist",
+        "registration.closes_at": "2026-11-10T23:59:00+08:00"
+      },
+      "now": "2026-11-10T16:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "contradictory not_yet_open past opens_at downgrades to cautious view",
+      "changes": {
+        "registration.status": "not_yet_open",
+        "registration.opens_at": "2026-11-01T00:00:00+08:00"
+      },
+      "now": "2026-11-02T00:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "contradictory not_yet_open past closes_at downgrades to cautious view",
+      "changes": {
+        "registration.status": "not_yet_open",
+        "registration.closes_at": "2026-11-01T00:00:00+08:00"
+      },
+      "now": "2026-11-02T00:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "valid not_yet_open when stale keeps not_yet_open without active prompts",
+      "changes": {
+        "registration.status": "not_yet_open",
+        "registration.opens_at": "2026-11-05T00:00:00+08:00"
+      },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "stale",
+      "expected": {
+        "action": null,
+        "displayState": "not_yet_open",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "closed registration when stale keeps closed without active prompts",
+      "changes": { "registration.status": "closed" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "stale",
+      "expected": {
+        "action": null,
+        "displayState": "closed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "contradictory closes_at before opens_at downgrades to cautious view",
+      "changes": {
+        "registration.opens_at": "2026-11-10T00:00:00Z",
+        "registration.closes_at": "2026-11-01T00:00:00Z"
+      },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "open without registration url returns null action with open state",
+      "omit": ["registration.url"],
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "missing registration returns none state",
+      "omit": ["registration"],
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "none",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "date-only without time_zone before UTC-12 end allows Register",
+      "changes": { "starts_at": "2026-11-14" },
+      "omit": ["ends_at"],
+      "now": "2026-11-15T11:59:59Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "date-only"
+      }
+    },
+    {
+      "name": "date-only without time_zone at UTC-12 end suppresses action",
+      "changes": { "starts_at": "2026-11-14" },
+      "omit": ["ends_at"],
+      "now": "2026-11-15T12:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "ended"
+      }
+    },
+    {
+      "name": "date-only with Asia/Manila before local end allows Register",
+      "changes": { "starts_at": "2026-11-14", "time_zone": "Asia/Manila" },
+      "omit": ["ends_at"],
+      "now": "2026-11-14T15:59:59Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "date-only"
+      }
+    },
+    {
+      "name": "date-only with Asia/Manila at local end suppresses action",
+      "changes": { "starts_at": "2026-11-14", "time_zone": "Asia/Manila" },
+      "omit": ["ends_at"],
+      "now": "2026-11-14T16:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "ended"
+      }
+    },
+    {
+      "name": "date-only envelope with Asia/Manila before end allows Register",
+      "changes": { "starts_at": "2026-11-14", "ends_at": "2026-11-16", "time_zone": "Asia/Manila" },
+      "now": "2026-11-16T15:59:59Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "date-only"
+      }
+    },
+    {
+      "name": "date-only envelope with Asia/Manila at end suppresses action",
+      "changes": { "starts_at": "2026-11-14", "ends_at": "2026-11-16", "time_zone": "Asia/Manila" },
+      "now": "2026-11-16T16:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "ended"
+      }
+    },
+    {
+      "name": "date-only with invalid time_zone falls back conservatively to UTC-12 end",
+      "changes": { "starts_at": "2026-11-14", "time_zone": "Not/AZone" },
+      "omit": ["ends_at"],
+      "now": "2026-11-15T11:59:59Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "date-only"
+      }
+    },
+    {
+      "name": "date-only with invalid time_zone suppresses at UTC-12 end",
+      "changes": { "starts_at": "2026-11-14", "time_zone": "Not/AZone" },
+      "omit": ["ends_at"],
+      "now": "2026-11-15T12:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "ended"
+      }
+    },
+    {
+      "name": "explicit offset on timed event is authoritative over time_zone",
+      "changes": {
+        "starts_at": "2026-11-14T18:00:00+09:00",
+        "ends_at": "2026-11-14T21:00:00+09:00",
+        "time_zone": "Asia/Manila"
+      },
+      "now": "2026-11-14T11:59:59Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "ongoing"
+      }
+    },
+    {
+      "name": "explicit offset on timed event ends at offset instant",
+      "changes": {
+        "starts_at": "2026-11-14T18:00:00+09:00",
+        "ends_at": "2026-11-14T21:00:00+09:00",
+        "time_zone": "Asia/Manila"
+      },
+      "now": "2026-11-14T12:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "ended"
+      }
+    },
+    {
+      "name": "unknown end before start allows Register",
+      "omit": ["ends_at"],
+      "now": "2026-11-14T09:59:59Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": { "label": "Register", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "open",
+        "allowActivePrompts": true,
+        "cautious": false,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "unknown end at start suppresses action",
+      "omit": ["ends_at"],
+      "now": "2026-11-14T10:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "started"
+      }
+    },
+    {
+      "name": "stale freshness downgrades to cautious view",
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "stale",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "unknown freshness downgrades to cautious view",
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "unknown",
+      "expected": {
+        "action": { "label": "View registration", "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform" },
+        "displayState": "view",
+        "allowActivePrompts": false,
+        "cautious": true,
+        "timing": "upcoming"
+      }
+    },
+    {
+      "name": "invalid now suppresses actions",
+      "now": null,
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "unknown"
+      }
+    },
+    {
+      "name": "unparseable starts_at suppresses actions",
+      "changes": { "starts_at": "tomorrow" },
+      "now": "2026-10-30T09:00:00Z",
+      "freshness": "fresh",
+      "expected": {
+        "action": null,
+        "displayState": "suppressed",
+        "allowActivePrompts": false,
+        "cautious": false,
+        "timing": "unknown"
+      }
+    }
+  ]
+}

@@ -1,0 +1,292 @@
+{
+  "description": "Event revision comparison conformance cases (compareEventRevisions / compare_event_revisions).",
+  "cases": [
+    {
+      "name": "identical ignoring $schema, updated_at, and key order",
+      "previous": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-29T08:00:00Z"
+      },
+      "next": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.org/schema/0.1/alt.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "physical": { "name": "Community Hall" }, "type": "physical" },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-11-01T00:00:00Z"
+      },
+      "expected": {
+        "sameId": true,
+        "changed": false,
+        "impact": "none",
+        "changedFields": [],
+        "staleUpdatedAt": false
+      }
+    },
+    {
+      "name": "minor change with advancing updated_at",
+      "previous": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-29T08:00:00Z"
+      },
+      "next": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "New Title",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-30T08:00:00Z"
+      },
+      "expected": {
+        "sameId": true,
+        "changed": true,
+        "impact": "minor",
+        "changedFields": ["title"],
+        "staleUpdatedAt": false
+      }
+    },
+    {
+      "name": "important change with equal updated_at across offsets marks staleUpdatedAt",
+      "previous": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-29T08:00:00Z"
+      },
+      "next": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "summary": "Updated summary",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "tickets": [{ "id": "t1", "name": "General" }],
+        "updated_at": "2026-10-29T16:00:00+08:00"
+      },
+      "expected": {
+        "sameId": true,
+        "changed": true,
+        "impact": "important",
+        "changedFields": ["summary", "tickets"],
+        "staleUpdatedAt": true
+      }
+    },
+    {
+      "name": "high-impact change beats important and minor with earlier updated_at",
+      "previous": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-29T08:00:00Z"
+      },
+      "next": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "description": "Moved",
+        "status": "cancelled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Other Hall" } },
+        "registration": { "required": false },
+        "updated_at": "2026-10-28T08:00:00Z"
+      },
+      "expected": {
+        "sameId": true,
+        "changed": true,
+        "impact": "high-impact",
+        "changedFields": ["description", "location", "registration", "status"],
+        "staleUpdatedAt": true
+      }
+    },
+    {
+      "name": "different effective id reports sameId false and high-impact",
+      "previous": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-29T08:00:00Z"
+      },
+      "next": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:00000000-0000-0000-0000-000000000000",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-29T08:00:00Z"
+      },
+      "expected": {
+        "sameId": false,
+        "changed": true,
+        "impact": "high-impact",
+        "changedFields": ["id"],
+        "staleUpdatedAt": true
+      }
+    },
+    {
+      "name": "unparseable updated_at safely yields staleUpdatedAt false",
+      "previous": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Community Build Night",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "2026-10-29T08:00:00Z"
+      },
+      "next": {
+        "openajang": "0.1",
+        "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+        "type": "event",
+        "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "url": "https://example.org/events/build-night-2026",
+        "title": "Changed",
+        "status": "scheduled",
+        "starts_at": "2026-11-14T18:00:00+08:00",
+        "ends_at": "2026-11-14T20:00:00+08:00",
+        "organizer": { "name": "Example Community" },
+        "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+        "registration": {
+          "required": true,
+          "status": "open",
+          "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        },
+        "updated_at": "not-a-timestamp"
+      },
+      "expected": {
+        "sameId": true,
+        "changed": true,
+        "impact": "minor",
+        "changedFields": ["title"],
+        "staleUpdatedAt": false
+      }
+    }
+  ]
+}

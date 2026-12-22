@@ -1,0 +1,250 @@
+{
+  "description": "URL normalization and HTML discovery conformance cases in the shared WHATWG/RFC-3986 intersection.",
+  "normalizeUrl": [
+    { "name": "lowercases scheme/host, strips default port, resolves dot segments and fragment", "input": "HTTPS://EXAMPLE.ORG:443/a/../b#part", "valid": true, "expected": "https://example.org/b" },
+    { "name": "preserves double slashes in path", "input": "https://example.org/a//b", "valid": true, "expected": "https://example.org/a//b" },
+    { "name": "preserves path without trailing slash", "input": "https://example.org/a", "valid": true, "expected": "https://example.org/a" },
+    { "name": "preserves trailing slash in path", "input": "https://example.org/a/", "valid": true, "expected": "https://example.org/a/" },
+    { "name": "preserves query parameter ordering", "input": "https://example.org/?a=1&b=2", "valid": true, "expected": "https://example.org/?a=1&b=2" },
+    { "name": "preserves reversed query parameter ordering", "input": "https://example.org/?b=2&a=1", "valid": true, "expected": "https://example.org/?b=2&a=1" },
+    { "name": "resolves percent-encoded double dot segment", "input": "https://example.org/a/%2e%2e/B?x=%2f&y=1#frag", "valid": true, "expected": "https://example.org/B?x=%2f&y=1" },
+    { "name": "resolves mixed percent-encoded dot segment %2e.", "input": "https://example.org/a/%2e./b", "valid": true, "expected": "https://example.org/b" },
+    { "name": "resolves mixed percent-encoded dot segment .%2e", "input": "https://example.org/a/.%2e/b", "valid": true, "expected": "https://example.org/b" },
+    { "name": "resolves percent-encoded single dot segment", "input": "https://example.org/a/%2e/b", "valid": true, "expected": "https://example.org/a/b" },
+    { "name": "preserves non-dot segment starting with %2e%2e", "input": "https://example.org/a/%2e%2eb", "valid": true, "expected": "https://example.org/a/%2e%2eb" },
+    { "name": "rejects user:pass credentials", "input": "https://user:pass@example.org/event.json", "valid": false, "forbidInError": ["user", "pass"] },
+    { "name": "rejects empty credentials", "input": "https://@example.org/event.json", "valid": false },
+    { "name": "rejects invalid percent escape %zz", "input": "https://example.org/%zz", "valid": false },
+    { "name": "rejects incomplete percent escape", "input": "https://example.org/%broken", "valid": false },
+    { "name": "rejects space in path", "input": "https://example.org/a b", "valid": false },
+    { "name": "rejects leading whitespace", "input": " https://example.org/event.json", "valid": false },
+    { "name": "rejects trailing newline", "input": "https://example.org/event.json\n", "valid": false },
+    { "name": "rejects backslash in path", "input": "https://example.org/a\\b", "valid": false },
+    { "name": "rejects missing authority delimiter", "input": "https:example.org/event.json", "valid": false },
+    { "name": "rejects empty authority", "input": "https:///example.org/event.json", "valid": false },
+    { "name": "rejects scheme-relative empty-user authority", "input": "///@example.org/event.json", "valid": false },
+    { "name": "rejects javascript scheme", "input": "javascript:alert(1)", "valid": false },
+    { "name": "does not echo credentials on invalid percent escape", "input": "https://user:secret@example.org/%zz", "valid": false, "forbidInError": ["user", "secret"] }
+  ],
+  "discover": [
+    {
+      "name": "explicit head with case-insensitive rel/type and ignored base tag",
+      "html": "<head><base href=\"https://wrong.example/\"><link rel=\"ALTERNATE\" type=\"APPLICATION/VND.OPENAJANG+JSON\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "implicit head created for head-only content",
+      "html": "<link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"><p>Event page</p>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "implicit head after doctype and meta",
+      "html": "<!doctype html><html><meta charset=\"utf-8\"><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"><body>Event</body></html>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "cross-origin alternate link allowed",
+      "html": "<head><base href=\"https://wrong.example/\"><link rel=\"ALTERNATE\" type=\"APPLICATION/VND.OPENAJANG+JSON\" href=\"https://cdn.example.org/event.json\"></head>",
+      "finalUrl": "https://example.org/",
+      "valid": true,
+      "expected": "https://cdn.example.org/event.json"
+    },
+    {
+      "name": "duplicate identical links deduplicated",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "link in body ignored",
+      "html": "<body><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></body>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": null
+    },
+    {
+      "name": "link inside paragraph ignored",
+      "html": "<p><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></p>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": null
+    },
+    {
+      "name": "link inside comment and script ignored",
+      "html": "<head><!-- <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"> --><script>\"<link rel=\\\"alternate\\\" type=\\\"application/vnd.openajang+json\\\" href=\\\"event.json\\\">\"</script></head>",
+      "finalUrl": "https://example.org/",
+      "valid": true,
+      "expected": null
+    },
+    {
+      "name": "wrong media type ignored",
+      "html": "<head><link rel=\"alternate\" type=\"application/json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/",
+      "valid": true,
+      "expected": null
+    },
+    {
+      "name": "inert template content ignored",
+      "html": "<head><template><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></template></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": null
+    },
+    {
+      "name": "nested template content ignored while real head link found",
+      "html": "<head><template><template><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"nested.json\"></template><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"bad.json\"></template><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "literal template tag in title does not hide real head link",
+      "html": "<head><title>Literal <template> tag</title><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "template tag in noscript does not hide real head link",
+      "html": "<head><noscript><template></noscript><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "literal closing template tag in title inside template does not leak link",
+      "html": "<head><template><title>Literal </template> tag</title><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"bad.json\"></template><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "malformed canonical mailto link does not prevent alternate discovery",
+      "html": "<head><link rel=\"canonical\" href=\"mailto:example@example.org\"><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "malformed canonical space link does not prevent alternate discovery",
+      "html": "<head><link rel=\"canonical\" href=\"/some path\"><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "malformed canonical bracket link does not prevent alternate discovery",
+      "html": "<head><link rel=\"canonical\" href=\"/event[1].json\"><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/events/event.json"
+    },
+    {
+      "name": "percent-encoded dot segments resolved in alternate href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"/a/%2e%2e/event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": true,
+      "expected": "https://example.org/event.json"
+    },
+    {
+      "name": "ambiguous distinct alternate links rejected",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"other.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects credential-bearing href without echoing credentials",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://user:secret@example.org/event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false,
+      "forbidInError": ["user", "secret"]
+    },
+    {
+      "name": "rejects credential-bearing finalUrl without echoing credentials",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json\"></head>",
+      "finalUrl": "https://user:secret@example.org/events/page",
+      "valid": false,
+      "forbidInError": ["user", "secret"]
+    },
+    {
+      "name": "rejects empty-user credential href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://@example.org/event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects scheme-relative empty-user href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"//@example.org/event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects triple-slash empty-user href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"///@example.org/event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects triple-slash credential href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"///user:pass@example.org/event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false,
+      "forbidInError": ["user", "pass"]
+    },
+    {
+      "name": "rejects invalid percent escape href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event%zz.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects bracket in path href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event[1].json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects bracket in query href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event.json?filter[year]=2027\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects spaces in href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event with spaces.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects leading whitespace in href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\" https://example.org/event.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects trailing newline in href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://example.org/event.json\n\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects backslash in href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"event\\path.json\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    },
+    {
+      "name": "rejects javascript scheme href",
+      "html": "<head><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"javascript:alert(1)\"></head>",
+      "finalUrl": "https://example.org/events/page",
+      "valid": false
+    }
+  ]
+}
