@@ -2,28 +2,97 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import Base from '../layouts/Base.astro';
 
+const notes: Record<string, string> = {
+  'chasing-clouds-2026.openajang.json':
+    'Date-only multi-month exhibition envelope with museum hours in text and included admission ticket details.',
+  'devcon-8-india-2026.openajang.json':
+    'Date-only multi-day conference with six priced ticket tiers split by payment method and eligibility.',
+  'devfest-belgrade-hackathon-2026.openajang.json':
+    'Timezone offsets, series grouping, and experimental extensions for age eligibility, team size, and event languages.',
+  'devfest-kuala-lumpur-2026.openajang.json':
+    'Single-day conference with timezone offsets, series grouping, and registration marked not_yet_open.',
+  'fosdem-2026.openajang.json':
+    'Completed free conference with registration.required set to false and an experimental broadcast extension for recordings.',
+  'pycon-davao-2026.openajang.json':
+    'Multi-day conference with a to_be_announced physical venue, city-level address, and separate sprint-day tickets.',
+  'react-summit-us-2026.openajang.json':
+    'Hybrid conference pairing physical and virtual locations, ticket-specific attendance notes, and an experimental components extension.',
+  'webdavao-september-2026.openajang.json':
+    'Single-day meetup with exact start and end times, a full venue address, and limited ticket availability.',
+};
+
+const modeLabels: Record<string, string> = {
+  physical: 'In person',
+  virtual: 'Online',
+  hybrid: 'Hybrid',
+};
+
+const statusLabels: Record<string, string> = {
+  scheduled: 'Scheduled',
+  postponed: 'Postponed',
+  rescheduled: 'Rescheduled',
+  cancelled: 'Cancelled',
+  completed: 'Completed',
+};
+
 const dir = new URL('../../../../examples/', import.meta.url);
 const examples = readdirSync(dir)
   .filter((f) => f.endsWith('.openajang.json'))
+  .sort()
   .map((file) => {
     const e = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
-    return { file, title: e.title as string, starts: (e.starts_at ?? e.starts_on) as string | undefined };
+    const start = typeof e.starts_at === 'string' ? e.starts_at.slice(0, 10) : '';
+    const end = typeof e.ends_at === 'string' ? e.ends_at.slice(0, 10) : '';
+    const dates = start && end && end !== start ? `${start} to ${end}` : start;
+    const mode = modeLabels[e.location?.type as string] ?? (e.location?.type as string | undefined);
+    const status = statusLabels[e.status as string] ?? (e.status as string | undefined);
+    return {
+      file,
+      title: e.title as string,
+      dates,
+      mode,
+      status,
+      note: notes[file] ?? '',
+    };
   });
 ---
-<Base title="OpenAjang examples">
+<Base title="OpenAjang examples" description="Sample OpenAjang 0.1 event files and directory feeds.">
   <h1>Examples</h1>
-  <p>
-    Fixtures based on real events, plus illustrative <a href="/examples/directory.atom">Atom</a> and
-    <a href="/examples/directory.rss">RSS</a> directory feeds. Dates and details were not rechecked against
-    organizer sites; see the <a href="/docs/reference/#example-provenance">provenance notes</a>.
+  <p class="intro">
+    Eight sample event files showing common OpenAjang 0.1 patterns, plus illustrative
+    <a href="/examples/directory.atom">Atom</a> and <a href="/examples/directory.rss">RSS</a> directory feeds.
+    These are static test fixtures; see <a href="/docs/reference/#example-provenance">example provenance</a>.
   </p>
-  <ul>
+  <ul class="example-list">
     {examples.map((e) => (
-      <li>
-        <a href={`/examples/${e.file}`}>{e.title}</a>
-        {e.starts && <small> · {e.starts.slice(0, 10)}</small>}
+      <li class="example-item">
+        <div class="example-head">
+          <h2><a href={`/examples/${e.file}`}>{e.title}</a></h2>
+          <p class="example-meta">
+            {e.dates && <span>{e.dates}</span>}
+            {e.mode && <span>{e.mode}</span>}
+            {e.status && <span>{e.status}</span>}
+          </p>
+        </div>
+        {e.note && <p class="example-note">{e.note}</p>}
+        <p class="example-actions">
+          <a href={`/examples/${e.file}`}>View JSON</a>
+          <a href="/validator/">Check in validator</a>
+        </p>
       </li>
     ))}
   </ul>
-  <p><a href="/validator/">Try one in the validator</a>.</p>
 </Base>
+
+<style>
+  .intro { max-width: 70ch; }
+  .example-list { list-style: none; margin: 1.5rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .example-item { padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
+  .example-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem 1rem; }
+  .example-item h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  .example-item h2 a { text-decoration: none; color: var(--heading); }
+  .example-item h2 a:hover { text-decoration: underline; }
+  .example-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: 0; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .example-note { margin: .5rem 0; max-width: 70ch; }
+  .example-actions { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0; font-size: .9rem; }
+</style>

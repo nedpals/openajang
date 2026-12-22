@@ -2,33 +2,59 @@
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
-import ResourceLinks from '../components/ResourceLinks.astro';
 ---
 <Base title="OpenAjang">
   <div class="opening">
     <div class="opening-inner">
   <section class="introduction">
     <h1 class="project-logo" aria-label="OpenAjang"><Logo /></h1>
-    <p class="lead">A small JSON format for publishing public events at a URL.</p>
-    <p>Publish an event file on your own website and link to your existing registration form. Compatible apps and directories can read the document, display the event, and check for changes.</p>
-    <p>It models public event announcements. A known date and attendance mode are required; unpublished hours or an unannounced venue are stated as such.</p>
-    <p class="status"><strong>Working draft, version 0.1.</strong> Available for experimentation.</p>
-    <p class="project-links"><a class="button" href="/docs/publish-your-first-event/"><Icon name="calendar" size={18} />Publish an event</a> <a href="/spec/">Read the specification</a> <a href="/validator/">Validator</a> <a href="https://github.com/nedpals/openajang">Source on GitHub</a></p>
+    <p class="lead">An open web format for public events, published on your own site.</p>
+    <p>Create an event file, link to your registration form, and host it on your own website or a static host like GitHub Pages. Compatible apps and directories can read it, display it, and check for changes.</p>
+    <p>Think of it like RSS for events. Just as an RSS feed lets people follow a blog from any reader, an OpenAjang file lets event apps and local directories follow your event directly from its URL, with no central platform to join.</p>
+    <p class="status"><strong>Working draft, version 0.1.</strong> Available for testing and feedback.</p>
+    <p class="project-links"><a class="button" href="/builder/"><Icon name="calendar" size={18} />Create an event file</a> <a href="/docs/">Read the guides</a> <a href="/spec/">Read the specification</a></p>
   </section>
     </div>
+  </div>
+
+  <div class="home-content">
+  <section class="prose">
+    <h2>Why this exists</h2>
+    <p>In Davao's tech community, I've seen organizations build their own event platforms while announcements stay spread across Facebook, community websites, and other services. Organizers have good reasons for choosing those places: audience reach, control, cost, or what their volunteers can maintain. Participants end up piecing details together across them.</p>
+    <p>I ran into this while building <a href="https://naonao.ph">Naonao.ph</a>, an event platform for our small startup. We built useful features, but asking organizers to maintain another listing was still hard. For participants, another account, onboarding flow, and place to remember added friction too.</p>
+    <p>That raised a question: could an event stay where its organizer already works, while people follow it through the tools they choose? Instead of asking organizers to cross-post to yet another site, an event stays on the organizer's own domain while event apps and directories pull updates from the source. See <a href="/docs/why-openajang/">how OpenAjang compares</a> with Schema.org, iCalendar, and JSCalendar.</p>
+  </section>
+
+  <div class="audiences">
+    <section>
+      <h2 class="icon-heading"><Icon name="calendar" />For organizers</h2>
+      <p>Build an event file in your browser, link your Google Form or ticketing page, and host it on your website or GitHub Pages.</p>
+      <p><a href="/docs/publish-your-first-event/">Read the publishing guide</a></p>
+    </section>
+    <section>
+      <h2 class="icon-heading"><Icon name="person" />For participants</h2>
+      <p>Follow events in a compatible app by pasting an event link or subscribing to a community directory feed. Updates come directly from the organizer's site.</p>
+      <p><a href="/docs/#how-the-pieces-fit">See how discovery works</a></p>
+    </section>
+    <section>
+      <h2 class="icon-heading"><Icon name="code" />For developers</h2>
+      <p>Export event files from your platform, or build an app or directory that imports, validates, and refreshes events from their source.</p>
+      <p><a href="/docs/export-from-your-platform/">Browse developer guides</a></p>
+    </section>
+  </div>
   </div>
 
   <div class="demo-band">
     <div class="demo-inner">
   <section id="try" class="demo">
-    <h2 class="icon-heading"><Icon name="link" />Read an event from a URL</h2>
-    <p>Paste a direct link to an OpenAjang JSON document to see its event details, or load an example.</p>
+    <h2 class="icon-heading"><Icon name="link" />See what an OpenAjang file looks like to an app</h2>
+    <p>Load a sample event or paste a public <code>.openajang.json</code> link to see the details an app reads from it.</p>
     <form id="fetch-form">
       <label for="event-url">Event JSON URL</label>
       <div class="fetch-row"><input id="event-url" type="url" placeholder="https://example.org/event.openajang.json" required /><button type="submit">Fetch event</button></div>
       <div class="demo-actions"><button type="button" id="example">Load bundled example</button><button type="reset" class="reset">Clear</button></div>
     </form>
-    <p class="hint">The example is illustrative, not a live listing; its details have not been rechecked. Fetching runs in your browser and requires the host to allow CORS. This demo accepts JSON URLs only.</p>
+    <p class="hint">Runs in your browser and requires the remote host to allow CORS. The bundled sample is an illustrative test fixture; see <a href="/docs/reference/#example-provenance">example provenance</a>.</p>
     <noscript><p>Enable JavaScript to fetch an event here. You can still <a href="/examples/">browse the examples</a> and read the specification.</p></noscript>
     <div id="event-result" aria-live="polite"><p>Enter a URL or load the example to see an event.</p></div>
   </section>
@@ -36,47 +62,22 @@ import ResourceLinks from '../components/ResourceLinks.astro';
   </div>
 
   <div class="home-content">
-  <div class="audiences">
-    <section>
-      <h2 class="icon-heading"><Icon name="calendar" />For organizers</h2>
-      <p>Keep event information on hosting you choose, with a link to the registration service you already use.</p>
-      <p><a href="#publish">Publish your first event</a></p>
-    </section>
-    <section>
-      <h2 class="icon-heading"><Icon name="person" />For participants</h2>
-      <p>Import an event into a compatible app or follow a directory feed. Ordinary feed readers can show summaries and links, too.</p>
-      <p><a href="/feeds/">About directory feeds</a></p>
-    </section>
-    <section>
-      <h2 class="icon-heading"><Icon name="code" />For developers</h2>
-      <p>Export event documents from your platform, or build a directory that fetches and validates them, keeps their source information, and shares links through feeds.</p>
-      <p><a href="/docs/">Find your guide</a></p>
-    </section>
-  </div>
-
-  <section class="prose">
-    <h2>Why this exists</h2>
-    <p>In Davao’s tech community, I’ve seen organizations build their own event platforms while announcements remain spread across Facebook, community websites, and other services. Organizers have reasons for choosing those places: audience reach, control, cost, or what their volunteers can maintain. Participants have to piece the information together across them.</p>
-    <p>I ran into this while building <a href="https://naonao.ph">Naonao.ph</a>, an event platform for our small startup. We built useful features, but asking organizers to maintain another listing was still difficult. For participants, another account, onboarding flow, and place to remember added friction too.</p>
-    <p>That raised a question: could an event stay where its organizer already works, while people follow it through the tools they choose? Instead of asking organizers to cross-post to yet another site, an event stays on the organizer's own domain while calendar apps and directories subscribe to updates. See <a href="/docs/why-openajang/">how it compares</a> with Schema.org, iCalendar, and JSCalendar.</p>
-  </section>
   <section class="prose">
     <h2>How it works</h2>
-    <p>The organizer hosts an event document at a stable URL. A compatible app retrieves it through either of two routes:</p>
+    <p>Host an event JSON file at a stable URL. A compatible app reads it in either of two ways:</p>
     <ul>
-      <li><strong>Direct import:</strong> give the app a JSON URL, or an event page that links to the document.</li>
-      <li><strong>Feed discovery:</strong> follow a directory’s feed. The app uses its links to retrieve event documents from their publishers.</li>
+      <li><strong>Direct import:</strong> paste the JSON URL, or an event page that links to it.</li>
+      <li><strong>Directory feeds:</strong> follow an Atom feed from a directory or publisher to discover new events and follow their links back to the source.</li>
     </ul>
-    <p>Directories are optional. Consumers can keep refreshing saved events from their source after they leave a feed (<a href="/docs/store-and-refresh-events/">how refresh works</a>). Registration takes place with the organizer’s chosen provider.</p>
-    <p>OpenAjang itself has no central account. Hosting, registration providers, and consumer services may have their own accounts and policies.</p>
+    <p>Saved events keep refreshing directly from the organizer's site even after they leave a feed (<a href="/docs/store-and-refresh-events/">how refresh works</a>). Registration stays with the organizer's chosen provider, and OpenAjang requires no central account.</p>
   </section>
   <section id="publish">
     <h2>Publish your first event</h2>
     <div class="publish">
       <div>
-        <p>The JSON here is illustrative. Host a single UTF-8 JSON file on your website or static host (such as GitHub Pages) and point <code>registration.url</code> at the form or ticket page you already use.</p>
-        <p>When details change, update the file and its <code>updated_at</code> timestamp so apps that saved your event can refresh it from the source.</p>
-        <p><a href="/docs/publish-your-first-event/">Read the publishing walkthrough</a> or <a href="/validator/">check a file in the validator</a>.</p>
+        <p>Use the <a href="/builder/">event builder</a> to fill out a form and download a JSON file or a ready-made event webpage (ZIP). Point <code>registration.url</code> to the form or ticket page you already use.</p>
+        <p>Prefer to edit by hand? Copy this illustrative example, replace the details with your own, and check it in the <a href="/validator/">validator</a>. When the date or venue changes later, edit the file and update <code>updated_at</code>.</p>
+        <p><a href="/examples/">Browse examples</a> · <a href="/validator/">Check a file in the validator</a></p>
       </div>
     <pre><code>{`{
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
@@ -102,16 +103,9 @@ import ResourceLinks from '../components/ResourceLinks.astro';
     <div class="feedback-main">
       <div>
         <h2>Try it and give feedback</h2>
-        <p>Try the draft with an event of your own. Share what worked, where you got stuck, or what the format couldn’t express.</p>
+        <p>Try publishing an event with the builder or importing a URL in your own tool. Share what worked, where you got stuck, or what the format could not express.</p>
       </div>
       <a class="button feedback-action" href="https://github.com/nedpals/openajang/issues"><Icon name="message" size={18} />Share feedback on GitHub</a>
-    </div>
-    <div class="feedback-resources">
-      <ResourceLinks label="Tools to try the draft" items={[
-        { title: 'Browse examples', icon: 'file', href: '/examples/', description: 'See how event documents describe different kinds of events.' },
-        { title: 'Validate a document', icon: 'check', href: '/validator/', description: 'Check your JSON against the draft’s schema and validation rules.' },
-        { title: 'Try the TypeScript SDK', icon: 'code', href: '/docs/sdks-and-tools/', description: 'Parse and validate event documents in your own tools.' },
-      ]} />
     </div>
   </section>
   </div>
@@ -171,6 +165,7 @@ import ResourceLinks from '../components/ResourceLinks.astro';
   .opening { background: var(--hero); border-bottom: 1px solid var(--line); }
   .demo-band { background: var(--demo); border-bottom: 1px solid var(--line); }
   .opening-inner, .demo-inner, .home-content { max-width: 56.5rem; margin: auto; padding: 0 1.25rem; }
+  .home-content { display: flow-root; }
   .opening-inner, .demo-inner { padding-top: 2rem; padding-bottom: 2rem; }
   .introduction { margin: 0; max-width: 70ch; }
   .introduction h1 { margin-top: 0; }
@@ -210,7 +205,6 @@ import ResourceLinks from '../components/ResourceLinks.astro';
   .feedback .feedback-action { color: #2b2a47; background: linear-gradient(#fff, #eeeaf0); border-color: #fff; font-weight: 500; justify-self: start; }
   .feedback .feedback-action:hover { background: #eeeaf0; }
   .feedback .feedback-action:active { background: #dddce8; }
-  .feedback-resources { --resource-icon: #ffae8f; --resource-link: #ffae8f; --resource-description: #eeeaf0; padding-top: 1.5rem; margin-top: 1.5rem; border-top: 1px solid #646079; }
   li { margin-bottom: .5rem; }
   @media (max-width: 780px) {
     .feedback-main { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }

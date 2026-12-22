@@ -15,8 +15,7 @@ import Icon from '../components/Icon.astro';
       your browser.
     </p>
     <p>
-      Drafts are not saved automatically, so use Save draft before you close the tab. When the event
-      passes validation, download it and upload the file to your own website.
+      Drafts are not saved automatically, so use Save draft before you close the tab. Imported files can be up to 1 MiB for events and 4 MiB for drafts.
     </p>
     <p class="reference-links">
       <a href="/docs/publish-your-first-event/">Publish your first event</a>
@@ -42,15 +41,6 @@ import Icon from '../components/Icon.astro';
     <button type="button" class="secondary" id="new">New event</button>
     <span id="notice" role="status"></span>
   </div>
-  <p class="hint">Files can be up to 1 MiB for events and 4 MiB for drafts.</p>
-  <details class="optional-group" id="publishing-settings">
-    <summary>Static event site settings</summary>
-    <p class="hint">If your site uses the file name for each event page, enter its public base URL here. For new events, the page URL will follow the file name without the <code>.openajang.json</code> ending.</p>
-    <label for="publisher-base">Site base URL (HTTPS, ending in /)</label>
-    <input id="publisher-base" type="url" placeholder="https://example.org/community/" aria-describedby="publisher-help" />
-    <p id="publisher-help" class="hint" role="status"></p>
-    <p class="hint">To update an event, edit its JSON file and replace it at the same URL. The downloaded file name and page URL stay the same when you change the title, date, venue or status. Renaming a published file changes its page and document URLs, so shared links stop working unless you add redirects and update discovery links.</p>
-  </details>
   <p class="mobile-jump">
     <a href="#preview-panel">
       Output &amp; export <span id="mobile-error-count"></span>
@@ -361,58 +351,73 @@ import Icon from '../components/Icon.astro';
           </button>
         </fieldset>
       </details>
+      <details class="optional-panel" id="publishing-settings">
+        <summary>Static event site settings</summary>
+        <fieldset>
+          <legend class="sr-only">Static event site settings</legend>
+          <p class="hint">If your site uses the file name for each event page, enter its public base URL here. For new events, the page URL will follow the file name without the <code>.openajang.json</code> ending.</p>
+          <label for="publisher-base">Site base URL (HTTPS, ending in /)</label>
+          <input id="publisher-base" type="url" placeholder="https://example.org/community/" aria-describedby="publisher-help" />
+          <p id="publisher-help" class="hint" role="status"></p>
+          <p class="hint">To update an event, edit its JSON file and replace it at the same URL. The downloaded file name and page URL stay the same when you change the title, date, venue or status. Renaming a published file changes its page and document URLs, so shared links stop working unless you add redirects and update discovery links.</p>
+        </fieldset>
+      </details>
     </form>
     <aside class="side" id="preview-panel" aria-label="Output and export">
       <p class="mobile-jump">
         <a href="#builder-form">Back to event details</a>
       </p>
-      <label for="generated-json" class="output-label">
-        Your event file
-      </label>
-      <textarea
-        id="generated-json"
-        class="generated-output"
-        rows="14"
-        readonly
-        spellcheck="false"
-        aria-describedby="output-hint"
-      ></textarea>
-      <p id="output-hint" class="hint">
-        The updated timestamp is set when you download.
-      </p>
       <div class="validation-feedback">
         <p id="validation" role="status" aria-live="polite" aria-atomic="true"></p>
         <ul id="errors"></ul>
       </div>
+      <div class="actions download-actions">
+        <button id="zip" type="button">
+          <Icon name="download" size={18} />
+          Download website files (ZIP)
+        </button>
+        <button id="json" class="secondary" type="button">
+          <Icon name="download" size={18} />
+          Download JSON
+        </button>
+      </div>
+      <p id="export-notice" role="status" aria-live="polite" aria-atomic="true"></p>
+      <p class="hint">The ZIP holds the JSON file and a ready-made event page. Upload either to your own website.</p>
       <label class="filename-field">
         File name
         <input id="filename" autocomplete="off" spellcheck="false" aria-describedby="filename-hint" />
       </label>
-      <p id="filename-hint" class="hint">
-        The name starts with the event date and ends with a token derived from the event id, so
-        files sort by date and events with the same title or date get different names. Edit it to
-        use your own, or clear it to restore the suggestion. After download, edits keep this name.
-        Renaming a published file changes its URLs and can break shared links, so add redirects and update discovery links.
-        The event's id, not the file name, identifies it.
-      </p>
+      <details class="optional-group filename-details">
+        <summary>About the file name</summary>
+        <p id="filename-hint" class="hint">
+          The name starts with the event date and ends with a token derived from the event id, so
+          files sort by date and events with the same title or date get different names. Edit it to
+          use your own, or clear it to restore the suggestion. After download, edits keep this name.
+          Renaming a published file changes its URLs and can break shared links, so add redirects and update discovery links.
+          The event's id, not the file name, identifies it.
+        </p>
+      </details>
       <p id="filename-migration" class="hint" role="status" hidden></p>
       <div id="filename-choice" hidden>
         <p id="filename-warning" role="alert"></p>
         <button id="keep-filename" class="secondary" type="button">Keep original filename</button>
         <button id="normalize-filename" class="secondary" type="button">Use suggested filename</button>
       </div>
-      <div class="actions download-actions">
-        <button id="json" type="button">
-          <Icon name="download" size={18} />
-          Download JSON
-        </button>
-        <button id="zip" type="button">
-          <Icon name="download" size={18} />
-          Download website files (ZIP)
-        </button>
-      </div>
-      <p class="hint">The ZIP holds the JSON file and a ready-made event page. Upload either to your own website.</p>
-      <p id="export-notice" role="status" aria-live="polite" aria-atomic="true"></p>
+      <details class="optional-group json-preview">
+        <summary>Preview event JSON</summary>
+        <label for="generated-json" class="sr-only">Your event file</label>
+        <textarea
+          id="generated-json"
+          class="generated-output"
+          rows="14"
+          readonly
+          spellcheck="false"
+          aria-describedby="output-hint"
+        ></textarea>
+        <p id="output-hint" class="hint">
+          The updated timestamp is set when you download.
+        </p>
+      </details>
     </aside>
   </div>
 </Base>
@@ -542,7 +547,7 @@ import Icon from '../components/Icon.astro';
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 4px;
-    margin-bottom: 0.5rem;
+    margin-bottom: 1.5rem;
   }
   .filename-field {
     display: block;
@@ -609,21 +614,22 @@ import Icon from '../components/Icon.astro';
   }
   .side {
     position: sticky;
-    top: calc(var(--builder-banner-height, 3rem) + 1rem);
+    top: 1.25rem;
     min-width: 0;
-    max-height: calc(100vh - var(--builder-banner-height, 3rem) - 2rem);
+    max-height: calc(100dvh - 2.5rem);
     overflow-y: auto;
     overscroll-behavior: contain;
+    padding: 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
   }
   .mobile-jump {
     display: none;
   }
-  .output-label {
-    margin-top: 0;
-    font-size: 1.5rem;
-  }
   textarea.generated-output {
     min-height: 12rem;
+    margin-top: 0.75rem;
     padding: 1rem;
     font-family: monospace;
     font-size: 0.8rem;
@@ -631,13 +637,18 @@ import Icon from '../components/Icon.astro';
     white-space: pre;
     overflow: auto;
   }
+  .filename-details,
+  .json-preview {
+    margin: 0.75rem 0 0;
+  }
   #preview-panel button:disabled { opacity: .55; cursor: not-allowed; }
 
   .validation-feedback {
-    margin-top: 1rem;
+    margin-top: 0;
   }
   #validation {
-    font-weight: 500;
+    font-weight: 600;
+    margin: 0 0 0.5rem;
   }
   #validation[data-state='valid'] {
     color: var(--good);
