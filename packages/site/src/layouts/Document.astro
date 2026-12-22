@@ -6,10 +6,12 @@ interface Props {
   title: string;
   description?: string;
   headings: { depth: number; slug: string; text: string }[];
+  sourcePath?: string;
 }
 
-const { title, description, headings } = Astro.props;
+const { title, description, headings, sourcePath } = Astro.props;
 const contents = headings.filter((heading) => heading.depth === 2);
+const editUrl = sourcePath ? `https://github.com/nedpals/openajang/edit/master/${sourcePath}` : undefined;
 ---
 <Base title={title} description={description} sidebar>
   <div class="document-layout">
@@ -19,7 +21,14 @@ const contents = headings.filter((heading) => heading.depth === 2);
         {contents.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}
       </ul>
     </nav>
-    <article><slot /></article>
+    <article>
+      <slot />
+      {editUrl && (
+        <p class="edit-on-github">
+          <a href={editUrl}><Icon name="edit" size={15} />Edit this page on GitHub</a>
+        </p>
+      )}
+    </article>
   </div>
 </Base>
 
@@ -45,6 +54,23 @@ const contents = headings.filter((heading) => heading.depth === 2);
   .contents ul { margin: 0; padding-left: 1.25rem; }
   .contents li { margin-bottom: .5rem; }
   article { min-width: 0; }
+  .edit-on-github {
+    margin: 2.25rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    font-size: .875rem;
+  }
+  .edit-on-github a {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .edit-on-github a:hover, .edit-on-github a:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+  }
   article :global(h1) { margin-top: 0; }
   article :global(h2) { margin-top: 2rem; }
   @media (max-width: 900px) {

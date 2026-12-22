@@ -4,4 +4,4 @@ import Document from '../layouts/Document.astro';
 const entry = (await getEntry('docs', 'spec'))!;
 const { Content, headings } = await render(entry);
 ---
-<Document title="OpenAjang specification" headings={headings}><Content /></Document>
+<Document title="OpenAjang specification" headings={headings} sourcePath="SPEC.md"><Content /></Document>
