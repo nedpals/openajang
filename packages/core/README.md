@@ -16,7 +16,7 @@ import { parseJsonStrict, validate } from '@openajang/core';
 const event = validate(parseJsonStrict(json));
 ```
 
-`validateSafe` returns a result instead of throwing. The package also exports the bundled schema and event types. Optional conversions (Schema.org, JSCalendar, and single-event iCalendar via `toICalendar`) and registration helpers are available from `@openajang/core/adapters`. Validation uses the bundled schema and additional checks described in the specification.
+Every OpenAjang document declares `"openajang": "0.1"`; `$schema` is optional for schema tooling. `validateSafe` returns a result instead of throwing. The package also exports the bundled schema, `OPENAJANG_VERSION`, and event types. Optional conversions (Schema.org, JSCalendar, and single-event iCalendar via `toICalendar`) and registration helpers are available from `@openajang/core/adapters`. Validation uses the bundled schema and additional checks described in the specification.
 
 ## Registration display
 
@@ -43,7 +43,7 @@ The policy keeps the publisher's document fields separate from what is safe to s
 `validateSafe` returns `errors` as `{ code, path, message, params? }`, where `path` is a JSON Pointer to the offending value. All problems are collected, and rule checks run on every value the schema accepted.
 
 - Schema problems use the JSON Schema keyword as `code` (`required`, `format`, `type`) and pass the validator's `params` through, such as `{ missingProperty: 'title' }`.
-- Rule checks have stable codes: `end-before-start`, `end-precision-mismatch`, `registration-close-before-open`, `ticket-sales-end-before-start`, `ticket-id-duplicate`, `tag-duplicate`, `history-contains-current-start`, `placeholder-venue`.
+- Strict rule checks have stable codes: `end-before-start`, `end-precision-mismatch`, `registration-close-before-open`, `ticket-sales-end-before-start`, `ticket-id-duplicate`, `tag-duplicate`, `history-contains-current-start`.
 - JSON syntax and unpaired-surrogate failures use `invalid` with an empty path.
 
 Codes are the stable contract and `message` wording may change, so key any user-facing text on `code`.

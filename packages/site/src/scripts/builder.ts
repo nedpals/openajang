@@ -13,6 +13,7 @@ import {
 } from './publisher-path';
 import {
   eventId,
+  OPENAJANG_VERSION,
   parseJsonStrict,
   SCHEMA_ID,
   validateSafe,
@@ -49,6 +50,7 @@ const filenameChoice = document.querySelector<HTMLElement>('#filename-choice')!;
 const filenameWarning = document.querySelector<HTMLElement>('#filename-warning')!;
 const filenameMigration = document.querySelector<HTMLElement>('#filename-migration')!;
 const keepFilename = document.querySelector<HTMLButtonElement>('#keep-filename')!;
+const includeSchemaInput = document.querySelector<HTMLInputElement>('#include-schema')!;
 let preserveFilename = false;
 let pendingFilename: string | null = null;
 let autoPublisherUrl = true;
@@ -61,6 +63,8 @@ const touched = new Set<string>();
 let identity: string;
 let tickets: RecordObject[] = [];
 let ticketsEdited = false;
+let coOrganizers: RecordObject[] = [];
+let coOrganizersEdited = false;
 let savedDraft = "";
 let validationTimer = 0;
 let removedLocations = new Set<string>();
@@ -119,6 +123,7 @@ function syncDate(prefix: string) {
 
 function fresh(): RecordObject {
   return {
+    openajang: OPENAJANG_VERSION,
     $schema: SCHEMA_ID,
     type: 'event',
     id: `urn:uuid:${crypto.randomUUID()}`,
@@ -166,6 +171,16 @@ function set(obj: RecordObject, path: string, value: string) {
 }
 function record(): RecordObject {
   const result = structuredClone(original);
+  if (result.openajang === undefined) result.openajang = OPENAJANG_VERSION;
+  if (includeSchemaInput.checked) {
+    if (!result.$schema) result.$schema = SCHEMA_ID;
+  } else {
+    delete result.$schema;
+  }
+  if (coOrganizersEdited) {
+    if (coOrganizers.length) result.co_organizers = structuredClone(coOrganizers);
+    else delete result.co_organizers;
+  }
   if (ticketsEdited) {
     if (tickets.length) result.tickets = structuredClone(tickets);
     else delete result.tickets;
@@ -192,9 +207,13 @@ function load(value: RecordObject) {
   touched.clear();
   history = (value.previous_starts_at || []).map(historyItem);
   renderHistory();
+  coOrganizers = structuredClone(value.co_organizers || []);
+  coOrganizersEdited = false;
+  renderCoOrganizers();
   tickets = structuredClone(value.tickets || []);
   ticketsEdited = false;
   renderTickets();
+  includeSchemaInput.checked = typeof value.$schema === 'string' && value.$schema.length > 0;
   identity = typeof value.url === 'string' ? eventId(value as OpenAjangEvent) : '';
   for (const input of inputs) {
     const v = get(value, input.name);
@@ -304,6 +323,7 @@ function refresh() {
     ...inputs,
     ...dateFields.flatMap((prefix) => ['date', 'time', 'offset'].map(suffix => dateElement(prefix, suffix))),
     ...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('#history-list input, #history-list select'),
+    ...document.querySelectorAll<HTMLInputElement>('#co-organizer-list input'),
     ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('#ticket-list input, #ticket-list textarea, #ticket-list select'),
   ]) {
     input.removeAttribute('aria-invalid');
@@ -367,6 +387,7 @@ function refresh() {
     const missing = error.message.match(/required property '([^']+)'/);
     if (missing) path = [path, missing[1]].filter(Boolean).join('.');
     const historyPath = /^previous_starts_at\.(\d+)/.exec(path);
+    const coOrganizerPath = /^co_organizers\.(\d+)\.(.+)$/.exec(path);
     const ticketPath = /^tickets\.(\d+)\.(.+)$/.exec(path);
     const temporalPrefix = path === 'starts_at' ? 'start' : path === 'ends_at' ? 'end' : path === 'registration.opens_at' ? 'registration-opens' : path === 'registration.closes_at' ? 'registration-closes' : historyPath ? `history-${historyPath[1]}` : null;
     const temporalControl = dateErrorControls.get(path) || 'date';
@@ -379,11 +400,15 @@ function refresh() {
         ? dateElement('start', 'date')
         : path === 'ends_at'
           ? dateElement('end', 'date')
-          : ticketPath
+          : coOrganizerPath
             ? document.querySelector<HTMLInputElement>(
-                `#ticket-${ticketPath[1]}-${ticketPath[2].replaceAll('.', '-')}`,
+                `#co-organizer-${coOrganizerPath[1]}-${coOrganizerPath[2].replaceAll('.', '-')}`,
               )
-            : inputs.find((i) => i.name === path);
+            : ticketPath
+              ? document.querySelector<HTMLInputElement>(
+                  `#ticket-${ticketPath[1]}-${ticketPath[2].replaceAll('.', '-')}`,
+                )
+              : inputs.find((i) => i.name === path);
     const friendly =
       error.code === 'required'
         ? 'This field is required.'
@@ -451,6 +476,7 @@ function same(a: RecordObject, b: RecordObject) {
 function draftState() {
   return {
     original, identity, edited: [...edited], removedLocations: [...removedLocations], tickets, ticketsEdited,
+    coOrganizers, coOrganizersEdited, includeSchema: includeSchemaInput.checked,
     publishing: { base: publisherInput.value, filename: filenameInput.value, customFilename, committedFilename,
       auto: autoPublisherUrl, lastUrl: lastPublisherUrl, preserveFilename, pendingFilename },
     values: Object.fromEntries(inputs.map((input) => [input.name, input.value])),
@@ -479,9 +505,13 @@ function applyDraft(state: RecordObject) {
   identity = state.identity;
   edited = new Set(state.edited);
   removedLocations = new Set(state.removedLocations);
+  coOrganizers = structuredClone(state.coOrganizers || []);
+  coOrganizersEdited = state.coOrganizersEdited ?? false;
+  includeSchemaInput.checked = state.includeSchema ?? (typeof state.original.$schema === 'string' && state.original.$schema.length > 0);
   tickets = structuredClone(state.tickets);
   ticketsEdited = state.ticketsEdited;
   for (const input of inputs) input.value = state.values[input.name];
+  renderCoOrganizers();
   renderTickets();
   history = state.history ? structuredClone(state.history) : (state.values.previous_starts_at || '').split('\n').filter(Boolean).map(historyItem);
   renderHistory();
@@ -553,6 +583,7 @@ function exportRecord(): RecordObject | null {
   original = structuredClone(event);
   edited.clear();
   removedLocations.clear();
+  coOrganizersEdited = false;
   ticketsEdited = false;
   generatedJson.value = JSON.stringify(event, null, 2);
   savedDraft = draftSnapshot();
@@ -608,6 +639,66 @@ document.querySelector('#add-history')!.addEventListener('click', () => {
   history.push(historyItem('')); renderHistory(); syncDate(`history-${history.length - 1}`); refresh();
   dateElement(`history-${history.length - 1}`, 'date').focus();
 });
+function renderCoOrganizers() {
+  const list = document.querySelector<HTMLElement>('#co-organizer-list')!;
+  list.replaceChildren();
+  coOrganizers.forEach((party, index) => {
+    const group = document.createElement('fieldset');
+    group.className = 'co-organizer-editor';
+    const heading = document.createElement('legend');
+    heading.textContent = `Co-organizer ${index + 1}`;
+    group.append(heading);
+    const fields: [string, string, string][] = [
+      ['name', 'Name (required)', 'text'],
+      ['url', 'URL', 'url'],
+      ['email', 'Email', 'email'],
+      ['phone', 'Phone', 'tel'],
+    ];
+    for (const [path, title, type] of fields) {
+      const label = document.createElement('label');
+      label.textContent = title;
+      const control = document.createElement('input');
+      control.type = type;
+      if (path === 'name') control.required = true;
+      control.value = String(get(party, path) ?? '');
+      control.id = `co-organizer-${index}-${path}`;
+      control.addEventListener('input', () => {
+        set(party, path, control.value);
+        coOrganizersEdited = true;
+        refresh();
+      });
+      control.addEventListener('change', () => {
+        set(party, path, control.value);
+        coOrganizersEdited = true;
+        refresh();
+      });
+      label.append(control);
+      group.append(label);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.textContent = 'Remove co-organizer';
+    remove.addEventListener('click', () => {
+      if (!confirm(`Remove co-organizer ${party.name || index + 1}?`)) return;
+      coOrganizers.splice(index, 1);
+      coOrganizersEdited = true;
+      renderCoOrganizers();
+      refresh();
+      (document.querySelector<HTMLElement>(`#co-organizer-${Math.min(index, coOrganizers.length - 1)}-name`) || document.querySelector<HTMLElement>('#add-co-organizer'))?.focus();
+    });
+    group.append(remove);
+    list.append(group);
+  });
+}
+document.querySelector('#add-co-organizer')!.addEventListener('click', () => {
+  coOrganizers.push({ name: '' });
+  coOrganizersEdited = true;
+  renderCoOrganizers();
+  refresh();
+  document.querySelector<HTMLElement>(`#co-organizer-${coOrganizers.length - 1}-name`)?.focus();
+});
+includeSchemaInput.addEventListener('change', () => refresh());
 function renderTickets() {
   const list = document.querySelector<HTMLElement>('#ticket-list')!;
   list.replaceChildren();

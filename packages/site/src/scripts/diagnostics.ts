@@ -22,6 +22,7 @@ export function normalizeDiagnostics(errors: Diagnostic[], value: unknown): Diag
   const normalized: Diagnostic[] = [];
   for (const error of errors) {
     if (error.code === 'if') continue;
+    if (error.path === '/location/virtual' && error.code === 'anyOf') continue;
     const missingProperty = error.code === 'required' ? error.params?.missingProperty : undefined;
     const missing = typeof missingProperty === 'string' ? missingProperty : undefined;
     const path = missing ? `${error.path}/${missing}` : error.path;
@@ -37,7 +38,8 @@ export function normalizeDiagnostics(errors: Diagnostic[], value: unknown): Diag
         (location.type === 'physical' && path.startsWith('/location/virtual/'))) continue;
     if (missing) {
       if (path === '/location/physical') normalized.push(authoring('/location/physical/name', 'Enter a venue name, or choose “To be announced” for the venue status.'));
-      else if (path === '/location/virtual') normalized.push(authoring('/location/virtual/url', 'Enter the online event URL.'));
+      else if (path === '/location/virtual') normalized.push(authoring('/location/virtual/url', 'Enter an online event URL or joining instructions, or choose “To be announced” for the online status.'));
+      else if (path === '/location/virtual/url' || path === '/location/virtual/instructions') normalized.push(authoring('/location/virtual/url', 'Enter an online event URL or joining instructions, or choose “To be announced” for the online status.'));
       else if (path === '/registration/required') normalized.push(authoring(path, 'Choose whether registration is required when adding registration details.'));
       else if (/\/price\/(amount|currency)$/.test(path)) normalized.push(authoring(path, 'Price needs both an amount and a currency code.'));
       else normalized.push(authoring(path, path === '/previous_starts_at' ? 'Add at least one earlier start for a rescheduled event.' : 'This field is required.'));

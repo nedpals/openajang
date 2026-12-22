@@ -37,15 +37,19 @@ If you prefer a text editor (or are generating the file from a script), create a
 
 | Field | What to put there |
 | --- | --- |
-| `$schema` | Exactly `https://openajang.nedpals.xyz/schema/0.1/event.json`. |
+| `openajang` | Always `"0.1"`. Identifies the contract version your file follows. |
 | `type` | Always `"event"`. |
 | `url` | The public webpage where people read about the event. |
 | `title` | The event name. |
 | `status` | `"scheduled"` for a new event. |
-| `starts_at` | Date and time with UTC offset (such as `2026-11-14T18:00:00+08:00`), or a calendar date (`2026-11-14`) if hours are not set yet. |
+| `starts_at` | Date and time with UTC offset (such as `2026-11-14T18:00:00+08:00`, up to 6 fractional digits), or a calendar date (`2026-11-14`) if hours are not set yet. |
 | `location` | Attendance mode (`physical`, `virtual`, or `hybrid`) plus the matching venue or online details. |
-| `organizer` | An object with at least a `name`. |
+| `organizer` | Primary host object with at least a `name`. Add optional `co_organizers` for co-hosts. |
 | `updated_at` | The UTC date and time of your last real change to the event information. |
+
+You can also add optional `"$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json"` for editor autocomplete and validation hints. Validators pick the contract from `openajang` and do not fetch `$schema` at runtime.
+
+For date-only events, include `time_zone` so apps classify past dates accurately near day boundaries. For online and hybrid events, `location.virtual` accepts an optional `status` (`confirmed`, `tentative`, or `to_be_announced`); `url` is optional when `status` is `to_be_announced` or when `instructions` explains how attendees get access.
 
 Most organizers also include `registration` with their existing form or ticket URL. OpenAjang links to that URL and never submits registrations or checks form responses. If you omit `registration`, apps treat registration details as unpublished (never as "no registration needed").
 
@@ -63,7 +67,7 @@ Replace every value below with your own details, then paste the result into the 
 
 ```json
 {
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "urn:uuid:3f6b2c1e-8d4a-4f7b-9c2e-5a1d7e0b4c93",
   "url": "https://example.org/events/build-night-november",
@@ -202,10 +206,12 @@ An app imports your JSON URL cleanly, yet rejects your event page URL.
 Paths like `/registration/url` point to the `url` field inside `registration`. Common fixes:
 
 - Remove any optional field holding `null` or `""`.
-- Copy `$schema` verbatim: `https://openajang.nedpals.xyz/schema/0.1/event.json`.
-- Add seconds and a UTC offset to timed values (`2026-11-14T18:00:00+08:00`, never `2026-11-14T18:00`).
+- Add `"openajang": "0.1"` if it is missing or uses another version.
+- Keep optional `$schema` as a valid absolute HTTP(S) URL, or remove it if you do not need editor hints.
+- Add seconds and a UTC offset to timed values (`2026-11-14T18:00:00+08:00`, never `2026-11-14T18:00`), with at most 6 fractional digits.
 - Match precision between `starts_at` and `ends_at`: both date-only, or both timed with `ends_at` after `starts_at`.
 - Replace `"TBA"` venue names with `"status": "to_be_announced"` and omit `name`. Write `address.country` as two uppercase letters (such as `PH`).
+- In `location.virtual`, include `url` or `instructions`, or set `"status": "to_be_announced"`.
 
 ### Redirects
 

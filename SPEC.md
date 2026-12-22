@@ -62,7 +62,7 @@ Announcements with no known date, an undecided attendance mode, or a generic dra
 state are outside this version. Use of extensions does not create those states.
 
 The format still supports the uncertainty it represents directly: date-only values
-with unpublished clock times, an unannounced physical venue, a postponed event
+with unpublished clock times, an unannounced physical or virtual venue, a postponed event
 that retains its last scheduled start, a multi-day date envelope, a precision
 refinement that adds clock times without turning into a reschedule, and new
 editions with distinct Event IDs and an optional `series`. These describe how
@@ -134,13 +134,14 @@ expand structured schedules as part of this contract.
 
 Documents MUST be served as `application/vnd.openajang+json` or
 `application/json`; parameters such as `charset=utf-8` are allowed. The vendor
-media type is provisional and unregistered. The schema URL identifies the version.
+media type is provisional and unregistered. The `openajang` property identifies
+the contract version.
 
 ### 3.1 Minimal example
 
 ```json
 {
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "url": "https://example.org/events/build-night-2026",
   "title": "Community Build Night",
@@ -160,6 +161,10 @@ media type is provisional and unregistered. The schema URL identifies the versio
 }
 ```
 
+Publishers may also add `"$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json"`
+for editor autocomplete and validation hints; it is optional. Validators select
+the contract from `"openajang"` and do not fetch `$schema`.
+
 The Google Forms URL above is a placeholder. The JSON points to the form;
 OpenAjang does not submit registrations or inspect form responses. A saved local
 file can be previewed, but URL import requires public hosting. Static hosting is
@@ -170,7 +175,8 @@ sufficient if it serves the accepted media type. Raw repository URLs that serve
 
 | Property | Type | Requirement / meaning |
 | --- | --- | --- |
-| `$schema` | HTTPS URL | Required, exact schema identifier below. |
+| `openajang` | string | Required, `"0.1"`. Identifies the contract version. |
+| `$schema` | HTTP(S) URL | Optional editor and tooling metadata; validators use `openajang`. |
 | `type` | string | Required, `event`. |
 | `id` | absolute URI | Optional stable occurrence identifier. |
 | `url` | URL | Required canonical human-facing event page. |
@@ -182,10 +188,11 @@ sufficient if it serves the accepted media type. Raw repository URLs that serve
 | `status_note` | text | Optional explanation. |
 | `starts_at` | date or date-time | Required, section 4. |
 | `ends_at` | same form as start | Optional, section 4. |
-| `time_zone` | IANA zone | Optional civil-time context, not a replacement for the offset. |
+| `time_zone` | IANA zone | Optional civil-time context (SHOULD be set for date-only events), not a replacement for the offset. |
 | `previous_starts_at` | array of dates/date-times | Required and nonempty when rescheduled. |
 | `location` | object | Required, section 6. |
-| `organizer` | party | Required, section 6. |
+| `organizer` | party | Required primary host, section 6. |
+| `co_organizers` | array of parties | Optional nonempty list of co-hosts, section 6. |
 | `publisher` | party | Optional publishing-party assertion. |
 | `registration` | object | Optional, section 7. |
 | `tickets` | array | Optional admission options, section 7. |
@@ -200,15 +207,15 @@ sufficient if it serves the accepted media type. Raw repository URLs that serve
 
 ### 4.1 Timed events
 
-Date-times MUST use the RFC 3339 form `YYYY-MM-DDTHH:MM:SS[.fraction](Z|±HH:MM)`.
-This contract requires uppercase `T` and `Z`, seconds from `00` through `59`, and a known
-offset; leap-second `:60` and unknown-offset `-00:00` are outside this profile.
-Calendar dates and clock components MUST be real. An offset-bearing value defines
-an authoritative instant. Consumers MUST NOT silently reinterpret it using a
-civil timezone. `ends_at`, if present, MUST represent a later instant.
-Fractions are compared exactly at their full published precision; implementations MUST NOT round or
-truncate fractional seconds when checking ordering or equality (for example, to
-fixed decimal context precision or microseconds).
+Date-times MUST use the RFC 3339 form `YYYY-MM-DDTHH:MM:SS[.ffffff](Z|±HH:MM)`
+with 0 to 6 fractional digits. Values with more than 6 fractional digits are
+invalid. This contract requires uppercase `T` and `Z`, seconds from `00` through
+`59`, and a known offset; leap-second `:60` and unknown-offset `-00:00` are
+outside this profile. Calendar dates and clock components MUST be real. An
+offset-bearing value defines an authoritative instant. Consumers MUST NOT
+silently reinterpret it using a civil timezone. `ends_at`, if present, MUST
+represent a later instant. Comparisons remain exact at up to microsecond
+precision without rounding or truncation.
 
 An optional `time_zone` MUST name an IANA Time Zone Database zone. Publishers
 SHOULD ensure that local components and offsets agree with that zone at publication.
@@ -223,9 +230,10 @@ A full-date value MUST be a real `YYYY-MM-DD` calendar date. If `starts_at` is a
 full-date, `ends_at` MUST also be a full-date when present; it is the **inclusive**
 last calendar date and MUST be on or after the start. Without an end, only the
 start date is described. Dates do not imply midnight, all-day attendance, continuous
-occupancy, or activity every day. Consumers SHOULD say that exact hours are not
-published. `time_zone` may provide location context but does not turn dates into
-instants. Mixed start/end precision is invalid.
+occupancy, or activity every day. Consumers SHOULD say that exact hours are not published. Publishers SHOULD
+include `time_zone` on date-only events so consumers classify past dates
+accurately near day boundaries. `time_zone` provides location context and does
+not turn dates into instants. Mixed start/end precision is invalid.
 
 This contract defers explicit all-day occupancy, weekly hours, exceptions, and
 recurrence. An exhibition may publish its date envelope and describe visiting
@@ -309,12 +317,13 @@ Intentional removal SHOULD return `410 Gone`; `404` means currently unavailable.
 
 ### 6.1 Party objects
 
-`organizer`, `publisher`, and ticket `seller` share: required `name`; optional
-absolute URI `id`, URL `url`, and public contact strings `email`, `phone`. Email
-MUST be a syntactically valid public mailbox address. No particular phone format
-is required. These fields MUST NOT contain private information without permission.
-A single joint-organizer public party may be named; multiple organizer entities
-are deferred rather than introducing alternate core shapes.
+`organizer`, entries in `co_organizers`, `publisher`, and ticket `seller` share:
+required `name`; optional absolute URI `id`, URL `url`, and public contact
+strings `email`, `phone`. Email MUST be a syntactically valid public mailbox
+address. No particular phone format is required. These fields MUST NOT contain
+private information without permission. Use `organizer` for the primary host and
+optional `co_organizers` (a nonempty array of party objects) for co-hosted
+events, keeping the primary host separate from co-hosts.
 
 ### 6.2 Location
 
@@ -327,7 +336,7 @@ hybrid requires both.
 | Field | Requirement / meaning |
 | --- | --- |
 | `status` | Optional `confirmed` (default), `tentative`, `to_be_announced`. |
-| `name` | Required unless status is `to_be_announced`; no `TBA` placeholders. |
+| `name` | Required unless status is `to_be_announced`. Publishers SHOULD NOT use English placeholders such as `TBA`, `TBD`, or `To be announced`; use `status: "to_be_announced"` instead. |
 | `id`, `url` | Optional absolute place URI and public place URL. |
 | `address` | Optional text fields `street`, `locality`, `region`, `postal_code`, and `country`. |
 | `coordinates` | Optional numeric `latitude` [-90,90] and `longitude` [-180,180], both required together. |
@@ -335,12 +344,26 @@ hybrid requires both.
 
 When supplied, `address.country` MUST be an uppercase ISO 3166-1 alpha-2 code.
 A known city/country can accompany an unannounced venue. A tentative named venue
-MUST be marked tentative. Omitted physical status means confirmed.
+MUST be marked tentative. Omitted physical status means confirmed. Validators
+SHOULD treat an English placeholder in `physical.name` (such as `TBA`, `TBD`, or
+`To be announced`) as a publisher-quality warning rather than a hard failure.
 
-`virtual` requires a public URL `url`; optional `platform` and `instructions`
-are plain text. The URL may be a safe access-information page. Private join tokens,
-passwords, and personalized links MUST NOT be published. A recording alone does
-not make an event virtual or hybrid.
+`virtual` properties:
+
+| Field | Requirement / meaning |
+| --- | --- |
+| `status` | Optional `confirmed` (default), `tentative`, `to_be_announced`. |
+| `url` | Optional public URL (such as an access-information page). |
+| `platform` | Optional plain-text platform name. |
+| `instructions` | Optional plain-text access details and attendance limitations. |
+
+When `virtual.status` is `to_be_announced`, `url` and `instructions` are both
+optional. When `virtual.status` is `confirmed` (including omitted) or
+`tentative`, at least one of `url` or `instructions` is REQUIRED. This allows
+publishers to explain that the join link is sent after registration without
+duplicating `url` or `registration.url`. Private join tokens, passwords, and
+personalized links MUST NOT be published. A recording alone does not make an
+event virtual or hybrid.
 
 ### 6.3 Other fields
 
@@ -521,25 +544,33 @@ rather than reuse the old one. Profiles are optional. A publisher, validator, or
 consumer is conforming without supporting any profile, and a consumer MUST NOT fetch
 a profile schema from a document.
 
-The immutable schema identifier for this contract is:
+The required top-level `openajang` property identifies the contract version.
+For this contract, its value is `"0.1"`.
+
+The optional `$schema` property is editor and tooling metadata. If present, it
+MUST be a valid absolute HTTP(S) URL. Implementations validate against the
+contract identified by `openajang` using a bundled or cached schema, and MUST
+NOT fetch remote schemas at runtime.
+
+The public immutable schema URL for this contract is:
 
 `https://openajang.nedpals.xyz/schema/0.1/event.json`
 
 The release includes `schema/0.1/event.json`. Publish those exact bytes at that
 URL before claiming the public endpoint supports this contract. This package does
 not deploy it. Once published, a schema identifier MUST NOT be reused for an
-incompatible contract. Unknown schema identifiers MUST NOT be silently treated as
-supported; an implementation must explicitly support their contract.
-Bundle/cache known schemas; do not fetch arbitrary instance-supplied schemas or
-remote references during validation. Temporary schema unavailability does not
-invalidate a document checkable against a bundled known copy.
+incompatible contract. Unknown `openajang` versions MUST NOT be silently treated
+as supported; an implementation must explicitly support their contract. Temporary
+unavailability of the public schema URL does not invalidate a document checkable
+against a bundled copy.
 
 Conformance capabilities are separate:
 
 - **Parser:** UTF-8 JSON decoding with duplicate-name and Unicode checks.
-- **Document validator:** schema plus real date/time parsing, ordering, URI/URL
-  rules, identifier uniqueness, tag case folding, timezone identifiers, currency
-  and country codes, BCP 47 syntax, and rescheduling history comparisons.
+- **Document validator:** strict validation against the bundled contract for
+  `openajang` (schema plus real date/time parsing, ordering, URI/URL rules,
+  identifier uniqueness, tag case folding, timezone identifiers, currency and
+  country codes, BCP 47 syntax, and rescheduling history comparisons).
 - **Basic Publisher:** stable hosted document, lifecycle and timestamp discipline.
 - **Discoverable Publisher:** Basic Publisher plus HTML head link.
 - **URL Resolver:** discovery, relationship checks, limits, and retrieval security.

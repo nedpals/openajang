@@ -9,21 +9,28 @@ OpenAjang `0.1` and the optional [Atom feed profile](/feeds/) are working drafts
 
 ## How a version is identified
 
-Every event document declares its contract in the required `$schema` property ([spec §3.2](/spec/#32-core-properties)). For `0.1`, the value is exact:
+Every event document declares its contract in the required `openajang` property ([spec §3.2](/spec/#32-core-properties)). For `0.1`, the value is exact:
 
 ```jsonc
 // Fragment: required in every 0.1 document
+"openajang": "0.1"
+```
+
+The optional `$schema` property is editor and tooling metadata. If present, it must be a valid absolute HTTP(S) URL:
+
+```jsonc
+// Fragment: optional editor metadata
 "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json"
 ```
 
-The schema URL identifies the version ([spec §3](/spec/#3-document-and-authoring-rules)). The HTTP media type does not.
+The `openajang` property identifies the contract version ([spec §3](/spec/#3-document-and-authoring-rules)). The HTTP media type does not. Validators select the bundled contract from `openajang` and do not fetch `$schema` at runtime.
 
 ## Schema guarantees
 
 These rules come from [spec §9](/spec/#9-extensions-versions-and-conformance):
 
 - The `0.1` schema URL is immutable. Once published, a schema identifier must not be reused for an incompatible contract.
-- Implementations must not silently treat unknown schema identifiers as supported. Support a contract explicitly before accepting documents that name it.
+- Implementations must not silently treat unknown `openajang` versions as supported. Support a contract explicitly before accepting documents that name it.
 - Bundle or cache the schemas you support. Never fetch arbitrary schemas or remote references supplied by a document during validation. Temporary unavailability of the public schema URL does not invalidate a document checked against a bundled copy.
 
 ## Media type
@@ -34,10 +41,10 @@ Serve event documents as `application/vnd.openajang+json` or `application/json` 
 
 An incompatible contract requires a new schema URL:
 
-1. Assign the schema a new `$id`.
-2. Update the `$schema` constant that documents must carry to match.
+1. Change the required `openajang` version value.
+2. Assign the schema a new `$id`.
 3. Update the version declaration in the specification.
-4. Update the schema URL in documentation examples and event fixtures.
+4. Update the `openajang` version and optional schema URL in documentation examples and event fixtures.
 
 Previously published schema contracts stay available at their original public URLs, and repository tags or release archives preserve historical snapshots.
 
@@ -59,15 +66,15 @@ npm install @openajang/core@next @openajang/resolver@next
 
 ## For publishers
 
-- Copy the exact `$schema` URL for the contract you target ([spec §3.2](/spec/#32-core-properties)).
+- Set `"openajang": "0.1"` in every `0.1` document ([spec §3.2](/spec/#32-core-properties)). If you include `$schema` for editor hints, use the exact `0.1` schema URL.
 - Serve documents as `application/vnd.openajang+json` or `application/json` ([spec §3](/spec/#3-document-and-authoring-rules)).
-- If a newer contract appears and you decide to adopt it, republish your documents with the new `$schema` URL. Documents you leave on `0.1` keep pointing at the `0.1` schema, which remains available at its URL.
+- If a newer contract appears and you decide to adopt it, republish your documents with the new `openajang` version. Documents you leave on `0.1` keep `"0.1"`, and the `0.1` schema remains available at its URL.
 
 ## For consumers
 
-- Maintain an explicit list of supported `$schema` URLs. Today that list contains the `0.1` schema URL.
-- Reject or report any document naming a schema URL outside that list. Do not assume an unknown version is close enough to `0.1` ([spec §9](/spec/#9-extensions-versions-and-conformance)).
-- Validate against bundled or cached copies of known schemas. Do not fetch schema URLs from untrusted documents ([spec §9](/spec/#9-extensions-versions-and-conformance)).
+- Maintain an explicit list of supported `openajang` versions. Today that list contains `"0.1"`.
+- Check `openajang` against that list. Reject or report any document naming a version outside that list. Do not assume an unknown version is close enough to `0.1` ([spec §9](/spec/#9-extensions-versions-and-conformance)).
+- Validate against bundled or cached copies of known schemas. Do not fetch `$schema` or arbitrary schemas from untrusted documents ([spec §9](/spec/#9-extensions-versions-and-conformance)).
 
 ## Next
 

@@ -59,3 +59,19 @@ test('draft preserves committed publication paths and validates them', () => {
   s.publishing.committedFilename = null;
   assert.deepEqual(decodeDraft(JSON.parse(encodeDraft(s, names)), names), s);
 });
+test('draft preserves optional co-organizers and schema toggle while staying backward compatible', () => {
+  const s: any = state();
+  s.coOrganizers = [{ name: 'Partner Org', url: 'https://partner.example.org/' }];
+  s.coOrganizersEdited = true;
+  s.includeSchema = false;
+  assert.deepEqual(decodeDraft(JSON.parse(encodeDraft(s, names)), names), s);
+  s.coOrganizersEdited = 'yes';
+  assert.throws(() => encodeDraft(s, names), /Invalid/);
+  s.coOrganizersEdited = true;
+  s.includeSchema = 'no';
+  assert.throws(() => encodeDraft(s, names), /Invalid/);
+  delete s.coOrganizers;
+  delete s.coOrganizersEdited;
+  delete s.includeSchema;
+  assert.deepEqual(decodeDraft(JSON.parse(encodeDraft(s, names)), names), s);
+});

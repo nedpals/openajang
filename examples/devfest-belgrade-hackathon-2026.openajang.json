@@ -1,5 +1,6 @@
 {
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "https://gdg.community.dev/events/details/google-gdg-belgrade-presents-devfest-2026-hackathon/",
   "url": "https://gdg.community.dev/events/details/google-gdg-belgrade-presents-devfest-2026-hackathon/",

@@ -26,7 +26,7 @@ Publish each monthly meetup as its own file at its own URL, and share the same `
 
 ```json
 {
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "url": "https://example.org/riverside-python/meetups/2027-01",
   "title": "Riverside Python Meetup: January 2027",
@@ -119,7 +119,7 @@ Publish one overall file whose `starts_at` and `ends_at` bracket the whole editi
 
 ```json
 {
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "https://example.org/conf/2027",
   "url": "https://example.org/conf/",
@@ -182,7 +182,7 @@ If hours vary by weekday or you want to publish dates before finalizing times, u
 
 ```json
 {
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "urn:uuid:53c9f145-559a-4543-8e30-dc578f015360",
   "url": "https://example.org/museum/exhibitions/river-maps",

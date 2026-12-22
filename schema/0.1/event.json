@@ -5,7 +5,10 @@
   "type": "object",
   "properties": {
     "$schema": {
-      "const": "https://openajang.nedpals.xyz/schema/0.1/event.json"
+      "$ref": "#/$defs/url"
+    },
+    "openajang": {
+      "const": "0.1"
     },
     "type": {
       "const": "event"
@@ -66,6 +69,13 @@
     "organizer": {
       "$ref": "#/$defs/party"
     },
+    "co_organizers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/party"
+      },
+      "minItems": 1
+    },
     "publisher": {
       "$ref": "#/$defs/party"
     },
@@ -112,7 +122,7 @@
     }
   },
   "required": [
-    "$schema",
+    "openajang",
     "type",
     "url",
     "title",
@@ -276,6 +286,14 @@
     "virtual": {
       "type": "object",
       "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "tentative",
+            "to_be_announced"
+          ]
+        },
         "url": {
           "$ref": "#/$defs/url"
         },
@@ -286,10 +304,37 @@
           "$ref": "#/$defs/text"
         }
       },
-      "required": [
-        "url"
-      ],
-      "additionalProperties": true
+      "required": [],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "to_be_announced"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {},
+          "else": {
+            "anyOf": [
+              {
+                "required": [
+                  "url"
+                ]
+              },
+              {
+                "required": [
+                  "instructions"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     "location": {
       "type": "object",

@@ -13,11 +13,15 @@ export function decodeDraft(value: unknown, names: string[]) {
   const s = value.state;
   if (!safeTree(s) || !object(s.original) ||
     (s.original.tickets !== undefined && (!Array.isArray(s.original.tickets) || !s.original.tickets.every(object))) ||
+    (s.original.co_organizers !== undefined && (!Array.isArray(s.original.co_organizers) || !s.original.co_organizers.every(object))) ||
     (s.original.previous_starts_at !== undefined && !strings(s.original.previous_starts_at)) ||
     ['starts_at', 'ends_at', 'url'].some(k => s.original[k] !== undefined && typeof s.original[k] !== 'string') ||
     typeof s.identity !== 'string' || !strings(s.edited) || s.edited.some((n: string) => !names.includes(n)) ||
     !strings(s.removedLocations) || s.removedLocations.some((n: string) => !['physical', 'virtual'].includes(n)) ||
     !Array.isArray(s.tickets) || !s.tickets.every(object) || typeof s.ticketsEdited !== 'boolean' ||
+    (s.coOrganizers !== undefined && (!Array.isArray(s.coOrganizers) || !s.coOrganizers.every(object))) ||
+    (s.coOrganizersEdited !== undefined && typeof s.coOrganizersEdited !== 'boolean') ||
+    (s.includeSchema !== undefined && typeof s.includeSchema !== 'boolean') ||
     (s.publishing !== undefined && (!object(s.publishing) ||
       typeof s.publishing.base !== 'string' || typeof s.publishing.filename !== 'string' ||
       !(s.publishing.customFilename === null || typeof s.publishing.customFilename === 'string') ||

@@ -1,5 +1,6 @@
 {
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "https://community.example.org/events/hack-day-2026-12",
   "url": "https://community.example.org/events/hack-day-2026-12",

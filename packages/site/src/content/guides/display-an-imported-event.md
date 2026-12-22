@@ -207,9 +207,24 @@ What not to do:
 - Do not put a placeholder such as "TBA" or "Venue TBD" in the venue name slot. Publishers are forbidden from writing placeholders into `name`, and your UI should not add one back.
 - As a display recommendation, avoid geocoding the city and presenting the result as the venue's location. City and country context give no venue coordinates.
 
+## Organizers and co-organizers
+
+`organizer` is the primary host. When `co_organizers` is present, show the primary host first and list co-organizers separately so viewers can tell them apart ([Spec §6.1](/spec/#61-party-objects)):
+
+```jsonc
+{
+  "organizer": { "name": "Example Community" },
+  "co_organizers": [
+    { "name": "Partner User Group", "url": "https://partner.example.org/" }
+  ]
+}
+```
+
+Do not merge `co_organizers` into one indistinguishable string when your layout can label them, and do not invent roles such as "sponsor" or "venue host" that the document does not state.
+
 ## Hybrid and virtual events
 
-The document sets `location.type` to `virtual` or `hybrid`. A virtual location has a public `url` and optional `platform` and `instructions`; a hybrid location has both a physical and a virtual part ([Spec §6.2](/spec/#62-location)):
+The document sets `location.type` to `virtual` or `hybrid`. A virtual location has optional `status` (`confirmed`, `tentative`, or `to_be_announced`), `url`, `platform`, and `instructions`; a hybrid location has both a physical and a virtual part ([Spec §6.2](/spec/#62-location)):
 
 ```jsonc
 {
@@ -220,15 +235,20 @@ The document sets `location.type` to `virtual` or `hybrid`. A virtual location h
       "instructions": "In-person attendance on 14 November only."
     },
     "virtual": {
-      "url": "https://example.org/events/devday/online",
+      "status": "tentative",
       "platform": "Livestream",
-      "instructions": "Sessions on 14 and 15 November are streamed."
+      "instructions": "Stream link is emailed after registration. Sessions on 14 and 15 November are streamed."
     }
   }
 }
 ```
 
-Show both parts, each with its `instructions` text. The virtual `url` often points to an access-information page instead of a direct meeting link; use a neutral label such as "Online access details" rather than "Join now".
+Show both parts, each with its `instructions` text.
+
+- When `virtual.status` is `tentative`, label the online venue as tentative, for example "Livestream (tentative)".
+- When `virtual.status` is `to_be_announced`, show "Online details to be announced" (plus `platform` or `instructions` if present).
+- When `virtual.url` is absent and `instructions` explains how to attend (for example, a link sent after sign-up), show `platform` and `instructions` without rendering a broken link or saying "to be announced".
+- When `virtual.url` is present, it often points to an access-information page instead of a direct meeting link; use a neutral label such as "Online access details" rather than "Join now".
 
 What not to do:
 

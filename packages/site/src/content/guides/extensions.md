@@ -23,7 +23,7 @@ Here is a complete document with one third-party extension. The core fields alre
 
 ```json
 {
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "url": "https://example.org/events/open-source-talks",
   "title": "Open Source Talks",

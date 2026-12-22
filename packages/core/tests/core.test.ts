@@ -10,12 +10,19 @@ import {
   validateSafe,
   parseJsonStrict,
   eventId,
+  OPENAJANG_VERSION,
   SCHEMA_ID,
   EVENT_SCHEMA,
   OpenAjangValidationError
 } from '../dist/index.js';
 
-import { eventActionPolicy, registrationAction, toSchemaOrg, toJSCalendar, toICalendar } from '../dist/adapters.js';
+import {
+  eventActionPolicy,
+  registrationAction,
+  toSchemaOrg,
+  toJSCalendar,
+  toICalendar
+} from '../dist/adapters.js';
 import ICAL from 'ical.js';
 
 // Internal helpers for deep unit tests
@@ -51,6 +58,7 @@ test('tag uniqueness uses Unicode case folding', () => {
 
 function baseline() {
   return {
+    openajang: OPENAJANG_VERSION,
     $schema: SCHEMA_ID,
     type: 'event',
     id: 'urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87',
@@ -103,7 +111,7 @@ test('unknown properties ignored at all levels', () => {
 
 test('required fields validation', () => {
   const required = [
-    '$schema',
+    'openajang',
     'type',
     'url',
     'title',
@@ -118,15 +126,22 @@ test('required fields validation', () => {
     delete d[field];
     assert.throws(() => validate(d), OpenAjangValidationError);
   }
+
+  // $schema is optional as long as openajang is present.
+  const withoutSchema: any = baseline();
+  delete withoutSchema.$schema;
+  assert.doesNotThrow(() => validate(withoutSchema));
 });
 
 test('invalid scalar values rejected', () => {
   const cases: Array<[string, any]> = [
+    ['openajang', '0.2'],
     ['title', ' '],
     ['title', null],
     ['type', 'Event'],
     ['status', 'sold_out'],
-    ['$schema', 'https://example.org/schema/other.json'],
+    ['$schema', 'not-a-url'],
+    ['$schema', 'ftp://example.org/schema/other.json'],
     ['url', 'ftp://example.org/a'],
     ['url', 'https://user:secret@example.org/a'],
     ['url', 'https://example.org:99999/a'],
@@ -254,27 +269,30 @@ test('rescheduled history precision and validation', () => {
   assert.throws(() => validate(d), OpenAjangValidationError);
 });
 
-test('submicrosecond end ordering', () => {
+test('microsecond fractional seconds limit', () => {
   const d: any = baseline();
-  d.starts_at = '2026-11-14T10:00:00.0000001Z';
-  d.ends_at = '2026-11-14T10:00:00.0000002Z';
-  assert.doesNotThrow(() => validate(d));
-
-  d.ends_at = '2026-11-14T10:00:00.0000000Z';
-  assert.throws(() => validate(d), OpenAjangValidationError);
-
-  d.starts_at = '2026-11-14T10:00:00.00000000000000000001Z';
-  d.ends_at = '2026-11-14T10:00:00.00000000000000000002Z';
+  d.starts_at = '2026-11-14T10:00:00.000001Z';
+  d.ends_at = '2026-11-14T10:00:00.000002Z';
   assert.doesNotThrow(() => validate(d));
   assert.ok(compareStamps(d.ends_at, d.starts_at) > 0);
-  d.ends_at = '2026-11-14T10:00:00.00000000000000000001Z';
+  assert.strictEqual(compareStamps('2026-11-14T10:00:00.5Z', '2026-11-14T10:00:00.500000Z'), 0);
+
+  d.ends_at = '2026-11-14T10:00:00.000000Z';
   assert.throws(() => validate(d), OpenAjangValidationError);
+
+  // Beyond 6 fractional digits (nanoseconds) is rejected.
+  d.starts_at = '2026-11-14T10:00:00.0000001Z';
+  d.ends_at = '2026-11-14T10:00:00.0000002Z';
+  assert.throws(() => validate(d), OpenAjangValidationError);
+  assert.throws(() => parseStamp('2026-11-14T10:00:00.1234567Z'), OpenAjangValidationError);
 });
 
 test('location rules and venue status', () => {
   const cases = [
     { type: 'physical', physical: {} },
-    { type: 'physical', physical: { name: 'TBA' } },
+    { type: 'virtual', virtual: {} },
+    { type: 'virtual', virtual: { status: 'confirmed' } },
+    { type: 'virtual', virtual: { status: 'tentative', platform: 'Zoom' } },
     { type: 'virtual', virtual: { url: 'https://example.org/info' }, physical: { name: 'Hall' } },
     { type: 'hybrid', physical: { name: 'Hall' } },
     { type: 'physical', physical: { name: 'Hall', coordinates: { latitude: 91, longitude: 0 } } },
@@ -286,7 +304,12 @@ test('location rules and venue status', () => {
     assert.throws(() => validate(d), OpenAjangValidationError);
   }
 
-  // To be announced venue
+  // Placeholder venue names are allowed by strict validate().
+  const placeholder: any = baseline();
+  placeholder.location = { type: 'physical', physical: { name: 'TBA' } };
+  assert.doesNotThrow(() => validate(placeholder));
+
+  // To be announced physical venue
   const d: any = baseline();
   d.location = {
     type: 'physical',
@@ -294,9 +317,16 @@ test('location rules and venue status', () => {
   };
   assert.doesNotThrow(() => validate(d));
 
-  // Virtual and hybrid
-  d.location = { type: 'virtual', virtual: { url: 'https://example.org/info' } };
-  assert.doesNotThrow(() => validate(d));
+  // Virtual variants: url only, instructions only, tentative with instructions, to_be_announced.
+  for (const virtual of [
+    { url: 'https://example.org/info' },
+    { instructions: 'Link emailed after RSVP' },
+    { status: 'tentative', platform: 'Zoom', instructions: 'Zoom link shared a day before' },
+    { status: 'to_be_announced' }
+  ]) {
+    d.location = { type: 'virtual', virtual };
+    assert.doesNotThrow(() => validate(d), JSON.stringify(virtual));
+  }
 
   d.location = {
     type: 'hybrid',
@@ -304,6 +334,63 @@ test('location rules and venue status', () => {
     virtual: { url: 'https://example.org/info' }
   };
   assert.doesNotThrow(() => validate(d));
+});
+
+test('co_organizers validation and adapter mappings', () => {
+  const d: any = baseline();
+  d.co_organizers = [
+    { name: 'Partner Group', url: 'https://partner.example.org' },
+    { name: 'Sponsor Club' }
+  ];
+  assert.doesNotThrow(() => validate(d));
+
+  const schemaOrg = toSchemaOrg(d).result;
+  assert.ok(Array.isArray(schemaOrg.organizer));
+  assert.strictEqual(schemaOrg.organizer.length, 3);
+  assert.strictEqual(schemaOrg.organizer[0].name, 'Example Community');
+  assert.strictEqual(schemaOrg.organizer[1].name, 'Partner Group');
+  assert.strictEqual(schemaOrg.organizer[2].name, 'Sponsor Club');
+
+  const jsCal = toJSCalendar(d).result;
+  assert.ok(jsCal);
+  assert.ok(jsCal.description.includes('Co-organizers: Partner Group, Sponsor Club'));
+  assert.strictEqual(jsCal.links.coOrganizer0.href, 'https://partner.example.org');
+  assert.strictEqual(jsCal.links.coOrganizer1, undefined);
+
+  const { vevent } = parseIcs(icsOf(d).text);
+  assert.ok(String(vevent.getFirstPropertyValue('description')).includes('Co-organizers: Partner Group, Sponsor Club'));
+
+  d.co_organizers = [];
+  assert.throws(() => validate(d), OpenAjangValidationError);
+});
+
+test('virtual location without url or non-confirmed status in adapters', () => {
+  const d: any = baseline();
+  d.location = {
+    type: 'virtual',
+    virtual: { status: 'tentative', platform: 'Jitsi', instructions: 'Check email for link' }
+  };
+
+  const schemaOut = toSchemaOrg(d);
+  assert.strictEqual(schemaOut.result.location['@type'], 'VirtualLocation');
+  assert.strictEqual(schemaOut.result.location.url, undefined);
+  assert.strictEqual(schemaOut.result.location.name, 'Jitsi');
+  assert.strictEqual(schemaOut.result.location.description, 'Check email for link');
+  assert.ok(schemaOut.diagnostics.some(m => m.includes('Virtual venue certainty')));
+  assert.ok(schemaOut.diagnostics.some(m => m.includes('url omitted')));
+
+  const jsOut = toJSCalendar(d);
+  assert.ok(jsOut.result);
+  assert.strictEqual(jsOut.result.virtualLocations, undefined);
+  assert.ok(jsOut.result.description.includes('Virtual attendance:'));
+  assert.ok(jsOut.result.description.includes('Jitsi'));
+  assert.ok(jsOut.diagnostics.some(m => m.includes('uri is absent')));
+
+  const icsOut = icsOf(d);
+  const desc = String(parseIcs(icsOut.text).vevent.getFirstPropertyValue('description'));
+  assert.ok(desc.includes('Online (Jitsi) [tentative]: link not published'));
+  assert.ok(!desc.includes('undefined'));
+  assert.ok(icsOut.diagnostics.some(m => m.includes('Virtual venue certainty')));
 });
 
 test('tickets and tags validation', () => {

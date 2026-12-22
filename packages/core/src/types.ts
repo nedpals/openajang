@@ -7,7 +7,11 @@ export type EventStatus =
 
 export type AttendanceMode = 'physical' | 'virtual' | 'hybrid';
 
-export type PhysicalVenueStatus = 'confirmed' | 'tentative' | 'to_be_announced';
+export type VenueStatus = 'confirmed' | 'tentative' | 'to_be_announced';
+
+export type PhysicalVenueStatus = VenueStatus;
+
+export type VirtualVenueStatus = VenueStatus;
 
 export type RegistrationStatus =
   | 'not_yet_open'
@@ -59,7 +63,8 @@ export interface PhysicalLocation {
 }
 
 export interface VirtualLocation {
-  url: string;
+  status?: VirtualVenueStatus;
+  url?: string;
   platform?: string;
   instructions?: string;
   [key: string]: unknown;
@@ -117,7 +122,8 @@ export interface Series {
 }
 
 export interface OpenAjangEvent {
-  $schema: string;
+  $schema?: string;
+  openajang: '0.1';
   type: 'event';
   id?: string;
   url: string;
@@ -133,6 +139,7 @@ export interface OpenAjangEvent {
   previous_starts_at?: string[];
   location: EventLocation;
   organizer: Party;
+  co_organizers?: Party[];
   publisher?: Party;
   registration?: Registration;
   tickets?: Ticket[];

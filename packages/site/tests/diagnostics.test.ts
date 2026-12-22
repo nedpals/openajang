@@ -8,6 +8,7 @@ const diagnostics = (value: unknown) => normalizeDiagnostics(validateSafe(value)
 
 test('empty document reports core requirements without conditional artifacts', () => {
   const errors = diagnostics({});
+  assert.ok(errors.some(error => error.path === '/openajang'));
   assert.ok(errors.some(error => error.path === '/title'));
   assert.ok(!errors.some(error => error.path === '/previous_starts_at' || error.code === 'if'));
 });
@@ -21,8 +22,10 @@ test('switching attendance explains both retained data and missing destination',
   const event = example(); event.location.type = 'virtual';
   const errors = diagnostics(event);
   assert.ok(errors.some(error => error.path === '/location/physical' && error.code === 'remove-location'));
-  assert.ok(errors.some(error => error.path === '/location/virtual/url'));
-  assert.ok(!errors.some(error => /schema|must NOT/.test(error.message)));
+  const virtualErrors = errors.filter(error => error.path.startsWith('/location/virtual'));
+  assert.equal(virtualErrors.length, 1);
+  assert.match(virtualErrors[0].message, /URL or joining instructions/);
+  assert.ok(!errors.some(error => /schema|must NOT|anyOf/.test(error.message)));
 });
 test('ordering errors identify the boundary that needs correction', () => {
   const event = example(); event.registration.opens_at = '2027-01-02T00:00:00Z'; event.registration.closes_at = '2027-01-01T00:00:00Z';

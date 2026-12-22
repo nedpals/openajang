@@ -40,8 +40,8 @@ Map your database records to the document's public fields ([spec §3 to §7](/sp
 | Start and end time, venue time zone | `starts_at`, `ends_at`, `time_zone` | Date-times need an explicit UTC offset; `time_zone` is an IANA zone for context and does not replace the offset ([§4.1](/spec/#41-timed-events)). |
 | Event with dates set but hours not yet set | `starts_at`, `ends_at` as `YYYY-MM-DD` | Emit full dates, not midnight. The end date is inclusive, and start and end must use the same precision ([§4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)). |
 | Venue name, address, map pin | `location.physical` | `address.country` must be an uppercase ISO 3166-1 alpha-2 code. For an unannounced venue use `status: "to_be_announced"` and leave out `name`; never write `TBA` as a name ([§6.2](/spec/#62-location)). |
-| Online event page | `location.virtual` | `url` must be public. It can be a page that explains how to join ([§6.2](/spec/#62-location)). |
-| Organizer profile | `organizer` | Required. `name`, plus optional `url` and public contact details only ([§6.1](/spec/#61-party-objects)). |
+| Online event page | `location.virtual` | Optional `status` (`confirmed`, `tentative`, `to_be_announced`), `url`, `platform`, and `instructions`. `url` is optional when `status` is `to_be_announced` or when `instructions` explains access ([§6.2](/spec/#62-location)). |
+| Organizer profile | `organizer` | Required primary host. `name`, plus optional `url` and public contact details only. Use optional `co_organizers` for co-hosts ([§6.1](/spec/#61-party-objects)). |
 | Your platform | `publisher` | Optional. The party serving the document ([§2](/spec/#2-terminology)). |
 | RSVP or registration settings | `registration` | `required` is a boolean. `status` is `not_yet_open`, `open`, `closed`, `waitlist` or `unknown`. `url` is your registration page ([§7.1](/spec/#71-registration)). |
 | Ticket types | `tickets` | Each needs a string `id` that stays stable while the option is the same, and a `name`. `price.amount` is a decimal string, `"0"` for free ([§7.2](/spec/#72-tickets)). |
@@ -52,7 +52,7 @@ Map your database records to the document's public fields ([spec §3 to §7](/sp
 | Platform-specific fields | `extensions` | Namespaced keys such as `org.example.events:capacity`. The core fields must stay accurate without them ([§3](/spec/#3-document-and-authoring-rules), [§9](/spec/#9-extensions-versions-and-conformance)). |
 | Attendee list, check-in codes, organizer account email, internal notes | none | Never exported. See [Keep private data out](#keep-private-data-out). |
 
-Leave out any optional field you have no value for. Do not write `null`, an empty string, an empty array or a placeholder; no core property accepts `null`, and published core arrays must be nonempty ([§3](/spec/#3-document-and-authoring-rules)). The required fields are `$schema`, `type`, `url`, `title`, `status`, `starts_at`, `location`, `organizer` and `updated_at`.
+Leave out any optional field you have no value for. Do not write `null`, an empty string, an empty array or a placeholder; no core property accepts `null`, and published core arrays must be nonempty ([§3](/spec/#3-document-and-authoring-rules)). The required fields are `openajang` (`"0.1"`), `type`, `url`, `title`, `status`, `starts_at`, `location`, `organizer` and `updated_at`. `$schema` is optional editor metadata.
 
 Do not export draft or private events. The format describes one public event listing ([§1](/spec/#1-purpose-and-scope)). Records without a known calendar date or a known attendance mode are outside 0.1 as well. Keep them unpublished in OpenAjang until those facts exist instead of inventing midnight, a placeholder date or a guessed `location.type`. Date-only records and physical events with `physical.status: "to_be_announced"` are supported ([§1.2](/spec/#12-publication-threshold-for-01)).
 
@@ -62,6 +62,7 @@ This is an illustrative document for a fictional platform, Example Events, hosti
 
 ```json
 {
+  "openajang": "0.1",
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
   "type": "event",
   "id": "urn:uuid:3f1c9a52-8e47-4d0b-9b6e-2a7d5c1e8f40",

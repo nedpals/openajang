@@ -78,6 +78,28 @@ function registrationText(
   const chosen = action ? link(action.url, action.label) : neutral;
   return `${escape(required)}${stateText}${instructions}${chosen ? `<br>${chosen}` : ''}`;
 }
+function virtualLocationText(virtual: RecordObject): string {
+  const statusSuffix =
+    virtual.status === 'tentative'
+      ? ' (tentative)'
+      : virtual.status === 'to_be_announced'
+        ? ' (to be announced)'
+        : '';
+  const platformLabel = virtual.platform ? String(virtual.platform) : 'Online event';
+  const linked = link(virtual.url, platformLabel);
+  if (linked) {
+    return `${linked}${statusSuffix}`;
+  }
+  if (virtual.status === 'to_be_announced') {
+    return virtual.platform
+      ? `${escape(virtual.platform)} (to be announced)`
+      : 'Online details to be announced';
+  }
+  if (virtual.instructions) {
+    return `${escape(platformLabel)}${statusSuffix}`;
+  }
+  return 'Online details to be announced';
+}
 export function render(
   event: RecordObject,
   showImage = true,
@@ -139,12 +161,16 @@ export function render(
         : '';
   const where = [
     location.type !== 'virtual' ? `${venue || 'Venue to be announced'}${venueStatus}` : '',
-    location.type !== 'physical'
-      ? link(virtual.url, virtual.platform || 'Online event') || 'Online details to be announced'
-      : '',
+    location.type !== 'physical' ? virtualLocationText(virtual) : '',
   ]
     .filter(Boolean)
     .join(' · ');
+  const coOrganizers = Array.isArray(event.co_organizers)
+    ? event.co_organizers
+        .map((party: RecordObject) => (party && typeof party.name === 'string' ? party.name.trim() : ''))
+        .filter(Boolean)
+        .map(escape)
+    : [];
   const date = event.starts_at
     ? escape(event.starts_at) +
       (event.ends_at ? ` to ${escape(event.ends_at)}` : '') +
@@ -152,5 +178,5 @@ export function render(
     : 'Date to be announced';
   const whenLabel = event.status === 'postponed' ? 'Was planned for (unconfirmed)' : 'When';
   const reg = registrationText(event.registration, event, context);
-  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? `<p style="white-space:pre-wrap">${escape(event.description)}</p>` : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${escape(event.status_note)}` : ''}</p><p><strong>${whenLabel}:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p><p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? `<p>${escape(physical.instructions)}</p>` : ''}${virtual.instructions && location.type !== 'physical' ? `<p>${escape(virtual.instructions)}</p>` : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
+  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? `<p style="white-space:pre-wrap">${escape(event.description)}</p>` : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${escape(event.status_note)}` : ''}</p><p><strong>${whenLabel}:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p>${coOrganizers.length ? `<p><strong>Co-organizers:</strong> ${coOrganizers.join(', ')}</p>` : ''}<p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? `<p>${escape(physical.instructions)}</p>` : ''}${virtual.instructions && location.type !== 'physical' ? `<p>${escape(virtual.instructions)}</p>` : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
 }

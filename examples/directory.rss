@@ -47,7 +47,7 @@
       <atom:link rel="alternate" type="application/vnd.openajang+json" href="https://directory.example.org/examples/fosdem-2026.openajang.json" />
     </item>
     <item>
-      <guid isPermaLink="false">https://pycon-davao.durianpy.org/</guid>
+      <guid isPermaLink="false">https://pycon-davao.durianpy.org/#pycon-davao-2026</guid>
       <title>PAGLANTAW: Envisioning the Future Through Python</title>
       <link>https://pycon-davao.durianpy.org/</link>
       <pubDate>Thu, 29 Oct 2026 09:00:00 GMT</pubDate>

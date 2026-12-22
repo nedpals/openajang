@@ -1,5 +1,6 @@
 {
   "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
   "type": "event",
   "id": "https://example.org/events/build-night-2027",
   "url": "https://example.org/events/build-night-2027",
@@ -8,11 +9,17 @@
   "status_note": "Moved to a later date because the hall is closed for repairs.",
   "starts_at": "2027-07-10T18:00:00+08:00",
   "ends_at": "2027-07-10T21:00:00+08:00",
-  "previous_starts_at": ["2027-06-12T18:00:00+08:00"],
-  "organizer": { "name": "Example Community" },
+  "previous_starts_at": [
+    "2027-06-12T18:00:00+08:00"
+  ],
+  "organizer": {
+    "name": "Example Community"
+  },
   "location": {
     "type": "physical",
-    "physical": { "name": "Community Hall" }
+    "physical": {
+      "name": "Community Hall"
+    }
   },
   "registration": {
     "required": true,

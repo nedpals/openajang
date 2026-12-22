@@ -164,3 +164,26 @@ test('contextual rendering respects date-only event zones', () => {
   assert.doesNotMatch(nextDay, /· open/);
   assert.doesNotMatch(nextDay, />Register</);
 });
+
+test('co_organizers and virtual status/instructions-only render cleanly', () => {
+  const event = fixture();
+  event.co_organizers = [{ name: 'Partner Group' }, { name: 'Local Lab' }];
+  event.location = {
+    type: 'virtual',
+    virtual: {
+      platform: 'Zoom',
+      instructions: 'Join link is emailed after sign-up.',
+    },
+  };
+  const html = render(event);
+  assert.match(html, /<strong>Co-organizers:<\/strong> Partner Group, Local Lab/);
+  assert.match(html, /<strong>Where:<\/strong> Zoom/);
+  assert.doesNotMatch(html, /Online details to be announced/);
+  assert.match(html, /Join link is emailed after sign-up\./);
+
+  event.location.virtual = { status: 'tentative', platform: 'Livestream', instructions: 'Stream link pending.' };
+  assert.match(render(event), /<strong>Where:<\/strong> Livestream \(tentative\)/);
+
+  event.location.virtual = { status: 'to_be_announced' };
+  assert.match(render(event), /<strong>Where:<\/strong> Online details to be announced/);
+});

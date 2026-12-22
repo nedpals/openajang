@@ -61,7 +61,9 @@ a live publisher's timestamp implementation.
 The schema uses custom `oa-*` format annotations that generic schema tools may
 ignore. Full document validation needs the bundled format checker and procedural
 checks. The validator uses installed ISO code and timezone data plus language-tag
-and URI syntax libraries. It does not fetch remote schemas or make network calls.
+and URI syntax libraries. It selects the bundled contract from the required
+`openajang` property, treats `$schema` as optional HTTP(S) editor metadata, and
+does not fetch remote schemas or make network calls.
 
 The bounded HTML discovery helper uses html5lib's HTML5 parser for head links and
 strips inert template contents before parsing because html5lib 1.1 does not
@@ -99,15 +101,17 @@ The site guides cover provenance, saved-event refresh and change notification.
 
 ## Maintaining versions
 
-The schema's `$id` is the runtime source of the supported contract identifier.
-The validator loads `schema/0.1/event.json` and derives `SCHEMA_URL` from it; its Python
-source has no separately hardcoded release number.
+The required top-level `openajang` property (`"0.1"`) identifies the contract
+version. The validator loads the bundled `schema/0.1/event.json` contract for
+that version and does not fetch `$schema` or remote references at runtime.
+`$schema` is optional editor and tooling metadata (an absolute HTTP(S) URL if
+present). Unknown `openajang` versions MUST NOT be silently treated as supported.
 
-For a new incompatible contract, update the schema `$id`, its matching instance
-`$schema` constant, the version declaration in SPEC.md, and the identical schema URL
-in documentation examples and event fixtures. Regenerate outputs and rerun tests.
-A search for the old **full schema URL** locates contract references without
-modifying unrelated dependency or standards versions.
+For a new incompatible contract, update the required `openajang` version value,
+the schema `$id`, the version declaration in `SPEC.md`, and the matching version
+and optional schema URL in documentation examples and event fixtures. Regenerate
+outputs and rerun tests. A search for the old **full schema URL** locates schema
+URL references without modifying unrelated dependency or standards versions.
 
 Keep previously published schema contracts available at their original public URLs.
 Use repository tags or release archives to preserve historical source snapshots.
