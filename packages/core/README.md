@@ -74,4 +74,4 @@ The policy keeps the publisher's document fields separate from what is safe to s
 
 Codes are the stable contract and `message` wording may change, so key any user-facing text on `code`.
 
-The implementation uses JavaScript `Intl` for time zones. URI, email, and language-tag checks are covered by a shared Python and TypeScript conformance corpus, but full equivalence is still work in progress. JSON numbers use JavaScript numeric precision; large values may lose precision.
+The implementation uses JavaScript `Intl` for time zones. Validation, diagnostics, consumer normalization, policy, revisions, and adapters are checked against the shared Python and TypeScript conformance suite (`tests/conformance/`), with IDNA UTS #46 host normalization recorded as a nonblocking 0.1 constraint. JSON numbers use JavaScript numeric precision; large values may lose precision.

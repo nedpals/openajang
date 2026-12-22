@@ -2,30 +2,28 @@
 
 **Run date:** 22 December 2026.
 
-**Baseline:** `origin/master` at `e85bc34`.
+**Baseline:** `origin/master` at `cb699f8` plus URL host parity updates for issue `#43`.
 
-**Result:** 65 Python test methods (GitHub Actions run `50953199532`) and 239 TypeScript tests (`pnpm test`, run locally and in CI on `e85bc34`) passed. Both validators agree on the 84 cases in the [shared conformance corpus](tests/conformance/README.md) (17 raw JSON inputs and 67 property-change cases), covering required `"openajang": "0.1"`, optional `$schema`, `co_organizers`, `location.virtual` status and instructions-only entries, the 6-digit microsecond timestamp cap, and strict JSON parsing. All eight event fixtures pass the bundled Draft 2020-12 schema and procedural validator. The corpus guide records the remaining URL-parser differences.
+**Result:** 473 Python pytest cases (with 319 subtests, via `uv --project packages/python run pytest`) and 530 TypeScript tests (`pnpm test`) passed locally. Both implementations agree on all 366 cases across the 7 files in the [shared conformance suite](tests/conformance/README.md) (`cases.json`: 172 cases including 25 raw JSON inputs and 147 property-change cases, `diagnostics.json`: 6, `consumer-validation.json`: 19, `policy.json`: 66, `revisions.json`: 6, `adapters.json`: 40 plus all 8 example iCalendar fixtures, and `discovery.json`: 57) as well as the extension profile fixtures under `extensions/*/fixtures.json`. All eight event fixtures pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
 
 ## SDK and publisher checks
 
 | Check | Result |
 | --- | --- |
-| `pnpm run typecheck`, `pnpm run check:validator` | Passed (CI run `50953199532`) |
-| `pnpm test` (`origin/master` `e85bc34`) | 239 passed (local and CI run `50953199532`) |
-| `node --test packages/site/tests/event-html.test.ts` (with Open Graph helper) | 11 passed |
-| `python -m unittest discover -s tests` | 65 passed (CI run `50953199532`, Node 24 and Node 22 jobs) |
+| `pnpm run typecheck`, `pnpm run check:validator` | Passed |
+| `pnpm test` (root TypeScript suite) | 530 passed (`@openajang/core`: 389, `@openajang/resolver`: 101, `@openajang/site`: 40) |
+| `pnpm --filter @openajang/core test` | 389 passed |
+| `pnpm --filter @openajang/resolver test` | 101 passed |
+| `uv --project packages/python run python packages/python/scripts/sync_schema.py --check` | Passed |
+| `uv --project packages/python run pytest` | 473 passed, 319 subtests passed |
+| Python wheel build and isolated virtualenv smoke test (`openajang` `0.1.0rc5`) | Passed |
 | `pnpm run build:runtime` | Passed (CI) |
 | Runtime matrix (`worker`, `browser`, `bun`, `deno`) | Passed (CI run `50953199563`) |
 | Chromium same-origin credential isolation | Passed against a controlled HTTP endpoint |
-| Site typecheck, build, and documentation checks | Passed (23 pages built, 0 errors) |
-| `node --test scripts/release.test.mjs` | 3 passed (CI run `50953199532`) |
-| Static publisher example workflow | Passed against the workspace `@openajang/core` build (1 passed) |
-
-The local Python interpreter in this workspace did not have `jsonschema` or `pycountry` installed, so the 65-test Python suite was verified from GitHub Actions run `50953199532` on `e85bc34`. The browser credential test failed on the previous resolver because it sent a synthetic ambient session cookie. The hardened Fetch transport sends no cookies and ignores `Set-Cookie` on the event response.
+| Site typecheck, build, and documentation checks (`check:docs`) | Passed (23 pages built, 0 errors) |
+| `node --test scripts/release.test.mjs` | 3 passed |
 
 Controlled HTTP tests exercise first imports, ETag and Last-Modified revalidation, `304`, changed and invalid `200` responses, `404`, `410`, server errors, and redirects. They check that representation validators stay with the original request URL and that provenance reports the actual fetched URL. Resolver tests also cover private destinations, DNS checks, TLS, timeouts, and response limits. Fetch adapters depend on runtime egress controls for protections equivalent to Node DNS pinning.
-
-The static publisher example (`examples/static-publisher/package.json`) still pins the published npm version `@openajang/core` `0.1.0-rc.4`, which predates the required `"openajang": "0.1"` field. Until a newer `@openajang/core` release ships, its workflow test was verified against the workspace `packages/core` build via a temporary symlink so `package-lock.json` stayed untouched.
 
 ## Outputs
 
@@ -35,13 +33,15 @@ The static publisher example (`examples/static-publisher/package.json`) still pi
 | Schema.org JSON-LD outputs generated | 8 |
 | JSCalendar outputs generated | 3 |
 | JSCalendar conversions explicitly declined for unpublished clock times | 5 |
+| iCalendar (`.ics`) outputs generated (byte-for-byte parity across TS and Python) | 3 |
+| iCalendar conversions explicitly declined for unpublished clock times | 5 |
 | Atom example entries parsed and checked | 8 |
 | RSS example items parsed and checked | 8 |
 
-JSCalendar generated: Belgrade hackathon, DevFest Kuala Lumpur, WebDavao.
-JSCalendar declined: React Summit, PyCon Davao, FOSDEM, Chasing Clouds, Devcon India.
+JSCalendar and iCalendar generated: Belgrade hackathon, DevFest Kuala Lumpur, WebDavao.
+JSCalendar and iCalendar declined: React Summit, PyCon Davao, FOSDEM, Chasing Clouds, Devcon India.
 The museum listing uses a date envelope with text visiting hours; its clock times are not represented as one exact attendance interval.
-Per-example conversion losses are recorded in `generated/conversion-diagnostics.json`.
+Per-example conversion losses are recorded in `generated/conversion-diagnostics.json` and `generated/icalendar-diagnostics.json`.
 
 ## Organizer, participant, and developer scenarios
 
@@ -72,6 +72,12 @@ Per-example conversion losses are recorded in `generated/conversion-diagnostics.
 The schema itself passes `Draft202012Validator.check_schema`. Actual validation uses the bundled custom format checker rather than annotation-only format handling. Negative tests cover required fields, `"openajang": "0.1"` version enforcement, optional `$schema`, wrong types or status, blank text, invalid real calendar dates, missing or unknown offsets, leap-second exclusion, more than 6 fractional timestamp digits, invalid timezones, language tags, country codes, currency codes, mixed start/end precision, invalid end ordering, duplicate JSON names, non-JSON constants, Unicode surrogates, duplicate ticket IDs, Unicode-casefold duplicate tags, venue placeholders, location-mode contradictions, virtual status/URL/instructions rules, negative or ambiguous price syntax, registration and sales window ordering, unsupported schedule data, malformed extension names, URL credentials, unsafe link schemes, and bounded HTML discovery input.
 
 ## Revisions
+
+### Python package and shared conformance parity (PR #67, PR #68, and issue `#43`)
+
+- Packaged the Python implementation as `openajang` (`0.1.0rc5`) under `packages/python/` using `uv`, `hatchling`, bundled schema sync checks, typed frozen dataclass results, `openajang.adapters` (including `to_icalendar`), `openajang.discovery`, and the `openajang` CLI (`0914cc6`).
+- Extracted 7 language-agnostic conformance suites under `tests/conformance/` (`cases.json`, `diagnostics.json`, `consumer-validation.json`, `policy.json`, `revisions.json`, `adapters.json`, `discovery.json`) executed by both TypeScript and Python in CI (`0914cc6`, `cb699f8`).
+- Resolved remaining Python/TypeScript validation disagreements across email syntax, BCP 47 underscore rejection (`en_US`), bracketed IPvFuture literals, and invalid dotted numeric hosts (such as `https://999.1.1.1/` and `https://1.2.3.4.5/`), and recorded IDNA UTS #46 host normalization as a documented nonblocking 0.1 constraint in `tests/conformance/README.md`.
 
 ### 0.1 contract refinements (PR #60 and PR #61)
 
