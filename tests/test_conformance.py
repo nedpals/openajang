@@ -1,32 +1,32 @@
 import copy
-import importlib.util
 import json
 from pathlib import Path
 import unittest
 
+from openajang import OpenAjangValidationError, parse_json_strict, validate
+
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('openajang', ROOT / 'tools/openajang.py')
-oa = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(oa)
-CASES = json.loads((ROOT / 'tests/conformance/cases.json').read_text())
-BASE = json.loads((ROOT / 'examples/pycon-davao-2026.openajang.json').read_text())
+CASES = json.loads((ROOT / "tests/conformance/cases.json").read_text(encoding="utf-8"))
+BASE = json.loads((ROOT / "examples/pycon-davao-2026.openajang.json").read_text(encoding="utf-8"))
+
 
 class ConformanceTest(unittest.TestCase):
     def test_corpus(self):
         for case in CASES:
-            with self.subTest(case=case['name']):
+            with self.subTest(case=case["name"]):
                 try:
-                    if 'raw' in case:
-                        data = oa.loads(case['raw'])
+                    if "raw" in case:
+                        data = parse_json_strict(case["raw"])
                     else:
                         data = copy.deepcopy(BASE)
-                        for path, value in case['changes'].items():
-                            parts = path.split('.')
+                        for path, value in case["changes"].items():
+                            parts = path.split(".")
                             current = data
-                            for key in parts[:-1]: current = current[key]
+                            for key in parts[:-1]:
+                                current = current[key]
                             current[parts[-1]] = value
-                    oa.validate(data)
+                    validate(data)
                     valid = True
-                except (ValueError, TypeError):
+                except (OpenAjangValidationError, ValueError, TypeError):
                     valid = False
-                self.assertEqual(valid, case['valid'])
+                self.assertEqual(valid, case["valid"])

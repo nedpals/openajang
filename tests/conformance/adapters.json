@@ -1,0 +1,432 @@
+{
+  "description": "Adapter conformance cases for toSchemaOrg, toJSCalendar, and toICalendar. Optional `changes` use dotted paths applied to a deep clone of `baseline`; optional `omit` deletes dotted paths.",
+  "baseline": {
+    "openajang": "0.1",
+    "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+    "type": "event",
+    "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+    "url": "https://example.org/events/build-night-2026",
+    "title": "Community Build Night",
+    "status": "scheduled",
+    "starts_at": "2026-11-14T18:00:00+08:00",
+    "ends_at": "2026-11-14T20:00:00+08:00",
+    "organizer": { "name": "Example Community" },
+    "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+    "registration": {
+      "required": true,
+      "status": "open",
+      "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+    },
+    "updated_at": "2026-10-29T08:00:00Z"
+  },
+  "schemaOrg": [
+    {
+      "name": "open registration produces Action potentialAction",
+      "assertValues": {
+        "/potentialAction": {
+          "@type": "Action",
+          "identifier": "registration",
+          "name": "Register",
+          "target": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+        }
+      },
+      "assertAbsentPaths": ["/dateModified"]
+    },
+    {
+      "name": "co_organizers appended to organizer array",
+      "changes": {
+        "co_organizers": [
+          { "name": "Partner Group", "url": "https://partner.example.org" },
+          { "name": "Sponsor Club" }
+        ]
+      },
+      "assertValues": {
+        "/organizer/0/name": "Example Community",
+        "/organizer/1/name": "Partner Group",
+        "/organizer/2/name": "Sponsor Club"
+      }
+    },
+    {
+      "name": "virtual location without url and tentative status emits diagnostics",
+      "changes": {
+        "location": {
+          "type": "virtual",
+          "virtual": {
+            "status": "tentative",
+            "platform": "Jitsi",
+            "instructions": "Check email for link"
+          }
+        }
+      },
+      "assertValues": {
+        "/location/@type": "VirtualLocation",
+        "/location/name": "Jitsi",
+        "/location/description": "Check email for link"
+      },
+      "assertAbsentPaths": ["/location/url"],
+      "diagnosticsInclude": ["Virtual venue certainty", "url omitted"]
+    },
+    {
+      "name": "cancelled event omits potentialAction",
+      "changes": { "status": "cancelled" },
+      "assertAbsentPaths": ["/potentialAction"]
+    },
+    {
+      "name": "postponed event omits potentialAction",
+      "changes": { "status": "postponed" },
+      "assertAbsentPaths": ["/potentialAction"]
+    },
+    {
+      "name": "closed registration omits potentialAction",
+      "changes": { "registration.status": "closed" },
+      "assertAbsentPaths": ["/potentialAction"]
+    },
+    {
+      "name": "not_yet_open registration omits potentialAction",
+      "changes": { "registration.status": "not_yet_open" },
+      "assertAbsentPaths": ["/potentialAction"]
+    },
+    {
+      "name": "unknown registration uses View registration label",
+      "changes": { "registration.status": "unknown" },
+      "assertValues": {
+        "/potentialAction/name": "View registration"
+      }
+    },
+    {
+      "name": "party type is not invented and phone maps to telephone",
+      "changes": {
+        "organizer": { "name": "Example Person", "phone": "+63 000 000 0000" }
+      },
+      "assertAbsentPaths": ["/organizer/@type", "/organizer/phone"],
+      "assertValues": {
+        "/organizer/telephone": "+63 000 000 0000"
+      }
+    },
+    {
+      "name": "status_note appended to description",
+      "changes": {
+        "description": "Main description",
+        "status_note": "Moved indoors due to rain."
+      },
+      "assertContains": {
+        "/description": "Moved indoors due to rain."
+      }
+    }
+  ],
+  "jsCalendar": [
+    {
+      "name": "date-only event declined",
+      "changes": { "starts_at": "2026-11-14", "ends_at": "2026-11-15" },
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined"]
+    },
+    {
+      "name": "postponed event declined",
+      "changes": { "status": "postponed" },
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined"]
+    },
+    {
+      "name": "missing ends_at declined",
+      "omit": ["ends_at"],
+      "expectDeclined": true,
+      "diagnosticsInclude": ["unknown end"]
+    },
+    {
+      "name": "DST fall-back transition computes exact UTC start and duration",
+      "changes": {
+        "starts_at": "2026-11-01T01:30:00-04:00",
+        "ends_at": "2026-11-01T02:30:00-05:00"
+      },
+      "expectDeclined": false,
+      "assertValues": {
+        "/start": "2026-11-01T05:30:00",
+        "/duration": "PT7200S",
+        "/timeZone": "Etc/UTC"
+      }
+    },
+    {
+      "name": "microsecond duration preserved",
+      "changes": {
+        "starts_at": "2026-11-14T10:00:00.000001Z",
+        "ends_at": "2026-11-14T10:00:00.000002Z"
+      },
+      "expectDeclined": false,
+      "assertValues": {
+        "/duration": "PT0.000001S"
+      }
+    },
+    {
+      "name": "ignores unknown address properties",
+      "changes": {
+        "location.physical.address": {
+          "locality": "Davao City",
+          "future_property": "THIS IS NOT AN ADDRESS FIELD"
+        }
+      },
+      "expectDeclined": false,
+      "assertValues": {
+        "/locations/venue/description": "Davao City"
+      }
+    },
+    {
+      "name": "only unknown address property leaves venue description undefined",
+      "changes": {
+        "location.physical.address": {
+          "future_property": "THIS IS NOT AN ADDRESS FIELD"
+        }
+      },
+      "expectDeclined": false,
+      "assertAbsentPaths": ["/locations/venue/description"]
+    },
+    {
+      "name": "tentative physical venue status included in venue description",
+      "changes": {
+        "location.physical.status": "tentative"
+      },
+      "expectDeclined": false,
+      "assertValues": {
+        "/locations/venue/description": "Venue status: tentative"
+      }
+    },
+    {
+      "name": "co_organizers included in description and links",
+      "changes": {
+        "co_organizers": [
+          { "name": "Partner Group", "url": "https://partner.example.org" },
+          { "name": "Sponsor Club" }
+        ]
+      },
+      "expectDeclined": false,
+      "assertContains": {
+        "/description": "Co-organizers: Partner Group, Sponsor Club"
+      },
+      "assertValues": {
+        "/links/coOrganizer0/href": "https://partner.example.org"
+      },
+      "assertAbsentPaths": ["/links/coOrganizer1"]
+    },
+    {
+      "name": "virtual location without url omits virtualLocations and emits diagnostic",
+      "changes": {
+        "location": {
+          "type": "virtual",
+          "virtual": {
+            "status": "tentative",
+            "platform": "Jitsi",
+            "instructions": "Check email for link"
+          }
+        }
+      },
+      "expectDeclined": false,
+      "assertAbsentPaths": ["/virtualLocations"],
+      "assertContains": {
+        "/description": "Jitsi"
+      },
+      "diagnosticsInclude": ["uri is absent"]
+    },
+    {
+      "name": "cancelled event sets status cancelled and omits registration link",
+      "changes": { "status": "cancelled" },
+      "expectDeclined": false,
+      "assertValues": {
+        "/status": "cancelled"
+      },
+      "assertAbsentPaths": ["/links/registration"]
+    },
+    {
+      "name": "closed registration omits registration link",
+      "changes": { "registration.status": "closed" },
+      "expectDeclined": false,
+      "assertAbsentPaths": ["/links/registration"]
+    },
+    {
+      "name": "not_yet_open registration omits registration link",
+      "changes": { "registration.status": "not_yet_open" },
+      "expectDeclined": false,
+      "assertAbsentPaths": ["/links/registration"]
+    }
+  ],
+  "iCalendar": [
+    {
+      "name": "timed event maps to exact UTC DTSTART, DTEND, DTSTAMP, UID, and omits SEQUENCE",
+      "expectDeclined": false,
+      "containsLines": [
+        "VERSION:2.0",
+        "UID:urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "SUMMARY:Community Build Night",
+        "STATUS:CONFIRMED",
+        "DTSTART:20261114T100000Z",
+        "DTEND:20261114T120000Z",
+        "DTSTAMP:20261029T080000Z",
+        "LOCATION:Community Hall"
+      ],
+      "forbidPrefixes": ["METHOD:", "ORGANIZER:", "SEQUENCE:"],
+      "diagnosticsInclude": ["SEQUENCE omitted"]
+    },
+    {
+      "name": "DST spring-forward transition preserves UTC instants",
+      "changes": {
+        "starts_at": "2026-03-08T01:30:00-05:00",
+        "ends_at": "2026-03-08T03:30:00-04:00"
+      },
+      "expectDeclined": false,
+      "containsLines": [
+        "DTSTART:20260308T063000Z",
+        "DTEND:20260308T073000Z"
+      ]
+    },
+    {
+      "name": "cross-offset event with time_zone preserves UTC instants and emits diagnostic",
+      "changes": {
+        "starts_at": "2026-11-14T23:30:00-08:00",
+        "ends_at": "2026-11-15T14:15:00+05:45",
+        "time_zone": "America/Los_Angeles"
+      },
+      "expectDeclined": false,
+      "containsLines": [
+        "DTSTART:20261115T073000Z",
+        "DTEND:20261115T083000Z"
+      ],
+      "diagnosticsInclude": ["time_zone"]
+    },
+    {
+      "name": "rescheduled event with sequence option keeps UID and emits SEQUENCE",
+      "changes": {
+        "status": "rescheduled",
+        "previous_starts_at": ["2026-11-14T18:00:00+08:00"],
+        "starts_at": "2026-11-21T18:00:00+08:00",
+        "ends_at": "2026-11-21T20:00:00+08:00",
+        "updated_at": "2026-11-01T09:00:00Z"
+      },
+      "options": { "sequence": 1 },
+      "expectDeclined": false,
+      "containsLines": [
+        "UID:urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+        "SEQUENCE:1",
+        "STATUS:CONFIRMED",
+        "DTSTAMP:20261101T090000Z"
+      ],
+      "diagnosticsInclude": ["rescheduled"]
+    },
+    {
+      "name": "UID falls back to url when id omitted",
+      "omit": ["id"],
+      "expectDeclined": false,
+      "containsLines": [
+        "UID:https://example.org/events/build-night-2026"
+      ]
+    },
+    {
+      "name": "cancelled event maps to STATUS:CANCELLED and drops registration link",
+      "changes": { "status": "cancelled" },
+      "expectDeclined": false,
+      "containsLines": ["STATUS:CANCELLED"],
+      "forbidSubstring": "docs.google.com"
+    },
+    {
+      "name": "hybrid venue retains GEO and virtual attendance",
+      "changes": {
+        "location": {
+          "type": "hybrid",
+          "physical": {
+            "status": "tentative",
+            "name": "Hall",
+            "coordinates": { "latitude": 7.07, "longitude": 125.6 }
+          },
+          "virtual": {
+            "url": "https://example.org/live",
+            "platform": "Zoom"
+          }
+        }
+      },
+      "expectDeclined": false,
+      "containsLines": ["GEO:7.07;125.6"],
+      "diagnosticsInclude": ["Venue certainty"]
+    },
+    {
+      "name": "ignores unknown address properties",
+      "changes": {
+        "location.physical.address": {
+          "locality": "Davao City",
+          "future_property": "THIS IS NOT AN ADDRESS FIELD"
+        }
+      },
+      "expectDeclined": false,
+      "containsLines": ["LOCATION:Community Hall\\, Davao City"]
+    },
+    {
+      "name": "escapes text, folds lines to <=75 UTF-8 bytes, and keeps UTF-8 intact",
+      "changes": {
+        "title": "Semi;colon, comma \\ backslash",
+        "description": "Line one\r\nLine two ñandú 🎉 ñandú 🎉 ñandú 🎉 ñandú 🎉 ñandú 🎉 ñandú 🎉 ñandú 🎉 ñandú 🎉",
+        "location.physical.address": { "street": "1 Main St", "locality": "Dávao" },
+        "tags": ["a,b", "c"]
+      },
+      "expectDeclined": false,
+      "maxLineBytes": 75,
+      "containsLines": [
+        "SUMMARY:Semi\\;colon\\, comma \\\\ backslash",
+        "LOCATION:Community Hall\\, 1 Main St\\, Dávao",
+        "CATEGORIES:a\\,b,c"
+      ]
+    },
+    {
+      "name": "zero-valued fractional seconds accepted",
+      "changes": {
+        "starts_at": "2026-11-14T18:00:00.000+08:00"
+      },
+      "expectDeclined": false,
+      "containsLines": ["DTSTART:20261114T100000Z"]
+    },
+    {
+      "name": "declines unknown end",
+      "omit": ["ends_at"],
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined", "unknown end"]
+    },
+    {
+      "name": "declines date-only",
+      "changes": { "starts_at": "2026-11-14", "ends_at": "2026-11-15" },
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined", "clock times unpublished"]
+    },
+    {
+      "name": "declines date-only with unknown end",
+      "changes": { "starts_at": "2026-11-14" },
+      "omit": ["ends_at"],
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined", "clock times unpublished"]
+    },
+    {
+      "name": "declines postponed without end",
+      "changes": { "status": "postponed" },
+      "omit": ["ends_at"],
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined", "postponed"]
+    },
+    {
+      "name": "declines postponed with known times",
+      "changes": { "status": "postponed" },
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined", "postponed"]
+    },
+    {
+      "name": "declines sub-second start",
+      "changes": { "starts_at": "2026-11-14T18:00:00.5+08:00" },
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined", "sub-second"]
+    },
+    {
+      "name": "declines sub-second end",
+      "changes": { "ends_at": "2026-11-14T20:00:00.250+08:00" },
+      "expectDeclined": true,
+      "diagnosticsInclude": ["Declined", "sub-second"]
+    }
+  ],
+  "exampleIcsFixtures": {
+    "examplesDir": "examples",
+    "generatedDir": "generated"
+  }
+}

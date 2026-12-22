@@ -124,11 +124,13 @@ This is an illustrative event. Replace the details, page URL, and placeholder Go
 
 #### 2. Validate the file
 
-Check `event.openajang.json` in the [browser validator](https://openajang.nedpals.xyz/validator/), or run the local Python CLI:
+Check `event.openajang.json` in the [browser validator](https://openajang.nedpals.xyz/validator/), or run the `openajang` CLI:
 
 ```sh
-python tools/openajang.py validate event.openajang.json
+openajang validate event.openajang.json
 ```
+
+From a local checkout of the repository, run `uv --project packages/python run openajang validate event.openajang.json`.
 
 #### 3. Host the file
 
@@ -195,31 +197,31 @@ not guarantee directory inclusion or prove organizer identity.
 
 ## Try the draft
 
-Use Python 3.11 or newer. From this repository's root:
+Use Python 3.11 or newer with `uv`. From this repository's root:
 
 ```sh
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python tools/openajang.py validate examples/*.openajang.json
-python tools/openajang.py generate
-python -m unittest discover -s tests -v
+uv --project packages/python sync
+uv --project packages/python run openajang validate examples/*.openajang.json
+uv --project packages/python run python tools/openajang.py generate
+uv --project packages/python run pytest
 ```
 
 The repository includes eight illustrative event documents, Atom/RSS examples,
 a schema and procedural validator, conversion adapters, and regression tests.
-The example listings are snapshots, and the local discovery helper is not a
-production network resolver; see [PUBLISHING.md](PUBLISHING.md) for provenance,
-setup details, and operational limits.
+The example listings are snapshots, and `openajang.discovery` is offline only;
+see [PUBLISHING.md](PUBLISHING.md) for provenance, setup details, and
+operational limits.
 
 The optional TypeScript packages [`@openajang/core`](packages/core/README.md)
-and [`@openajang/resolver`](packages/resolver/README.md) are release candidates
-for testing and feedback. Validation has known limitations, and the resolver
-needs additional security testing. Their APIs may change before `0.1.0`.
-OpenAjang documents can be published and consumed without installing either package.
+and [`@openajang/resolver`](packages/resolver/README.md) and the optional Python
+package [`openajang`](packages/python/README.md) are release candidates for
+testing and feedback. Validation has known limitations, and the resolver needs
+additional security testing. Their APIs may change before `0.1.0`. OpenAjang
+documents can be published and consumed without installing any of these packages.
 
 ```sh
 npm install @openajang/core@next @openajang/resolver@next
+uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packages/python"
 ```
 
 ## Documentation

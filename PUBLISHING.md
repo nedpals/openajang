@@ -38,17 +38,16 @@ Feed Document URLs use `example.org` placeholders and are not live endpoints.
 
 ## Run the local tools
 
-Use Python 3.11 or newer from the repository root:
+Use Python 3.11 or newer with `uv` from the repository root:
 
 ```sh
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python tools/openajang.py validate examples/*.openajang.json
-python tools/openajang.py generate
-python tools/generate_example_feeds.py
-python tools/generate_publisher_feed.py
-python -m unittest discover -s tests -v
+uv --project packages/python sync
+uv --project packages/python run openajang validate examples/*.openajang.json
+uv --project packages/python run python tools/openajang.py generate
+uv --project packages/python run python tools/generate_example_feeds.py
+uv --project packages/python run python tools/generate_publisher_feed.py
+uv --project packages/python run python packages/python/scripts/sync_schema.py --check
+uv --project packages/python run pytest
 ```
 
 Generation validates inputs first. Unsupported calendar conversions are declined
@@ -65,10 +64,11 @@ and URI syntax libraries. It selects the bundled contract from the required
 `openajang` property, treats `$schema` as optional HTTP(S) editor metadata, and
 does not fetch remote schemas or make network calls.
 
-The bounded HTML discovery helper uses html5lib's HTML5 parser for head links and
-strips inert template contents before parsing because html5lib 1.1 does not
-implement the template insertion mode. It mirrors encoded-dot path normalization
-but is not a network resolver; host and IDNA URL parsing remain specific to the
+The `openajang` Python package provides offline HTML discovery in
+`openajang.discovery`. It uses html5lib's HTML5 parser for head links and strips
+inert template contents before parsing because html5lib 1.1 does not implement
+the template insertion mode. It mirrors encoded-dot path normalization but is
+not a network resolver; host and IDNA URL parsing remain specific to the
 TypeScript resolver's WHATWG URL handling. The refresh-decision helper assumes its
 caller has checked source continuity and HTTP behavior. Production services need
 integration-tested fetching, conditional requests, redirects, caching, SSRF/DNS

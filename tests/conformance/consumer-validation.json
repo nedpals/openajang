@@ -1,0 +1,273 @@
+{
+  "description": "Consumer validation (validateForConsumer) and parseEvent (strict/resilient) conformance cases. Optional `changes` use dotted paths applied to a deep clone of `baseline`; optional `omit` deletes dotted paths.",
+  "baseline": {
+    "openajang": "0.1",
+    "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+    "type": "event",
+    "id": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87",
+    "url": "https://example.org/events/build-night-2026",
+    "title": "Community Build Night",
+    "status": "scheduled",
+    "starts_at": "2026-11-14T18:00:00+08:00",
+    "ends_at": "2026-11-14T20:00:00+08:00",
+    "organizer": { "name": "Example Community" },
+    "location": { "type": "physical", "physical": { "name": "Community Hall" } },
+    "registration": {
+      "required": true,
+      "status": "open",
+      "url": "https://docs.google.com/forms/d/e/EXAMPLE/viewform"
+    },
+    "updated_at": "2026-10-29T08:00:00Z"
+  },
+  "validateForConsumer": [
+    {
+      "name": "normalizes optional slips, uppercases country/currency, deduplicates tags, preserves extensions/unknowns and caller input",
+      "changes": {
+        "summary": null,
+        "description": "   \u00a0\ufeff ",
+        "same_as": [],
+        "previous_starts_at": [],
+        "organizer.email": "",
+        "location.physical.address": { "street": " ", "country": "ph" },
+        "tickets": [
+          { "id": "early", "name": "Early", "description": null, "price": { "amount": "100", "currency": "php" } }
+        ],
+        "tags": ["Python", " ", null, "python", "Davao"],
+        "extensions": { "org.example:raw": null, "org.example:blank": "  " },
+        "custom_unknown": null
+      },
+      "checkInputUnchanged": true,
+      "expectedValid": true,
+      "expectedErrors": [],
+      "assertAbsentPaths": [
+        "/summary",
+        "/description",
+        "/same_as",
+        "/previous_starts_at",
+        "/organizer/email",
+        "/location/physical/address/street",
+        "/tickets/0/description"
+      ],
+      "assertValues": {
+        "/location/physical/address/country": "PH",
+        "/tickets/0/price/currency": "PHP",
+        "/tags": ["Python", "Davao"],
+        "/extensions": { "org.example:raw": null, "org.example:blank": "  " },
+        "/custom_unknown": null
+      },
+      "expectedWarnings": [
+        { "code": "normalized-country", "path": "/location/physical/address/country" },
+        { "code": "normalized-currency", "path": "/tickets/0/price/currency" },
+        { "code": "tag-duplicate-deduped", "path": "/tags/3" },
+        { "code": "normalized-empty-optional", "path": "/tags/1" },
+        { "code": "normalized-empty-optional", "path": "/tags/2" }
+      ],
+      "warningMatch": "contains"
+    },
+    {
+      "name": "all-blank tags omits tags field",
+      "changes": {
+        "tags": ["  ", null]
+      },
+      "expectedValid": true,
+      "assertAbsentPaths": ["/tags"],
+      "expectedWarnings": [
+        { "code": "normalized-empty-optional", "path": "/tags" }
+      ],
+      "warningMatch": "contains"
+    },
+    {
+      "name": "cancelled event with placeholder venue and date-only missing time_zone stays valid with warnings",
+      "changes": {
+        "status": "cancelled",
+        "starts_at": "2026-11-14",
+        "location": { "type": "physical", "physical": { "name": "To Be Announced" } }
+      },
+      "omit": ["ends_at"],
+      "expectedValid": true,
+      "assertValues": {
+        "/status": "cancelled"
+      },
+      "expectedWarnings": [
+        { "code": "placeholder-venue", "path": "/location/physical/name" },
+        { "code": "missing-time-zone", "path": "/time_zone" }
+      ],
+      "warningMatch": "contains"
+    },
+    {
+      "name": "non-object rejected cleanly with invalid code",
+      "rawInput": [1, 2, 3],
+      "expectedValid": false,
+      "expectedErrorCodes": ["invalid"]
+    },
+    {
+      "name": "required physical.name when not to_be_announced is never stripped",
+      "changes": {
+        "location.physical.name": "   "
+      },
+      "expectedValid": false
+    },
+    {
+      "name": "required previous_starts_at when rescheduled is never stripped",
+      "changes": {
+        "status": "rescheduled",
+        "previous_starts_at": []
+      },
+      "expectedValid": false
+    },
+    {
+      "name": "timezone-offset-mismatch warns on summer DST mismatch without altering instants",
+      "changes": {
+        "time_zone": "America/New_York",
+        "starts_at": "2026-07-01T10:00:00-05:00",
+        "ends_at": "2026-07-01T12:00:00-05:00"
+      },
+      "expectedValid": true,
+      "assertValues": {
+        "/starts_at": "2026-07-01T10:00:00-05:00",
+        "/ends_at": "2026-07-01T12:00:00-05:00"
+      },
+      "expectedWarnings": [
+        { "code": "timezone-offset-mismatch", "path": "/starts_at" },
+        { "code": "timezone-offset-mismatch", "path": "/ends_at" }
+      ],
+      "warningMatch": "contains"
+    },
+    {
+      "name": "timezone-offset-mismatch does not warn across matching spring-forward DST transition",
+      "changes": {
+        "time_zone": "America/New_York",
+        "starts_at": "2026-03-08T01:30:00-05:00",
+        "ends_at": "2026-03-08T03:30:00-04:00"
+      },
+      "expectedValid": true,
+      "forbiddenWarningCodes": ["timezone-offset-mismatch"]
+    },
+    {
+      "name": "timezone-offset-mismatch does not warn in winter standard time",
+      "changes": {
+        "time_zone": "America/New_York",
+        "starts_at": "2026-12-15T10:00:00-05:00",
+        "ends_at": "2026-12-15T12:00:00-05:00"
+      },
+      "expectedValid": true,
+      "forbiddenWarningCodes": ["timezone-offset-mismatch"]
+    },
+    {
+      "name": "timezone-offset-mismatch warns only on mismatched start for Manila",
+      "changes": {
+        "time_zone": "Asia/Manila",
+        "starts_at": "2026-11-14T10:00:00Z",
+        "ends_at": "2026-11-14T20:00:00+08:00"
+      },
+      "expectedValid": true,
+      "expectedWarnings": [
+        { "code": "timezone-offset-mismatch", "path": "/starts_at" }
+      ],
+      "warningMatch": "contains",
+      "forbiddenWarningPaths": [{ "code": "timezone-offset-mismatch", "path": "/ends_at" }]
+    },
+    {
+      "name": "date-only event with time_zone emits no timezone-offset-mismatch warning",
+      "changes": {
+        "time_zone": "Asia/Manila",
+        "starts_at": "2026-11-14"
+      },
+      "omit": ["ends_at"],
+      "expectedValid": true,
+      "forbiddenWarningCodes": ["timezone-offset-mismatch"]
+    }
+  ],
+  "parseEvent": [
+    {
+      "name": "clean JSON string in strict mode",
+      "inputType": "json",
+      "mode": "strict",
+      "expectedValid": true,
+      "expectedErrors": [],
+      "expectedWarnings": [],
+      "assertValues": {
+        "/title": "Community Build Night"
+      }
+    },
+    {
+      "name": "duplicate JSON key fails in strict mode with code invalid",
+      "rawString": "{\"openajang\":\"0.1\",\"type\":\"event\",\"url\":\"https://example.org/events/build-night-2026\",\"title\":\"Community Build Night\",\"title\":\"Duplicate\",\"status\":\"scheduled\",\"starts_at\":\"2026-11-14T18:00:00+08:00\",\"organizer\":{\"name\":\"Example Community\"},\"location\":{\"type\":\"physical\",\"physical\":{\"name\":\"Community Hall\"}},\"updated_at\":\"2026-10-29T08:00:00Z\"}",
+      "mode": "strict",
+      "expectedValid": false,
+      "expectedErrorCodes": ["invalid"],
+      "expectedWarnings": []
+    },
+    {
+      "name": "duplicate JSON key fails in resilient mode with code invalid",
+      "rawString": "{\"openajang\":\"0.1\",\"type\":\"event\",\"url\":\"https://example.org/events/build-night-2026\",\"title\":\"Community Build Night\",\"title\":\"Duplicate\",\"status\":\"scheduled\",\"starts_at\":\"2026-11-14T18:00:00+08:00\",\"organizer\":{\"name\":\"Example Community\"},\"location\":{\"type\":\"physical\",\"physical\":{\"name\":\"Community Hall\"}},\"updated_at\":\"2026-10-29T08:00:00Z\"}",
+      "mode": "resilient",
+      "expectedValid": false,
+      "expectedErrorCodes": ["invalid"],
+      "expectedWarnings": []
+    },
+    {
+      "name": "malformed JSON returns invalid error instead of throwing",
+      "rawString": "{not json",
+      "mode": "strict",
+      "expectedValid": false,
+      "expectedErrorCodes": ["invalid"],
+      "expectedWarnings": []
+    },
+    {
+      "name": "sloppy optional fields fail in strict mode",
+      "inputType": "json",
+      "changes": {
+        "summary": "",
+        "location.physical.address": { "country": "ph" }
+      },
+      "mode": "strict",
+      "expectedValid": false,
+      "expectedWarnings": []
+    },
+    {
+      "name": "sloppy optional fields normalize with warnings in resilient mode",
+      "inputType": "json",
+      "changes": {
+        "summary": "",
+        "location.physical.address": { "country": "ph" }
+      },
+      "mode": "resilient",
+      "expectedValid": true,
+      "assertAbsentPaths": ["/summary"],
+      "assertValues": {
+        "/location/physical/address/country": "PH"
+      },
+      "expectedWarnings": [
+        { "code": "normalized-empty-optional", "path": "/summary" },
+        { "code": "normalized-country", "path": "/location/physical/address/country" }
+      ],
+      "warningMatch": "contains"
+    },
+    {
+      "name": "already-parsed object works directly in resilient mode",
+      "inputType": "object",
+      "changes": {
+        "summary": "",
+        "location.physical.address": { "country": "ph" }
+      },
+      "mode": "resilient",
+      "expectedValid": true,
+      "assertValues": {
+        "/location/physical/address/country": "PH"
+      }
+    },
+    {
+      "name": "timezone-offset-mismatch produces zero warnings in strict mode",
+      "inputType": "object",
+      "changes": {
+        "time_zone": "America/New_York",
+        "starts_at": "2026-07-01T10:00:00-05:00",
+        "ends_at": "2026-07-01T12:00:00-05:00"
+      },
+      "mode": "strict",
+      "expectedValid": true,
+      "expectedWarnings": []
+    }
+  ]
+}

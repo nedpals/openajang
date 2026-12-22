@@ -102,7 +102,7 @@ fractional digits.
 
 ## 3. iCalendar and reminders
 
-The TypeScript SDK exports `toICalendar(event, options?)` from `@openajang/core/adapters`.
+The TypeScript SDK exports `toICalendar(event, options?)` from `@openajang/core/adapters`, and the Python package exports `to_icalendar(event, *, sequence=None)` from `openajang.adapters` (also available via `openajang convert <file> --format icalendar`).
 It produces a single-event RFC 5545 `VCALENDAR` with one `VEVENT`, plus diagnostics,
 or declines. It is an optional derived export. It adds no OpenAjang properties and
 the `.ics` file is never an editable master or a round-trip source. The profile
@@ -219,9 +219,11 @@ Never advertise it as a lossless event export.
 
 ## 4. Generation and testing
 
-`python tools/openajang.py generate` validates all included event fixtures, writes
+`uv --project packages/python run python tools/openajang.py generate` validates all included event fixtures, writes
 Schema.org outputs and supported JSCalendar outputs under `generated/`, and records
-diagnostics including declined conversions. `pnpm run generate:ics` writes the iCalendar
+diagnostics including declined conversions. Both `@openajang/core/adapters` (TypeScript)
+and `openajang.adapters` (Python) provide `toSchemaOrg`/`to_schema_org`,
+`toJSCalendar`/`to_jscalendar`, and `toICalendar`/`to_icalendar`. `pnpm run generate:ics` writes the iCalendar
 fixtures (`generated/*.ics`) and `generated/icalendar-diagnostics.json` from the same
 examples; a test compares them with the exporter's output and parses them with the
 independent `ical.js` parser. That parser checks RFC 5545 syntax and values, but

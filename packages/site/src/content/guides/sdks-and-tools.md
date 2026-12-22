@@ -1,6 +1,6 @@
 ---
 title: SDKs and tools
-description: Optional TypeScript packages, the browser validator, the Python reference CLI, and how to read the example fixtures, with the known limits of each.
+description: Optional TypeScript and Python packages, the browser validator, and how to read the example fixtures, with the known limits of each.
 section: platforms
 order: 2
 ---
@@ -10,7 +10,7 @@ OpenAjang maintains libraries and tools for parsing, resolving, validating, and 
 <aside class="doc-note" aria-label="Packages are optional">
 <p class="doc-note-title">Packages are optional</p>
 
-You do not need a specialized library to publish or read OpenAjang events. Any strict JSON parser, schema validator, and HTTP client that follows the [specification](/spec/#9-extensions-versions-and-conformance) works with the format. The TypeScript packages, browser validator, and Python reference tools are helpers for development, testing, and format conversion.
+You do not need a specialized library to publish or read OpenAjang events. Any strict JSON parser, schema validator, and HTTP client that follows the [specification](/spec/#9-extensions-versions-and-conformance) works with the format. The TypeScript packages, Python package, and browser validator are helpers for development, testing, and format conversion.
 
 </aside>
 
@@ -145,29 +145,56 @@ A pass means the document meets this implementation's checks. It does not test y
 
 </aside>
 
-## Python reference CLI
+## Python package (`openajang`)
 
-The repository ships a Python reference validator, converter and offline regression suite. They need Python 3.11 or newer and a clone of the [OpenAjang repository](https://github.com/nedpals/openajang). From the repository root:
+[`openajang`](https://github.com/nedpals/openajang/tree/master/packages/python) is an optional Python 3.11+ release candidate (`0.1.0rc5`) for testing and feedback. Its API and validation behavior may change before `0.1.0`.
+
+During the `0.1` release candidate phase, install it from the repository source on GitHub:
 
 ```sh
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python tools/openajang.py validate examples/*.openajang.json
-python tools/openajang.py generate
-python tools/generate_example_feeds.py
-python tools/generate_publisher_feed.py
-python -m unittest discover -s tests -v
+uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packages/python"
 ```
 
-- `validate` checks the documents you name.
-- `generate` validates the fixtures first, then writes the derived Schema.org and supported JSCalendar outputs under `generated/` and records declined conversions in `generated/conversion-diagnostics.json` ([conversion guide, generation and testing](/conversions/#4-generation-and-testing)).
+Or with `pip`:
+
+```sh
+pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packages/python"
+```
+
+From a local clone of the [OpenAjang repository](https://github.com/nedpals/openajang):
+
+```sh
+uv --project packages/python sync
+uv --project packages/python run openajang validate examples/*.openajang.json
+uv --project packages/python run openajang convert examples/webdavao-september-2026.openajang.json --format icalendar
+```
+
+The package provides:
+
+- Core validation (`parse_event`, `parse_json_strict`, `validate`, `validate_safe`, `validate_for_consumer`) returning plain `dict` events and frozen dataclass results (`Diagnostic`, `ValidationResult`, `ConsumerValidationResult`).
+- Registration display, timing, pricing, and revision helpers (`registration_action`, `classify_event_timing`, `event_action_policy`, `classify_pricing`, `compare_event_revisions`).
+- Output adapters in `openajang.adapters` (`to_schema_org`, `to_jscalendar`, `to_icalendar`) returning `ConversionResult(result, diagnostics)`.
+- Offline HTML5 `<head>` link discovery, URL normalization, and refresh decisions in `openajang.discovery` (`discover_openajang_url`, `normalize_discovery_url`, `refresh_decision`).
+- The `openajang` CLI (`openajang validate [--resilient] [--json] ...` and `openajang convert <file> --format schema-org|jscalendar|icalendar [--sequence N] [--output PATH]`).
+
+`openajang.discovery` is offline only. It performs no network fetches and is not an SSRF-safe URL resolver. Use `@openajang/resolver` or a hardened HTTP client with egress controls and DNS pinning for production fetching.
+
+Repository fixture generation and tests run from the repository root:
+
+```sh
+uv --project packages/python run python tools/openajang.py generate
+uv --project packages/python run python tools/generate_example_feeds.py
+uv --project packages/python run python tools/generate_publisher_feed.py
+uv --project packages/python run pytest
+```
+
+- `generate` validates the fixtures first, then writes derived Schema.org and supported JSCalendar outputs under `generated/` and records declined conversions in `generated/conversion-diagnostics.json` ([conversion guide, generation and testing](/conversions/#4-generation-and-testing)).
 - `pnpm run generate:ics` (repository root) writes the iCalendar fixtures to `generated/*.ics` and their diagnostics to `generated/icalendar-diagnostics.json`.
 - `generate_example_feeds.py` regenerates the sample Atom and RSS feeds with fixed illustrative timestamps. It is not a live publisher's timestamp implementation.
 - `generate_publisher_feed.py` regenerates the `examples/publisher/` feeds, `events-before.atom` and `events.atom`, with fixed illustrative timestamps.
-- `unittest` runs the offline regression suite.
+- `pytest` runs the conformance and regression suites.
 
-The validator does not fetch remote schemas or make network calls. The Python HTML discovery helper is for local bounded checks, and the local tools are not a production network resolver. [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) lists the operational limits.
+See the [Python package README](https://github.com/nedpals/openajang/blob/master/packages/python/README.md) for API examples and [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) for operational limits.
 
 ## Reading the examples
 
@@ -182,7 +209,8 @@ These limits apply to the SDK and to anyone checking documents with other tools:
 - The schema uses custom `oa-*` format annotations. Generic JSON Schema tools ignore them unless you add the procedural checks, so a pass from a generic validator is not a full document check.
 - Time-zone checks in `@openajang/core` use the JavaScript runtime's standard [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) API.
 - JSON numbers use IEEE 754 precision, so very large values may lose precision.
-- Validation equivalence between the Python reference validator and the TypeScript SDK is still in progress. URI, email and language-tag checks share a conformance corpus, but the two are not yet proven equivalent.
+- TypeScript and Python share a conformance suite covering validation, diagnostics, consumer validation, policy, revisions, adapters, and offline discovery (`tests/conformance/`). A few URL host edge cases still diverge between RFC 3986 validation in Python and the WHATWG `URL` parser in TypeScript; see [tests/conformance/README.md](https://github.com/nedpals/openajang/blob/master/tests/conformance/README.md#stable-01-url-limitations).
+- `openajang.discovery` in Python is offline only. For network fetching, use `@openajang/resolver` or a hardened HTTP client.
 - `@openajang/resolver` provides retrieval and conditional refresh helpers, not event storage or source-continuity decisions; it is not a storing consumer.
 
 ## Next
