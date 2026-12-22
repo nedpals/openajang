@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   OpenAjangValidationError,
   classifyEventTiming,
@@ -20,6 +21,9 @@ import {
   toJSCalendar,
   toSchemaOrg
 } from '../dist/adapters.js';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const readJson = (rel: string) => JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8'));
 
 function applyPatch(base: any, changes?: Record<string, any>, omit?: string[]): any {
   const obj = structuredClone(base);
@@ -83,8 +87,8 @@ function assertCodePaths(
 }
 
 // 1. cases.json
-const cases = JSON.parse(readFileSync('tests/conformance/cases.json', 'utf8'));
-const baseline = JSON.parse(readFileSync('examples/pycon-davao-2026.openajang.json', 'utf8'));
+const cases = readJson('tests/conformance/cases.json');
+const baseline = readJson('examples/pycon-davao-2026.openajang.json');
 for (const fixture of cases) {
   test(`conformance: ${fixture.name}`, () => {
     let accepted = false;
@@ -108,7 +112,7 @@ for (const fixture of cases) {
 }
 
 // 2. diagnostics.json
-const diagnosticsSuite = JSON.parse(readFileSync('tests/conformance/diagnostics.json', 'utf8'));
+const diagnosticsSuite = readJson('tests/conformance/diagnostics.json');
 for (const c of diagnosticsSuite.cases) {
   test(`diagnostics: ${c.name}`, () => {
     if (c.mode === 'strict' || c.mode === 'both') {
@@ -154,7 +158,7 @@ for (const c of diagnosticsSuite.cases) {
 }
 
 // 3. consumer-validation.json
-const consumerSuite = JSON.parse(readFileSync('tests/conformance/consumer-validation.json', 'utf8'));
+const consumerSuite = readJson('tests/conformance/consumer-validation.json');
 for (const c of consumerSuite.validateForConsumer) {
   test(`consumer-validation: ${c.name}`, () => {
     const input = 'rawInput' in c
@@ -243,7 +247,7 @@ for (const c of consumerSuite.parseEvent) {
 }
 
 // 4. policy.json
-const policySuite = JSON.parse(readFileSync('tests/conformance/policy.json', 'utf8'));
+const policySuite = readJson('tests/conformance/policy.json');
 for (const c of policySuite.classifyPricing) {
   test(`policy pricing: ${c.name}`, () => {
     const event = applyPatch(policySuite.baseline, c.changes, c.omit);
@@ -273,7 +277,7 @@ for (const c of policySuite.eventActionPolicy) {
 }
 
 // 5. revisions.json
-const revisionsSuite = JSON.parse(readFileSync('tests/conformance/revisions.json', 'utf8'));
+const revisionsSuite = readJson('tests/conformance/revisions.json');
 for (const c of revisionsSuite.cases) {
   test(`revisions: ${c.name}`, () => {
     assert.deepEqual(compareEventRevisions(c.previous, c.next), c.expected);
@@ -281,7 +285,7 @@ for (const c of revisionsSuite.cases) {
 }
 
 // 6. adapters.json
-const adaptersSuite = JSON.parse(readFileSync('tests/conformance/adapters.json', 'utf8'));
+const adaptersSuite = readJson('tests/conformance/adapters.json');
 for (const c of adaptersSuite.schemaOrg) {
   test(`adapters schema.org: ${c.name}`, () => {
     const event = applyPatch(adaptersSuite.baseline, c.changes, c.omit);
@@ -387,7 +391,8 @@ for (const c of adaptersSuite.iCalendar) {
 
 if (adaptersSuite.exampleIcsFixtures) {
   test('adapters icalendar: all examples match committed ICS fixtures', () => {
-    const { examplesDir, generatedDir } = adaptersSuite.exampleIcsFixtures;
+    const examplesDir = path.join(ROOT, adaptersSuite.exampleIcsFixtures.examplesDir);
+    const generatedDir = path.join(ROOT, adaptersSuite.exampleIcsFixtures.generatedDir);
     const files = readdirSync(examplesDir).filter(f => f.endsWith('.openajang.json'));
     let produced = 0;
     for (const file of files) {

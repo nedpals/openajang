@@ -1,6 +1,19 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { resolveTemporal } from '../src/scripts/temporal.ts';
+import { candidates } from '../src/scripts/time-zone.ts';
+
+test('zone candidates resolve ordinary times, reject DST gaps, and list both overlap offsets', () => {
+  assert.deepEqual(
+    candidates('2027-05-12', '14:30', 'Asia/Manila').map((c) => c.value),
+    ['2027-05-12T14:30:00+08:00'],
+  );
+  assert.equal(candidates('2027-03-14', '02:30', 'America/New_York').length, 0);
+  assert.deepEqual(
+    candidates('2027-11-07', '01:30', 'America/New_York').map((c) => c.offset).sort(),
+    ['-04:00', '-05:00'],
+  );
+});
 
 test('registration boundaries allow omission but require a complete date and time', () => {
   assert.equal(resolveTemporal({ date: '', time: '', offset: '' }, '', true).value, '');

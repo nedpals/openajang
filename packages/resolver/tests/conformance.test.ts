@@ -7,7 +7,8 @@ import {
   ResolverDiscoveryError
 } from '../dist/node.js';
 
-const suite = JSON.parse(readFileSync('tests/conformance/discovery.json', 'utf8'));
+const ROOT = new URL('../../../', import.meta.url);
+const suite = JSON.parse(readFileSync(new URL('tests/conformance/discovery.json', ROOT), 'utf8'));
 
 for (const c of suite.normalizeUrl) {
   test(`discovery normalizeUrl: ${c.name}`, () => {
