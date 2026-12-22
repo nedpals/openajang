@@ -17,8 +17,18 @@ ROOT=Path(__file__).resolve().parents[1]
 MEDIA='application/vnd.openajang+json'
 DATE_RE=re.compile(r'^\d{4}-\d{2}-\d{2}$')
 STAMP_RE=re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$')
+NON_BLANK_RE=re.compile('[^\u0009-\u000D\u001C-\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]')
 URI_ASCII_RE=re.compile(r'^[\x21-\x7e]+$')
 FORBIDDEN_HOST_CHARS=set('\x00\t\n\r #/:<>?@[\\]^|%')
+PLACEHOLDER_VENUES=('tba','tbd','to be announced')
+TOP_LEVEL_OPTIONAL_FIELDS=('$schema','id','summary','description','language','status_note','ends_at','time_zone','co_organizers','publisher','registration','tickets','image','tags','series','same_as','extensions')
+PARTY_OPTIONAL_FIELDS=('id','url','email','phone')
+ADDRESS_OPTIONAL_FIELDS=('street','locality','region','postal_code','country')
+VIRTUAL_OPTIONAL_FIELDS=('status','url','platform','instructions')
+REGISTRATION_OPTIONAL_FIELDS=('url','status','opens_at','closes_at','instructions')
+TICKET_OPTIONAL_FIELDS=('description','url','seller','price','availability','sales_start','sales_end')
+IMAGE_OPTIONAL_FIELDS=('alt','width','height')
+SERIES_OPTIONAL_FIELDS=('title','url')
 class Invalid(ValueError):pass
 
 def parse_stamp(value):
@@ -141,6 +151,115 @@ def validate(d):
     tags=[s.casefold() for s in d.get('tags',[])]
     if len(set(tags))!=len(tags):raise Invalid('Duplicate tags after case folding')
     return d
+
+def _is_blank_string(value):
+    return isinstance(value,str) and not NON_BLANK_RE.search(value)
+
+def _is_empty_optional(value):
+    return value is None or _is_blank_string(value) or (isinstance(value,list) and len(value)==0)
+
+def validate_for_consumer(d):
+    """Deep-copy input, normalize harmless optional-field slips, validate strictly, and return warnings."""
+    if not isinstance(d,dict):
+        return {'valid':False,'errors':[{'code':'invalid','path':'','message':'Document must be a single JSON object'}],'warnings':[]}
+    normalized=copy.deepcopy(d)
+    warnings=[]
+
+    def strip_empty(obj,base_path,fields):
+        for field in fields:
+            if field in obj and _is_empty_optional(obj[field]):
+                del obj[field]
+                warnings.append({'code':'normalized-empty-optional','path':f'{base_path}/{field}','message':f'Removed empty optional field {base_path}/{field}'})
+
+    strip_empty(normalized,'',TOP_LEVEL_OPTIONAL_FIELDS)
+    if normalized.get('status')!='rescheduled' and 'previous_starts_at' in normalized and _is_empty_optional(normalized['previous_starts_at']):
+        del normalized['previous_starts_at']
+        warnings.append({'code':'normalized-empty-optional','path':'/previous_starts_at','message':'Removed empty optional field /previous_starts_at'})
+
+    if 'tags' in normalized and isinstance(normalized['tags'],list):
+        seen_tags=set()
+        next_tags=[]
+        for i,entry in enumerate(normalized['tags']):
+            if entry is None or _is_blank_string(entry):
+                warnings.append({'code':'normalized-empty-optional','path':f'/tags/{i}','message':f'Removed empty tag entry at /tags/{i}'})
+                continue
+            if isinstance(entry,str):
+                folded=entry.casefold()
+                if folded in seen_tags:
+                    warnings.append({'code':'tag-duplicate-deduped','path':f'/tags/{i}','message':f'Removed duplicate tag after case folding at /tags/{i}'})
+                    continue
+                seen_tags.add(folded)
+            next_tags.append(entry)
+        if not next_tags:
+            del normalized['tags']
+            warnings.append({'code':'normalized-empty-optional','path':'/tags','message':'Removed empty optional field /tags'})
+        else:
+            normalized['tags']=next_tags
+
+    if isinstance(normalized.get('organizer'),dict):
+        strip_empty(normalized['organizer'],'/organizer',PARTY_OPTIONAL_FIELDS)
+    if isinstance(normalized.get('publisher'),dict):
+        strip_empty(normalized['publisher'],'/publisher',PARTY_OPTIONAL_FIELDS)
+    if isinstance(normalized.get('co_organizers'),list):
+        for i,party in enumerate(normalized['co_organizers']):
+            if isinstance(party,dict):
+                strip_empty(party,f'/co_organizers/{i}',PARTY_OPTIONAL_FIELDS)
+
+    loc=normalized.get('location')
+    if isinstance(loc,dict):
+        phys=loc.get('physical')
+        if isinstance(phys,dict):
+            phys_fields=('status','name','id','url','address','coordinates','instructions') if phys.get('status')=='to_be_announced' else ('status','id','url','address','coordinates','instructions')
+            strip_empty(phys,'/location/physical',phys_fields)
+            addr=phys.get('address')
+            if isinstance(addr,dict):
+                strip_empty(addr,'/location/physical/address',ADDRESS_OPTIONAL_FIELDS)
+                country=addr.get('country')
+                if isinstance(country,str) and re.fullmatch(r'[a-zA-Z]{2}',country):
+                    upper=country.upper()
+                    if country!=upper and pycountry.countries.get(alpha_2=upper) is not None:
+                        addr['country']=upper
+                        warnings.append({'code':'normalized-country','path':'/location/physical/address/country','message':f'Normalized country code to uppercase {upper}'})
+        virt=loc.get('virtual')
+        if isinstance(virt,dict):
+            strip_empty(virt,'/location/virtual',VIRTUAL_OPTIONAL_FIELDS)
+
+    if isinstance(normalized.get('registration'),dict):
+        strip_empty(normalized['registration'],'/registration',REGISTRATION_OPTIONAL_FIELDS)
+
+    if isinstance(normalized.get('tickets'),list):
+        for i,ticket in enumerate(normalized['tickets']):
+            if not isinstance(ticket,dict):continue
+            base=f'/tickets/{i}'
+            strip_empty(ticket,base,TICKET_OPTIONAL_FIELDS)
+            if isinstance(ticket.get('seller'),dict):
+                strip_empty(ticket['seller'],f'{base}/seller',PARTY_OPTIONAL_FIELDS)
+            price=ticket.get('price')
+            if isinstance(price,dict):
+                currency=price.get('currency')
+                if isinstance(currency,str) and re.fullmatch(r'[a-zA-Z]{3}',currency):
+                    upper=currency.upper()
+                    if currency!=upper and pycountry.currencies.get(alpha_3=upper) is not None:
+                        price['currency']=upper
+                        warnings.append({'code':'normalized-currency','path':f'{base}/price/currency','message':f'Normalized currency code to uppercase {upper}'})
+
+    if isinstance(normalized.get('image'),dict):
+        strip_empty(normalized['image'],'/image',IMAGE_OPTIONAL_FIELDS)
+    if isinstance(normalized.get('series'),dict):
+        strip_empty(normalized['series'],'/series',SERIES_OPTIONAL_FIELDS)
+
+    try:
+        validate(normalized)
+    except (Invalid,ValueError,TypeError) as e:
+        return {'valid':False,'errors':[{'code':'invalid','path':'','message':str(e)}],'warnings':warnings}
+
+    venue=normalized.get('location',{}).get('physical',{}).get('name')
+    if isinstance(venue,str) and venue.strip().casefold() in PLACEHOLDER_VENUES:
+        warnings.append({'code':'placeholder-venue','path':'/location/physical/name','message':'Use physical.status, not a placeholder venue'})
+    if DATE_RE.fullmatch(normalized['starts_at']) and 'time_zone' not in normalized:
+        warnings.append({'code':'missing-time-zone','path':'/time_zone','message':'Date-only event omits time_zone; consumers must apply conservative date bounds'})
+
+    return {'valid':True,'event':normalized,'errors':[],'warnings':warnings}
 
 def event_id(d):return d.get('id',d['url'])
 
