@@ -1,4 +1,4 @@
-import type { ActionDescriptor, OpenAjangEvent, RegistrationStatus } from './types.js';
+import type { ActionDescriptor, OpenAjangEvent, PricingClassification, RegistrationStatus } from './types.js';
 import { compareStamps, isFullDate, parseStamp } from './parser.js';
 
 export type Freshness = 'fresh' | 'stale' | 'unknown';
@@ -23,6 +23,40 @@ export interface EventActionPolicy {
   action: ActionDescriptor | null;
   displayState: RegistrationDisplayState;
   allowActivePrompts: boolean;
+  cautious: boolean;
+}
+
+const ZERO_AMOUNT_RE = /^0(\.0+)?$/;
+const POSITIVE_AMOUNT_RE = /^(0\.[0-9]*[1-9][0-9]*|[1-9][0-9]*(\.[0-9]+)?)$/;
+
+/**
+ * Classifies an event's published ticket pricing into free, paid, mixed, or
+ * unpublished without inferring unstated prices.
+ */
+export function classifyPricing(d: OpenAjangEvent | Record<string, any>): PricingClassification {
+  if (d === null || typeof d !== 'object') return 'unpublished';
+  const tickets = (d as Record<string, any>).tickets;
+  if (!Array.isArray(tickets) || tickets.length === 0) return 'unpublished';
+
+  let allValidPrice = true;
+  let hasZero = false;
+  let hasPositive = false;
+
+  for (const ticket of tickets) {
+    const amount = ticket && typeof ticket === 'object' ? ticket.price?.amount : undefined;
+    if (typeof amount === 'string' && ZERO_AMOUNT_RE.test(amount)) {
+      hasZero = true;
+    } else if (typeof amount === 'string' && POSITIVE_AMOUNT_RE.test(amount)) {
+      hasPositive = true;
+    } else {
+      allValidPrice = false;
+    }
+  }
+
+  if (allValidPrice && hasZero && !hasPositive) return 'free';
+  if (hasZero && hasPositive) return 'mixed';
+  if (hasPositive && !hasZero) return 'paid';
+  return 'unpublished';
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -156,7 +190,8 @@ function classifyTimed(starts: string, ends: unknown, now: Date): Timing {
 
 /**
  * Evaluates live registration and purchase prompts from the document, current
- * instant, and caller-supplied freshness. Historical fields stay unchanged.
+ * instant, and caller-supplied freshness using the consolidated display
+ * precedence. Historical fields stay unchanged.
  */
 export function eventActionPolicy(
   d: OpenAjangEvent | Record<string, any>,
@@ -165,6 +200,19 @@ export function eventActionPolicy(
   const event = d !== null && typeof d === 'object' ? (d as Record<string, any>) : {};
   const now = validNow(context?.now);
   const freshness = context?.freshness;
+  const suppressed: EventActionPolicy = {
+    action: null,
+    displayState: 'suppressed',
+    allowActivePrompts: false,
+    cautious: false
+  };
+
+  // 1. Lifecycle gate.
+  if (event.status !== 'scheduled' && event.status !== 'rescheduled') {
+    return suppressed;
+  }
+
+  // 2. Clock timing gate.
   const starts = event.starts_at;
   const timing: Timing =
     !now || typeof starts !== 'string'
@@ -172,22 +220,16 @@ export function eventActionPolicy(
       : DATE_RE.test(starts)
         ? classifyDateOnly(starts, event.ends_at, now, event.time_zone)
         : classifyTimed(starts, event.ends_at, now);
-  const lifecycleActive = event.status === 'scheduled' || event.status === 'rescheduled';
-  const allowActivePrompts =
-    lifecycleActive &&
-    freshness === 'fresh' &&
-    (timing === 'upcoming' || timing === 'ongoing' || timing === 'date-only');
+  if (timing === 'ended' || timing === 'started' || timing === 'unknown') {
+    return suppressed;
+  }
 
+  // 3. Registration presence and shape.
   const reg = event.registration;
   if (reg === undefined || reg === null) {
-    return { action: null, displayState: 'none', allowActivePrompts };
+    return { action: null, displayState: 'none', allowActivePrompts: freshness === 'fresh', cautious: false };
   }
-  const suppressed: EventActionPolicy = {
-    action: null,
-    displayState: 'suppressed',
-    allowActivePrompts
-  };
-  if (!allowActivePrompts || typeof reg !== 'object' || Array.isArray(reg)) {
+  if (typeof reg !== 'object' || Array.isArray(reg)) {
     return suppressed;
   }
 
@@ -198,41 +240,57 @@ export function eventActionPolicy(
     }
     published = reg.status as RegistrationStatus;
   }
+
+  // 4. Explicit closed / valid not_yet_open states.
   if (published === 'closed') {
-    return { action: null, displayState: 'closed', allowActivePrompts };
+    return { action: null, displayState: 'closed', allowActivePrompts: freshness === 'fresh', cautious: false };
   }
 
   const opens = reg.opens_at === undefined || reg.opens_at === null ? null : compareStampToNow(reg.opens_at, now!);
   const closes = reg.closes_at === undefined || reg.closes_at === null ? null : compareStampToNow(reg.closes_at, now!);
-  if (
+  let deadlinesInvalid =
     (opens === null && reg.opens_at !== undefined && reg.opens_at !== null) ||
-    (closes === null && reg.closes_at !== undefined && reg.closes_at !== null)
-  ) {
-    return suppressed;
-  }
-  if (opens !== null && closes !== null) {
+    (closes === null && reg.closes_at !== undefined && reg.closes_at !== null);
+
+  if (!deadlinesInvalid && opens !== null && closes !== null) {
     try {
-      if (compareStamps(reg.closes_at, reg.opens_at) <= 0) return suppressed;
+      if (compareStamps(reg.closes_at, reg.opens_at) <= 0) deadlinesInvalid = true;
     } catch {
-      return suppressed;
+      deadlinesInvalid = true;
     }
   }
-  if (closes !== null && closes <= 0) return suppressed;
-  if (published === 'not_yet_open') {
-    return opens !== null && opens <= 0
-      ? suppressed
-      : { action: null, displayState: 'not_yet_open', allowActivePrompts };
+  if (!deadlinesInvalid && closes !== null && closes <= 0) {
+    deadlinesInvalid = true;
   }
-  if (opens !== null && opens > 0) {
-    return suppressed;
+
+  if (published === 'not_yet_open') {
+    if (!deadlinesInvalid && !(opens !== null && opens <= 0)) {
+      return { action: null, displayState: 'not_yet_open', allowActivePrompts: freshness === 'fresh', cautious: false };
+    }
+    deadlinesInvalid = true;
+  } else if (opens !== null && opens > 0) {
+    deadlinesInvalid = true;
   }
 
   const url = typeof reg.url === 'string' && reg.url.trim().length > 0 ? reg.url : null;
+
+  // 5. Contradictory/invalid deadlines or non-fresh source downgrade to cautious view.
+  if (deadlinesInvalid || freshness !== 'fresh') {
+    return {
+      action: url ? { label: 'View registration', url } : null,
+      displayState: 'view',
+      allowActivePrompts: false,
+      cautious: true
+    };
+  }
+
+  // 6. Fresh and consistent.
   const label =
     published === 'open' ? 'Register' : published === 'waitlist' ? 'Join waitlist' : 'View registration';
   return {
     action: url ? { label, url } : null,
     displayState: published === 'open' || published === 'waitlist' ? published : 'view',
-    allowActivePrompts
+    allowActivePrompts: true,
+    cautious: false
   };
 }

@@ -13,6 +13,8 @@ export type PhysicalVenueStatus = VenueStatus;
 
 export type VirtualVenueStatus = VenueStatus;
 
+export type PricingClassification = 'free' | 'paid' | 'mixed' | 'unpublished';
+
 export type RegistrationStatus =
   | 'not_yet_open'
   | 'open'
@@ -168,4 +170,11 @@ export interface ValidationResult<T = OpenAjangEvent> {
   valid: boolean;
   event?: T;
   errors: Diagnostic[];
+}
+
+export interface ConsumerValidationResult<T = OpenAjangEvent> {
+  valid: boolean;
+  event?: T;
+  errors: Diagnostic[];
+  warnings: Diagnostic[];
 }
