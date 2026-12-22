@@ -128,6 +128,84 @@ function virtualLocationText(virtual: RecordObject): string {
   }
   return 'Online details to be announced';
 }
+function normalizeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
+function truncateText(text: string, maxLength = 240): string {
+  if (text.length <= maxLength) return text;
+  const slice = text.slice(0, maxLength - 3);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLength * 0.6) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[\s,.;:]+$/, '')}...`;
+}
+function openGraphTitle(event: RecordObject): string {
+  const base = normalizeText(event.title) || 'Untitled event';
+  if (event.status === 'cancelled' && !/^cancelled\s*:/i.test(base)) {
+    return `Cancelled: ${base}`;
+  }
+  if (event.status === 'postponed' && !/^postponed\s*:/i.test(base)) {
+    return `Postponed: ${base}`;
+  }
+  return base;
+}
+function openGraphDescription(event: RecordObject): string {
+  const rawStart = typeof event.starts_at === 'string' ? event.starts_at.trim() : '';
+  const rawEnd = typeof event.ends_at === 'string' ? event.ends_at.trim() : '';
+  const isDateOnly = /^\d{4}-\d\d-\d\d$/.test(rawStart);
+  const datePart = rawStart
+    ? `${rawStart}${rawEnd ? ` to ${rawEnd}` : ''}${isDateOnly ? ' (hours not published)' : ''}`
+    : '';
+  let schedulePart = '';
+  if (event.status === 'postponed') {
+    schedulePart = datePart
+      ? `Postponed (was planned for ${datePart}, unconfirmed)`
+      : 'Postponed (new date unconfirmed)';
+  } else if (event.status === 'cancelled') {
+    schedulePart = datePart ? `Cancelled (${datePart})` : 'Cancelled';
+  } else if (event.status === 'completed') {
+    schedulePart = datePart ? `Completed (${datePart})` : 'Completed';
+  } else if (event.status === 'rescheduled') {
+    schedulePart = datePart ? `Rescheduled (${datePart})` : 'Rescheduled';
+  } else {
+    schedulePart = datePart;
+  }
+  const body =
+    normalizeText(event.summary) ||
+    normalizeText(event.description) ||
+    normalizeText(event.status_note);
+  const combined = [schedulePart, body].filter(Boolean).join('. ');
+  return truncateText(combined || openGraphTitle(event), 240);
+}
+export function renderOpenGraphMeta(event: RecordObject): string {
+  const title = openGraphTitle(event);
+  const description = openGraphDescription(event);
+  const tags = [
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:title" content="${escape(title)}">`,
+    `<meta property="og:description" content="${escape(description)}">`,
+    `<meta name="description" content="${escape(description)}">`,
+  ];
+  const canonicalUrl = safeUrl(event.url);
+  if (canonicalUrl) {
+    tags.push(`<meta property="og:url" content="${escape(canonicalUrl)}">`);
+    tags.push(`<link rel="canonical" href="${escape(canonicalUrl)}">`);
+  }
+  const imageUrl = safeUrl(event.image?.url);
+  if (imageUrl) {
+    tags.push(`<meta property="og:image" content="${escape(imageUrl)}">`);
+    const alt = normalizeText(event.image?.alt);
+    if (alt) {
+      tags.push(`<meta property="og:image:alt" content="${escape(alt)}">`);
+    }
+    if (Number.isInteger(event.image?.width) && event.image.width > 0) {
+      tags.push(`<meta property="og:image:width" content="${escape(event.image.width)}">`);
+    }
+    if (Number.isInteger(event.image?.height) && event.image.height > 0) {
+      tags.push(`<meta property="og:image:height" content="${escape(event.image.height)}">`);
+    }
+  }
+  return tags.join('\n');
+}
 export function render(
   event: RecordObject,
   showImage = true,
