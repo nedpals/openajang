@@ -25,7 +25,7 @@ The document's [effective Event ID](/spec/#2-terminology) is its `id` if it has 
 
 Record that an event reached you through this directory: the feed URL, entry `id`, entry `updated` and retrieval time belong in feed provenance fields. Keep them separate from the Document URL and its origin, the Event URL, and the source relationship record ([§2 Refresh, identity, and source provenance](/feeds/#2-refresh-identity-and-source-provenance)). A directory's link, a publisher feed entry or an ID copied into a feed does not prove the organizer authorized the listing or grant authority over the document.
 
-Apply the same labels as direct imports: validity, source-linked relationship and organizer verification are separate ([Resolve and import a URL](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)). If neither the Event URL nor a previously followed source establishes the document link, report the relationship as unverified according to your own policy. A conflicting source, including another document with the same effective Event ID, must not silently overwrite a known event or change its saved registration URL. Keep the saved event bound to the source it followed, record the competing claim, and require continuity from the previous source before switching ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts), [spec §5.1](/spec/#51-identity)).
+Keep validity, source-linked relationship and organizer verification separate ([source relationship and organizer verification](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)). A conflicting source, including another document with the same effective Event ID, must not silently overwrite a known event or change its saved registration URL. Keep the saved event bound to the source it followed and require continuity before switching ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts), [spec §5.1](/spec/#51-identity)).
 
 ### Take structured facts from the document
 
@@ -35,23 +35,15 @@ The summary is plain text written for readers and for ordinary feed readers. Dat
 
 A feed is a bounded discovery list. It is not a complete snapshot of the directory and not a lossless change log. An event that disappears from the feed has not been cancelled or deleted ([§3 Changes, cancellation, and disappearance](/feeds/#3-changes-cancellation-and-disappearance)). Keep the saved event and keep refreshing its Document URL directly.
 
-The profile says a consumer should refresh saved events directly, independent of whether the event is still in the feed. The core spec says the same ([§2](/feeds/#2-refresh-identity-and-source-provenance), [spec §8.3](/spec/#83-redirects-caching-and-refresh)). The reason is practical: a bounded feed can drop an entry before the app ever sees it marked cancelled. An app that only reads the feed must not promise reliable cancellation delivery for saved events. The refresh outcomes for a stored Document URL are in [Store and refresh events](/docs/store-and-refresh-events/).
+Refresh saved events directly, independent of whether the event is still in the feed ([§2](/feeds/#2-refresh-identity-and-source-provenance), [spec §8.3](/spec/#83-redirects-caching-and-refresh)). A bounded feed can drop an entry before it is marked cancelled, so a feed-only consumer must not promise reliable cancellation delivery for saved events. Refresh outcomes for a stored Document URL are covered in [Store and refresh events](/docs/store-and-refresh-events/).
 
 ### Keep three clocks apart
 
-Three timestamps can look alike and measure different things.
-
-| Timestamp | What it records | Set by |
-| --- | --- | --- |
-| Atom entry `updated` | The directory's significant modification of that entry | The directory |
-| Document `updated_at` | The organizer's material change to the event | The organizer |
-| Retrieval time | When your app last fetched the document | Your app |
-
-Entry `updated` is not a copy of `updated_at`, not a retrieval timestamp, and not a clock for resolving conflicts between sources ([§1](/feeds/#1-feed-contract), [spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). Keep each in its own field.
+In a feed, entry `updated` records when the directory modified its entry, which is separate from the document's `updated_at` and your app's retrieval time. Never copy `updated_at` into entry `updated` or use entry `updated` to resolve conflicts between sources; see [Three clocks](/docs/store-and-refresh-events/#three-clocks) for the full comparison.
 
 ## Running a feed
 
-A directory that claims this profile must follow its requirements and RFC 4287. The profile says a service should offer Atom for interoperable OpenAjang subscriptions, and may offer RSS or another interface as well. No new XML vocabulary and no JSON wrapper is introduced ([FEEDS.md](/feeds/)).
+A directory claiming this profile must follow RFC 4287 and [FEEDS.md](/feeds/), offering Atom for interoperable subscriptions (RSS or another interface may be offered alongside it). No new XML vocabulary or JSON wrapper is introduced.
 
 ### The feed itself
 
@@ -127,33 +119,27 @@ Treat a cancellation as an ordinary entry update: keep the `id`, advance `update
 
 Your feed is a bounded discovery list, not a full snapshot, so omission from it means neither cancellation nor deletion. You should order entries by most recent significant update, keep recently changed and cancelled entries available long enough for the polling audience you intend to serve, and document the feed size and retention period. No finite retention guarantees that a consumer who was away for longer than that period will see a change ([§3](/feeds/#3-changes-cancellation-and-disappearance)).
 
-The profile defers two optional capabilities: RFC 6721 tombstones and RFC 5005 paging and archives. If you adopt tombstones later, a tombstone only removes your directory's entry. It does not set the organizer's event status and does not authorize anyone to delete copies from other sources ([§3](/feeds/#3-changes-cancellation-and-disappearance)).
+RFC 6721 tombstones and RFC 5005 paging and archives are deferred optional capabilities. If you adopt tombstones later, a tombstone only removes your directory's entry; it does not set the organizer's event status or authorize anyone to delete copies from other sources ([§3](/feeds/#3-changes-cancellation-and-disappearance)).
 
 ### An RSS alternative
 
-The profile describes an RSS 2.0 form as informative. Use a stable `guid` with `isPermaLink="false"` equal to the Event ID, a human `<link>`, a useful `<description>`, and an Atom-namespaced typed JSON `atom:link` in each item. This is an OpenAjang convention, and ordinary RSS readers are not guaranteed to treat it any particular way. `pubDate` records publication, not the event start, and `lastBuildDate` tracks channel changes, not per-item modification. Do not rewrite `pubDate` on every edit, and do not create a new GUID to force a notification ([§5 RSS alternative](/feeds/#5-rss-alternative-informative)).
+RSS 2.0 is supported as an informative alternative. Use a stable `guid` with `isPermaLink="false"` equal to the Event ID, a human `<link>`, a useful `<description>`, and an Atom-namespaced typed JSON `atom:link` in each item. This is an OpenAjang convention, and ordinary RSS readers are not guaranteed to treat it any particular way. `pubDate` records publication, not the event start, and `lastBuildDate` tracks channel changes, not per-item modification. Do not rewrite `pubDate` on every edit, and do not create a new GUID to force a notification ([§5 RSS alternative](/feeds/#5-rss-alternative-informative)).
 
 ## Publisher feeds
 
 An organizer can publish its own feed, such as `/events.atom` on static hosting, with the same entry contract. Advertise it from pages you control with `<link rel="alternate" type="application/atom+xml" href="/events.atom" title="Events">`. An indexer polls it conditionally and validates each linked document. It still refreshes saved events at their source, because a bounded feed can drop entries. A cancellation is an entry update, and an unchanged rebuild must not advance `updated` ([§6 Publisher feeds](/feeds/#6-publisher-feeds)).
 
-## Atom Service checklist
+## Before you ship
 
-Atom Service is one of the optional companion capabilities, reported separately from the core roles ([spec §9](/spec/#9-extensions-versions-and-conformance)). The Atom profile is normative only for services that explicitly claim it ([spec §11](/spec/#11-references-and-companion-status)). The items below restate the profile's requirements, except those marked as recommended, which the profile words as "should".
+Verify these behaviors before publishing a directory or publisher feed:
 
-| Check | Source |
-| --- | --- |
-| Feed is UTF-8 Atom served as `application/atom+xml`, with permanent `id`, `title`, `updated`, service `author` and `self` link | [§1](/feeds/#1-feed-contract) |
-| Feed `updated` does not advance on unchanged rebuilds | [§1](/feeds/#1-feed-contract) |
-| Every entry `id` equals the effective Event ID and stays the same across revisions | [§1](/feeds/#1-feed-contract) |
-| Every entry has a title, a plain-text summary, `updated`, one typed JSON `alternate` link and a `text/html` `alternate` link | [§1](/feeds/#1-feed-contract) |
-| Summary facts come from the validated document, and directory edits are not written back without authorization | [§1](/feeds/#1-feed-contract) |
-| Sources are refreshed under a documented freshness policy before a new change is claimed | [§2](/feeds/#2-refresh-identity-and-source-provenance) |
-| Event updates keep the entry `id` and advance entry `updated` | [§3](/feeds/#3-changes-cancellation-and-disappearance) |
-| Cancellation is an update with a visible label and a link to the cancelled JSON, and no tombstone stands for it | [§3](/feeds/#3-changes-cancellation-and-disappearance) |
-| Recommended: entries are ordered by most recent significant update | [§3](/feeds/#3-changes-cancellation-and-disappearance) |
-| Recommended: recently changed and cancelled entries stay available long enough for the intended polling audience | [§3](/feeds/#3-changes-cancellation-and-disappearance) |
-| Recommended: feed size and retention are documented | [§3](/feeds/#3-changes-cancellation-and-disappearance) |
+- Serve UTF-8 Atom as `application/atom+xml` with permanent `id`, `title`, `updated`, service `author` and `self` link, without advancing `updated` on unchanged rebuilds.
+- Give each entry an `id` matching the effective Event ID, a plain-text summary built from the validated document, `updated`, one distinct typed JSON `alternate` link, and a `text/html` `alternate` link.
+- Refresh sources under a documented freshness policy before claiming changes, and never write directory edits back to an organizer's event without authorization.
+- Keep updates and cancellations on the same entry `id` with advancing `updated`, link to the cancelled JSON, and never use a tombstone to represent cancellation.
+- Order entries by most recent significant update, retain changed and cancelled items for your target polling audience, and document your feed size and retention window.
+
+Atom Service is an optional companion role. Full normative requirements live in [FEEDS.md](/feeds/) and [spec §9](/spec/#9-extensions-versions-and-conformance).
 
 ## Next
 

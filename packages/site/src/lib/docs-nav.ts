@@ -1,13 +1,12 @@
 export const sections = [
-  { id: 'start', label: 'Start' },
-  { id: 'organizers', label: 'Organizers' },
-  { id: 'platforms', label: 'Platform developers' },
-  { id: 'apps', label: 'App and directory builders' },
-  { id: 'developers', label: 'Developers' },
-  { id: 'evaluate', label: 'Evaluate and reference' }
+  { id: 'overview', label: 'Overview' },
+  { id: 'organizers', label: 'For organizers' },
+  { id: 'platforms', label: 'For platforms & tools' },
+  { id: 'apps', label: 'For apps & directories' },
+  { id: 'reference', label: 'Reference' }
 ] as const;
 
-export const sectionIds = ['start', 'organizers', 'platforms', 'apps', 'developers', 'evaluate'] as const;
+export const sectionIds = ['overview', 'organizers', 'platforms', 'apps', 'reference'] as const;
 
 export type SectionId = (typeof sectionIds)[number];
 

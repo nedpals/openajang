@@ -1,73 +1,75 @@
 ---
 title: Versioning and stability
-description: What the OpenAjang 0.1 working draft promises about schema identifiers, new contracts, media types and SDK versions.
-section: evaluate
+description: What OpenAjang 0.1 guarantees for schema identifiers, media types, breaking changes, and SDK versions.
+section: reference
 order: 2
 ---
 
-OpenAjang `0.1` is an active working draft. Deciding whether to adopt the format requires understanding what the project currently guarantees across schema identifiers, compatibility rules, media types, and SDK packages, as well as what remains open to revision.
-
-## Current status
-
-The [specification](/spec/) is a working draft, version `0.1`. The [Atom feed profile](/feeds/) is an optional companion, also a working draft. While `0.1` is a working draft, stability expectations follow the explicit commitments below.
+OpenAjang `0.1` and the optional [Atom feed profile](/feeds/) are working drafts. The `0.1` schema URL is already fixed, while the SDK packages and provisional media type can still change.
 
 ## How a version is identified
 
-Every event document names its contract in the required `$schema` property ([Spec §3.2](/spec/#32-core-properties)). For `0.1` the value is exactly:
+Every event document declares its contract in the required `$schema` property ([spec §3.2](/spec/#32-core-properties)). For `0.1`, the value is exact:
 
 ```jsonc
 // Fragment: required in every 0.1 document
 "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json"
 ```
 
-The schema URL identifies the version ([Spec §3](/spec/#3-document-and-authoring-rules)). The media type does not.
+The schema URL identifies the version ([spec §3](/spec/#3-document-and-authoring-rules)). The HTTP media type does not.
 
-## What the spec promises
+## Schema guarantees
 
-These rules come from [Spec §9](/spec/#9-extensions-versions-and-conformance).
+These rules come from [spec §9](/spec/#9-extensions-versions-and-conformance):
 
-- The schema identifier for `0.1` is immutable. Once published, a schema identifier must not be reused for an incompatible contract. A document that carries the `0.1` URL will not later be read against an incompatible contract under that same URL.
-- Unknown schema identifiers must not be silently treated as supported. An implementation has to support a contract explicitly before it accepts documents that name it.
-- Bundle or cache the schemas you know. Do not fetch arbitrary schemas or remote references supplied by a document during validation. If the public schema URL is temporarily unavailable, that does not make a document invalid when it can be checked against a bundled copy.
+- The `0.1` schema URL is immutable. Once published, a schema identifier must not be reused for an incompatible contract.
+- Implementations must not silently treat unknown schema identifiers as supported. Support a contract explicitly before accepting documents that name it.
+- Bundle or cache the schemas you support. Never fetch arbitrary schemas or remote references supplied by a document during validation. Temporary unavailability of the public schema URL does not invalidate a document checked against a bundled copy.
 
-## The media type is provisional
+## Media type
 
-Documents must be served as `application/vnd.openajang+json` or `application/json`. The vendor media type is provisional and unregistered ([Spec §3](/spec/#3-document-and-authoring-rules)). The feed profile uses the same type in its JSON links, and the core's provisional status applies there too ([Feeds §1](/feeds/#1-feed-contract)).
+Serve event documents as `application/vnd.openajang+json` or `application/json` (parameters such as `charset=utf-8` are allowed). The vendor media type is provisional and unregistered ([spec §3](/spec/#3-document-and-authoring-rules)). The feed profile uses the same media type for its JSON links ([feeds §1](/feeds/#1-feed-contract)).
 
-## How an incompatible contract would be introduced
+## Introducing a breaking contract
 
-The repository's [`PUBLISHING.md`](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) describes how the maintainer introduces a new incompatible contract:
+An incompatible contract requires a new schema URL:
 
-1. The schema gets a new `$id`.
-2. The `$schema` constant that documents must carry changes to match it.
-3. The version declaration in the specification is updated.
-4. The schema URL in documentation examples and event fixtures is updated to the new one.
+1. Assign the schema a new `$id`.
+2. Update the `$schema` constant that documents must carry to match.
+3. Update the version declaration in the specification.
+4. Update the schema URL in documentation examples and event fixtures.
 
-A new incompatible contract therefore requires a new schema URL. Previously published schema contracts stay available at their original public URLs, and repository tags or release archives preserve the source as it was.
+Previously published schema contracts stay available at their original public URLs, and repository tags or release archives preserve historical snapshots.
 
-## SDK versions are separate
+## Separate SDK versions
 
-The TypeScript packages `@openajang/core` and `@openajang/resolver` are optional. You can publish and consume OpenAjang documents without them. The two packages share one version number, and that number is independent of the schema version ([`PUBLISHING.md`](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md)). An SDK release is not a new contract.
+The TypeScript packages `@openajang/core` and `@openajang/resolver` are optional. You can publish and consume OpenAjang documents without them.
 
-Both packages are currently release candidates for testing and feedback. Their APIs may change before `0.1.0`, the core package's validation behavior may change too ([core README](https://github.com/nedpals/openajang/blob/master/packages/core/README.md)), and further security testing is planned for the resolver's network retrieval ([resolver README](https://github.com/nedpals/openajang/blob/master/packages/resolver/README.md)). Prereleases are published under npm's `next` tag, so you install them like this:
+Both packages share one version number that is independent of the schema version, so an SDK release does not create a new event contract. The packages are currently release candidates for testing and feedback:
+
+- Their APIs may change before `0.1.0`.
+- `@openajang/core`'s validation behavior may still change before `0.1.0`.
+- `@openajang/resolver`'s network retrieval has further security testing planned.
+
+Install prereleases from npm's `next` tag:
 
 ```sh
 npm install @openajang/core@next @openajang/resolver@next
 ```
 
-## What to do as a publisher
+## For publishers
 
-- Use the exact `$schema` URL for the contract you follow, character for character ([Spec §3.2](/spec/#32-core-properties)). Do not derive it or shorten it.
-- Serve documents as `application/vnd.openajang+json` or `application/json` ([Spec §3](/spec/#3-document-and-authoring-rules)). Both are allowed, and neither carries the version.
-- Expect to republish if a new contract appears and you decide to move to it. Your documents would carry its new `$schema` URL and follow its rules. Documents you leave on `0.1` keep pointing at the `0.1` schema, which stays available at its URL.
+- Copy the exact `$schema` URL for the contract you target ([spec §3.2](/spec/#32-core-properties)).
+- Serve documents as `application/vnd.openajang+json` or `application/json` ([spec §3](/spec/#3-document-and-authoring-rules)).
+- If a newer contract appears and you decide to adopt it, republish your documents with the new `$schema` URL. Documents you leave on `0.1` keep pointing at the `0.1` schema, which remains available at its URL.
 
-## What to do as a consumer
+## For consumers
 
-- Decide which contracts you support and list them. Today that is the `0.1` schema URL.
-- Check `$schema` against that list. When a document names a schema you do not support, reject it explicitly or report it as unsupported. Do not guess that it is close enough to `0.1` ([Spec §9](/spec/#9-extensions-versions-and-conformance)).
-- Bundle or cache the schemas you know and validate against those copies. Do not fetch arbitrary schemas a document supplies ([Spec §9](/spec/#9-extensions-versions-and-conformance)).
+- Maintain an explicit list of supported `$schema` URLs. Today that list contains the `0.1` schema URL.
+- Reject or report any document naming a schema URL outside that list. Do not assume an unknown version is close enough to `0.1` ([spec §9](/spec/#9-extensions-versions-and-conformance)).
+- Validate against bundled or cached copies of known schemas. Do not fetch schema URLs from untrusted documents ([spec §9](/spec/#9-extensions-versions-and-conformance)).
 
-## Related
+## Next
 
 - [Specification](/spec/)
 - [SDKs and tools](/docs/sdks-and-tools/)

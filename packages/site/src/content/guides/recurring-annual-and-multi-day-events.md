@@ -5,32 +5,24 @@ section: organizers
 order: 3
 ---
 
-Events that repeat monthly, return every year, or span several days follow a consistent rule in OpenAjang: each document describes one concrete occurrence or one overall edition ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)).
+OpenAjang uses one plain rule for repeating and multi-day events: **one file per meetup or edition**.
 
-Publishers produce individual documents for each date or edition rather than relying on complex recurrence rules, keeping event identity clear and calendar synchronizations reliable.
+Instead of writing recurrence rules like "every second Thursday" or building nested session trees, publish one standalone JSON file for each concrete meetup or each overall edition. That keeps event IDs, cancellations, and ticket updates clean for every app that saves them.
 
-## What one document describes
+## One file per meetup or edition
 
-Each OpenAjang document describes one event occurrence, such as a single meetup night, or one overall edition, such as a whole three-day conference or a four-month exhibition ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)).
+Each file represents either one occurrence (such as a single meetup night) or one overall edition (such as a three-day conference or a four-month exhibition).
 
-What the format supports:
+- Use a separate file for each meeting of a repeating group, each with its own identity.
+- Use one overall file for a multi-day conference or exhibition. Its start and end dates mark the outer envelope; they never imply continuous occupancy or activity on every day.
+- Use the optional `series` object to group related listings under a shared URI. `series` never generates future dates or implies that a ticket for one event admits you to another.
+- Leave recurrence rules, weekly opening hours, and detailed daily schedules out of structured fields (`schedule` is reserved and must stay absent). Write hours and daily agendas in `description` or `instructions`.
 
-- One document per meeting of a repeating event, each with its own identity.
-- One overall document for a multi-day edition. Its dates are the outer envelope of the edition. They do not claim that something happens every day or around the clock ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)).
-- A `series` object that groups related listings under one identifier. It does not generate dates, and it does not say that a ticket for one listing admits you to another ([Spec §6.3](/spec/#63-other-fields)).
+Like every `0.1` document, each file needs a known date and attendance mode. Wait until both are set before publishing; see [which incomplete announcements are supported](/docs/why-openajang/#what-incomplete-announcements-are-supported). For identity stability and edits after publishing, see [Keep an event current](/docs/keep-an-event-current/).
 
-What it leaves out:
+## Monthly meetups
 
-- Repeat rules ("every second Thursday") that expand into dates, weekly opening hours, exceptions to those hours, and session-by-session programs are outside the core ([Spec §1](/spec/#1-purpose-and-scope), [§4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)). The top-level `schedule` property is reserved and must be absent ([Spec §3](/spec/#3-document-and-authoring-rules)). Describe hours and daily schedules in `description` or `instructions` instead.
-- A date range and an attendance mode are still required. An edition announced before its dates or physical, virtual or hybrid mode are known waits until those facts exist ([Spec §1.2](/spec/#12-publication-threshold-for-01), [which incomplete announcements are supported](/docs/why-openajang/#what-incomplete-announcements-are-supported)). Date-only envelopes, unannounced physical venues, postponed starts and precision refinements remain supported.
-
-In practice, you or the tool you publish with write a document for each meeting or edition. OpenAjang does not include a tool that turns a repeat rule into documents. You can copy last month's file and change the fields for the next meeting, as the first example shows.
-
-## A monthly meetup
-
-Publish each meeting as its own document at its own address, and give every one the same `series.id` so apps know they belong together.
-
-Here is the January meeting of an invented community group. Each meeting has its own permanent page, so the page address in `url` is the meeting's identity and `id` is left out ([Spec §5.1](/spec/#51-identity)). If your meeting pages might be renamed or reused, add an `id` as the annual conference example below does.
+Publish each monthly meetup as its own file at its own URL, and share the same `series` object across all of them. Here is a complete January meeting. Because each meeting has a permanent page URL, `id` is omitted and `url` acts as its identity.
 
 ```json
 {
@@ -66,19 +58,15 @@ Here is the January meeting of an invented community group. Each meeting has its
 }
 ```
 
-For February, copy the file and change only what is different about that meeting. This fragment shows the fields that changed; everything else, including `series`, stays the same:
+For February, copy the file and change only the meeting-specific fields:
 
 ```jsonc
 {
-  // A new page and a new document address for this meeting
   "url": "https://example.org/riverside-python/meetups/2027-02",
   "title": "Riverside Python Meetup: February 2027",
   "starts_at": "2027-02-11T18:30:00+08:00",
   "ends_at": "2027-02-11T21:00:00+08:00",
-  // A new document, so this is when its event data was last materially changed;
-  // later rebuilds that change nothing leave it alone
   "updated_at": "2027-01-18T09:00:00Z",
-  // Unchanged: same series, so apps can group the meetings
   "series": {
     "id": "https://example.org/riverside-python/meetups/",
     "title": "Riverside Python Meetup",
@@ -87,19 +75,15 @@ For February, copy the file and change only what is different about that meeting
 }
 ```
 
-A few things to keep in mind:
+Keep three habits in mind:
 
-- Each meeting keeps its own lifecycle. If the February meeting is cancelled or moved, you change only February's document and advance its `updated_at` ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). The other meetings are untouched. [Keep an event current](/docs/keep-an-event-current/) covers those changes.
-- Put the discovery link on each meeting's own page. Resolvers only look at links in the page head that have `rel="alternate"` and the OpenAjang media type (`application/vnd.openajang+json`). They resolve and normalize those links' addresses, drop duplicates, and report an ambiguity error if more than one distinct target remains. For example, a group page whose head links to both the January and February documents cannot be resolved. Ordinary links in the page body do not count ([Spec §8.2](/spec/#82-html-discovery)).
-- Pick a `series.id` once and keep it. It must be an absolute URI ([Spec §6.3](/spec/#63-other-fields)). The group's meetup listing page is a natural choice.
+- Edit each meeting independently. Cancelling or moving February only changes February's file and advances its `updated_at`.
+- Put `<link rel="alternate">` on each meeting's own page. A group index page linking to two different meetup JSON files in its `<head>` causes an ambiguity error.
+- Pick `series.id` once as an absolute URI (your group's meetup listing URL works well) and keep it consistent.
 
-## An annual conference that reuses its homepage
+## Annual conferences reusing a homepage
 
-Give each year's edition its own permanent `id`, even when every edition uses the same homepage as `url`.
-
-Future annual editions must get new IDs, even if the homepage is reused, and an explicit `id` is recommended whenever `url` is a homepage that changes from edition to edition ([Spec §5.1](/spec/#51-identity)). Without one, the effective identity of each edition is the homepage URL, so apps would treat next year's document as an update to last year's event and overwrite it as if it had been rescheduled.
-
-Here is how two editions of an invented conference differ. Both share `url` and `series`; the `id` is what tells them apart:
+When an annual conference reuses the same homepage URL every year, give each year's edition its own permanent `id`. Without distinct IDs, apps read next year's document as a reschedule of last year's conference.
 
 ```jsonc
 // 2026 edition, served at https://example.org/conf/2026.openajang.json
@@ -121,23 +105,17 @@ Here is how two editions of an invented conference differ. Both share `url` and 
 }
 ```
 
-The `id` can be a year-specific URI in a namespace you control, as here, or a UUID URN you generate once (`urn:uuid:...`). Either way, never reuse it ([Spec §5.1](/spec/#51-identity)).
+When you launch the new edition:
 
-When you announce the new edition:
+- Update the homepage `<head>` discovery link to point at the new edition's JSON (keeping only one link).
+- Leave last year's JSON live at its own URL. Apps that saved it keep refreshing it there directly without overwriting it with the new edition. You can set last year's `status` to `"completed"` or leave it as `"scheduled"`.
+- If last year's file had no `id`, keep its identity as the old URL (see [Keep an event current](/docs/keep-an-event-current/#you-moved-your-event-page)) and put the fresh `id` only on the new edition.
 
-- Point the homepage's discovery link at the new edition's document, and keep only one such link in the page head ([Spec §8.2](/spec/#82-html-discovery)).
-- Keep last year's document at its own address. Apps that saved it should keep refreshing it there directly, and if they rediscover from the homepage, they should not switch to a document with a different ID ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). You can set its `status` to `completed`, though past events may also stay `scheduled` ([Spec §5.2](/spec/#52-status)).
-- If last year's document had no `id`, its identity is already the homepage URL. Leave it, or add an `id` set to that same URL, never a fresh UUID ([Spec §5.1](/spec/#51-identity)). The fresh `id` goes on the new edition.
+## Multi-day conferences and exhibitions
 
-## A multi-day conference or exhibition
+Publish one overall file whose `starts_at` and `ends_at` bracket the whole edition, and state the real daily schedule in `description` or location `instructions`.
 
-Publish one overall document whose start and end bracket the whole edition, and describe the actual hours in text.
-
-The date range is the edition's outer calendar envelope. It does not assert continuous activity or activity on every date ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)). Readers learn the real hours from your `description` or location `instructions`, so state them there plainly.
-
-### A conference with known times
-
-If you know the start of the first day and the end of the last, use timed values. Example Conf 2027 runs talks on two days and workshops on a third. The `starts_at` and `ends_at` values span all three days, and the description says when things actually happen:
+### Multi-day conference with known clock times
 
 ```json
 {
@@ -198,9 +176,9 @@ If you know the start of the first day and the end of the last, use timed values
 }
 ```
 
-### An exhibition with visiting hours
+### Multi-day exhibition with visiting hours
 
-If the hours vary by weekday, or you do not want to commit to clock times, use calendar dates. With dates, `ends_at` is the inclusive last day, and the dates do not imply midnight, all-day access, or opening every day ([Spec §4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)). Apps should tell readers that exact hours are not published, which is your cue to put them in text:
+If hours vary by weekday or you want to publish dates before finalizing times, use calendar dates for both `starts_at` and `ends_at`. Here `ends_at` is the inclusive last day. Apps do not treat date ranges as all-day attendance or daily opening, so put the visiting hours in `description`.
 
 ```json
 {
@@ -242,19 +220,14 @@ If the hours vary by weekday, or you do not want to commit to clock times, use c
 }
 ```
 
-Mixed precision is invalid: if `starts_at` is a date, `ends_at` must be a date too ([Spec §4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)). A calendar exporter must not silently turn unknown hours into an all-day block ([Spec §4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)).
+Never mix a date-only `starts_at` with a timed `ends_at`, or the reverse. Both fields must use the same precision.
 
-## Workshops and side events inside a larger edition
+## Workshops and side events
 
-Decide, for each workshop, hackathon, or side event, whether people should be able to import it on its own. That choice decides how you publish it ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)).
+Choose whether a workshop, hackathon, or side event should be importable on its own.
 
-### As ticket options on the overall listing
-
-If the workshops are part of the conference and nobody needs to save one by itself, list them as ticket options on the overall document, as the `workshop-day` ticket above does. Say in each ticket's `description` which days or parts it covers. Apps must not infer which dates or components a ticket covers, or assume a ticket covers the whole date envelope ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation), [§7.2](/spec/#72-tickets)), so the text is the only place that information lives.
-
-### As separate documents
-
-If you want a workshop to be importable as its own event, publish a separate document with its own `id`. Its tickets must describe that workshop ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)):
+- **List it as a ticket option** on the overall conference file (like `workshop-day` above) when nobody needs to save that session separately. Spell out in the ticket `description` which days or parts it covers; apps never infer ticket coverage from dates.
+- **Publish a separate file** with its own `id` when people should be able to import that workshop on its own. Its tickets must describe that workshop alone.
 
 ```jsonc
 {
@@ -272,20 +245,15 @@ If you want a workshop to be importable as its own event, publish a separate doc
       "price": { "amount": "1200.00", "currency": "PHP" }
     }
   ],
-  // Optional: groups it with the conference listings
   "series": { "id": "https://example.org/conf/", "title": "Example Conf" }
 }
 ```
 
-The workshop and the overall conference listing overlap in time. That does not make them duplicates ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)). Sharing a `series` does not say that a conference pass admits you to the workshop, and it does not make the workshop a child of the conference ([Spec §6.3](/spec/#63-other-fields)). If those relationships matter to attendees, write them in the text, as the ticket description above does.
-
-You can do both: keep a plain-text workshop day ticket on the overall listing and publish the individual workshops as separate documents.
+Overlapping dates between the conference and a standalone workshop do not make them duplicates. Sharing `series` only groups them visually; state admission rules in plain text. You can also publish both a workshop-day ticket on the main event and standalone files for individual workshops.
 
 ## Hybrid events and recordings
 
-Set `location.type` to `hybrid` when people can attend in person and remotely somewhere in the event, and say in text which parts offer which mode.
-
-A hybrid listing means both modes exist somewhere in the event. It does not claim that both modes are available on every date ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)). For workshops and tickets, the coverage rules from the previous section apply. Apps must not infer which dates or components a ticket covers, so say in each ticket's description which parts it includes and whether they can be joined remotely. A workshop can also be published as a separate document, with its own `location` and tickets that describe that workshop ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)). A hybrid location needs both a `physical` and a `virtual` object ([Spec §6.2](/spec/#62-location)). If Example Conf streamed its talks but kept workshops in person, the location might look like this:
+Set `location.type` to `"hybrid"` when both in-person and live remote participation exist somewhere in the event, and include both `physical` and `virtual` objects. Explain in text which sessions are remote and which are in person.
 
 ```jsonc
 {
@@ -304,12 +272,20 @@ A hybrid listing means both modes exist somewhere in the event. It does not clai
 }
 ```
 
-Publishers must put important limits like these in core descriptions or instructions, even if an extension adds more structure ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)). The virtual `url` must be public: it can be a page that explains how to join, but never a private join link, password, or personalized link ([Spec §6.2](/spec/#62-location)).
+Put important mode limits in core descriptions or instructions even if you also use an extension. Keep `virtual.url` public: link to an info page for attendees, never a private join token, password, or personalized meeting link.
 
-Recordings are a different case. An in-person event that posts recordings afterward stays `physical`, because a recording alone does not make an event virtual or hybrid ([Spec §6.2](/spec/#62-location)). Mention the recordings in `description`, for example "Talk recordings are posted at https://example.org/conf/videos within two weeks." Use `hybrid` only when live remote participation is part of the event.
+Posting recordings after an in-person event does not make it `hybrid` or `virtual`. Keep `location.type` as `"physical"` and mention the recordings link in `description`.
+
+## Spec references
+
+- Occurrence boundaries and `0.1` threshold: [Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation), [§1.2](/spec/#12-publication-threshold-for-01)
+- Reserved `schedule` property and dates: [Spec §3](/spec/#3-document-and-authoring-rules), [§4.2](/spec/#42-calendar-dates-with-unpublished-clock-times)
+- Identity, statuses, and updates: [Spec §5.1](/spec/#51-identity), [§5.2](/spec/#52-status), [§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)
+- Locations, `series`, and tickets: [Spec §6.2](/spec/#62-location), [§6.3](/spec/#63-other-fields), [§7.2](/spec/#72-tickets)
+- HTML discovery and refresh: [Spec §8.2](/spec/#82-html-discovery), [§8.3](/spec/#83-redirects-caching-and-refresh)
 
 ## Next
 
-- [Keep an event current](/docs/keep-an-event-current/): postponing, rescheduling, or cancelling one meeting or edition.
-- [Publish your first event](/docs/publish-your-first-event/): hosting each document and adding the discovery link.
-- [Extensions](/docs/extensions/): adding structure on top of the core text without changing what it says.
+- [Keep an event current](/docs/keep-an-event-current/) for postponing, rescheduling, or cancelling a single meeting or edition.
+- [Publish your first event](/docs/publish-your-first-event/) for hosting and linking each document.
+- [Extensions](/docs/extensions/) for adding optional structured details without changing core meaning.

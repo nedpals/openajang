@@ -46,7 +46,7 @@ Two URLs matter throughout. The Event URL is the public page a person visits, th
 <aside class="doc-note" aria-label="Before fetching a URL">
 <p class="doc-note-title">Before fetching a URL</p>
 
-Resolvers accept an absolute HTTP(S) URL and fetch it subject to the security requirements below ([§8.1](/spec/#81-inputs-and-direct-json)). A URL that parses correctly is not yet safe to fetch: [§3](/spec/#3-document-and-authoring-rules) says a syntactically valid URL still needs retrieval safety checks, and [§10](/spec/#10-security-and-operational-requirements) says a syntax check alone is not SSRF protection.
+Resolvers accept an absolute HTTP(S) URL and fetch it subject to the security requirements below ([§8.1](/spec/#81-inputs-and-direct-json)). A URL that parses cleanly is not yet safe to fetch: retrieval safety checks still apply ([§3](/spec/#3-document-and-authoring-rules)), and syntax checking alone is not SSRF protection ([§10](/spec/#10-security-and-operational-requirements)).
 
 </aside>
 
@@ -60,7 +60,7 @@ Compare media types case-insensitively and ignore parameters, so `application/js
 
 Documents are served as `application/vnd.openajang+json` or `application/json` ([§3](/spec/#3-document-and-authoring-rules)). For either type, parse and validate exactly one document.
 
-If the document is invalid, report an error. The spec says an invalid JSON document is an error, not an invitation to scrape the page or fall back to another representation ([§8.1](/spec/#81-inputs-and-direct-json)).
+If the document is invalid, report an error. Do not scrape the page or fall back to another representation ([§8.1](/spec/#81-inputs-and-direct-json)).
 
 ### HTML
 
@@ -79,26 +79,28 @@ An event page can advertise its JSON in the document head ([§8.2](/spec/#82-htm
 The rules are narrow so that two resolvers reading the same page find the same document:
 
 - Fetch the HTML without executing scripts. A link added by JavaScript does not exist.
-- Only links in the `head` count. A matching link in the body is ignored.
+- Only links in the document head count (including an implicit head when `<head>` is omitted). Links in the body or inside inert `<template>` elements are ignored.
 - Match the `alternate` relation token and the vendor media type case-insensitively.
 - Ignore a link without an `href`.
-- Resolve `href` against the final fetched HTML URL, ignoring any HTML `<base>` element. The spec calls this deliberate, to avoid disagreement between resolvers. Absolute and relative values are both allowed.
+- Resolve `href` against the final fetched HTML URL, ignoring any HTML `<base>` element so resolvers agree. Absolute and relative values are both allowed.
 - Deduplicate the resolved URLs after the normalization below.
-- Zero candidates means not found. Two or more distinct candidates must produce an ambiguity error. Do not pick one.
-- The linked endpoint must return JSON directly. Recursive HTML discovery is forbidden, so if the linked URL returns another HTML page, discovery fails and you do not look for a link on that page.
+- Zero candidates means not found. Two or more distinct candidates must produce an ambiguity error; do not pick one.
+- The linked endpoint must return JSON directly. Recursive HTML discovery is forbidden, so if the linked URL returns another HTML page, discovery fails.
 - The linked endpoint may return `application/json` even though the link advertised the vendor type.
+
+Exact raw `href` validation (rejecting credentials, malformed percent escapes, raw whitespace, and extra leading slashes such as `///@host`) and WHATWG URL parsing rules are defined in [spec §8.2](/spec/#82-html-discovery).
 
 ### Compare URLs the way the spec does
 
-When you compare discovery URLs, lowercase the scheme and host, remove default ports, resolve dot segments, treat an empty HTTP path as `/`, and remove fragments. Keep query order and path case. Do not treat HTTP and HTTPS as equal and do not strip trailing slashes. This normalization is for URL comparison only: event IDs stay opaque exact strings and must not be rewritten by it ([§8.2](/spec/#82-html-discovery)).
+When comparing discovery URLs, lowercase the scheme and host, remove default ports, resolve dot segments (including percent-encoded `%2e` and `%2e%2e` via WHATWG URL parsing), treat an empty HTTP path as `/`, and remove fragments. Keep query order and path case. Do not equate HTTP and HTTPS or strip trailing slashes. This normalization applies only to URL comparisons; event IDs stay opaque exact strings ([§8.2](/spec/#82-html-discovery)).
 
 ## Follow redirects with a limit
 
-Consumers should follow at most five redirects and should reject an HTTPS-to-HTTP downgrade unless the app was explicitly configured to allow one. Apply retrieval safety to every redirect target, not only to the first URL ([§8.3](/spec/#83-redirects-caching-and-refresh)). Because `href` is resolved against the final fetched HTML URL, the address you end up on after redirects is the base for relative discovery links.
+Follow at most five redirects and reject HTTPS-to-HTTP downgrades unless explicitly configured otherwise. Validate each raw redirect `Location` reference before resolving it (rejecting credentials, malformed syntax, and malformed percent escapes), and apply retrieval safety to every redirect target ([§8.3](/spec/#83-redirects-caching-and-refresh)). Keep supplied URLs separate from serialized fetched URLs and redirect history so provenance matches what was actually retrieved. Because `href` resolves against the final fetched HTML URL, the post-redirect address is the base for relative discovery links.
 
 ## Record where the event came from
 
-Keep a source record with every imported document. [Spec §10](/spec/#10-security-and-operational-requirements) lists what directories retain. The five fields below are the core of it:
+Keep a source record with every imported document. [Spec §10](/spec/#10-security-and-operational-requirements) lists what directories retain. These six fields are the core of it:
 
 | Field | What it holds |
 | --- | --- |
@@ -164,12 +166,12 @@ All retrieval and verification still treat every source as untrusted and apply t
 
 ## Report relationship warnings
 
-After you have a document, compare its declared `url` with the page you started from. What the spec asks for depends on how you got there ([§8.2](/spec/#82-html-discovery)).
+After retrieving a document, compare its declared `url` with the page you started from ([§8.2](/spec/#82-html-discovery)):
 
-- Discovery started from HTML. The document's `url` should equal the final HTML URL under the comparison rules above, or an unambiguous head canonical link resolved by the same rules. If it does not, report a relationship warning. Do not silently present the result as officially endorsed by that page.
-- The URL was direct JSON. `url` is the human page the document declares and need not equal the Document URL. Cross-origin JSON is allowed when it is explicitly linked. A direct document's claim to another site does not establish authority over that site.
+- Discovery started from HTML: `url` should equal the final HTML URL or an unambiguous head canonical link under the comparison rules above. If it does not, report a relationship warning rather than presenting the event as endorsed by that page.
+- Direct JSON: `url` is the human page the document declares and need not equal the Document URL. Cross-origin JSON is allowed when explicitly linked, and a direct document's claim to another site establishes no authority over that site.
 
-A warning is a result your app shows or records. The spec does not say the import must fail on one. A source-linked result and a relationship warning are separate labels: the warning records a mismatch, while source linkage requires the relationship evidence described above ([Spec §8.2](/spec/#82-html-discovery)).
+A warning is recorded or displayed; it does not have to fail the import. Source linkage and relationship warnings are separate metadata: the warning records a mismatch, while source linkage requires the relationship evidence above ([§8.2](/spec/#82-html-discovery)).
 
 ## Security requirements for a network-facing resolver
 
@@ -182,48 +184,26 @@ All fetched data is untrusted: render text without executing markup or extension
 - Omit ambient cookies and credentials.
 - Isolate retrieval from internal networks.
 
-Configure redirect, timeout, compressed byte and decompressed byte limits. A 1 MiB limit for JSON is recommended. HTML scanning also needs a bounded limit, and the spec does not give a number. Directories also apply moderation and rate limits ([§10](/spec/#10-security-and-operational-requirements)).
+Configure redirect, timeout, compressed byte and decompressed byte limits. A 1 MiB JSON limit is recommended, along with a bounded HTML scan limit. Directories also apply moderation and rate limits ([§10](/spec/#10-security-and-operational-requirements)).
 
 In browser environments, [Cross-Origin Resource Sharing (CORS)](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS) restricts client scripts from reading third-party endpoints unless the remote host returns appropriate `Access-Control-Allow-Origin` headers. Applications accepting arbitrary event URLs typically perform resolution on a backend server, which also isolates network retrieval from user devices.
 
 ## What the reference tools cover
 
-The repository's Python helper for HTML discovery is for local bounded checks. [`PUBLISHING.md`](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) says a production service still needs integration-tested fetching, conditional requests, redirects, caching, SSRF and DNS rebinding protection, isolation, moderation and notification behavior. For the TypeScript resolver's conditional refresh helper and known limits, see [SDKs and tools](/docs/sdks-and-tools/).
+The repository's Python helper for HTML discovery is for local bounded checks. A production service still needs integration-tested fetching, conditional requests, redirects, caching, SSRF and DNS rebinding protection, isolation, moderation and notification handling (see [`PUBLISHING.md`](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md)). For the TypeScript resolver's conditional refresh helper and known limits, see [SDKs and tools](/docs/sdks-and-tools/).
 
-## URL resolver checklist
+## Before you ship
 
-[Spec §9](/spec/#9-extensions-versions-and-conformance) defines a URL Resolver as covering discovery, relationship checks, limits and retrieval security. Each row names the section the rule comes from.
+Verify these behaviors in any network-facing resolver:
 
-| Check | Source |
-| --- | --- |
-| Accept an absolute HTTP(S) URL and fetch it subject to the security requirements. | [§8.1](/spec/#81-inputs-and-direct-json) |
-| Treat a URL that only passes a syntax check as unchecked, not as safe. | [§3](/spec/#3-document-and-authoring-rules), [§10](/spec/#10-security-and-operational-requirements) |
-| Compare media types case-insensitively and ignore parameters. | [§8.1](/spec/#81-inputs-and-direct-json) |
-| For an accepted JSON type, parse and validate exactly one document. | [§8.1](/spec/#81-inputs-and-direct-json) |
-| Report invalid JSON as an error without scraping or falling back. | [§8.1](/spec/#81-inputs-and-direct-json) |
-| Fetch HTML without executing scripts. | [§8.2](/spec/#82-html-discovery) |
-| Count only head links with the `alternate` relation token and the vendor media type. | [§8.2](/spec/#82-html-discovery) |
-| Resolve `href` against the final fetched HTML URL and ignore `<base>`. | [§8.2](/spec/#82-html-discovery) |
-| Ignore links without `href` and deduplicate by the normalized URL. | [§8.2](/spec/#82-html-discovery) |
-| Report zero candidates as not found. Produce an ambiguity error for multiple distinct candidates (must). | [§8.2](/spec/#82-html-discovery) |
-| Require the linked endpoint to return JSON directly (must). Do no recursive HTML discovery. | [§8.2](/spec/#82-html-discovery) |
-| Report a relationship warning when `url` does not match the final HTML URL or an unambiguous head canonical link (the spec says `url` should match). Do not claim endorsement. | [§8.2](/spec/#82-html-discovery) |
-| Retain both origins for cross-origin JSON. | [§8.2](/spec/#82-html-discovery) |
-| Follow at most five redirects (should). | [§8.3](/spec/#83-redirects-caching-and-refresh) |
-| Reject HTTPS-to-HTTP downgrades unless configured otherwise (should). | [§8.3](/spec/#83-redirects-caching-and-refresh) |
-| Apply retrieval safety to every redirect target. | [§8.3](/spec/#83-redirects-caching-and-refresh) |
-| Block loopback, private, link-local, multicast and other non-public addresses (must). | [§10](/spec/#10-security-and-operational-requirements) |
-| Reject URL credentials (must). | [§10](/spec/#10-security-and-operational-requirements) |
-| Defend against DNS rebinding (must). | [§10](/spec/#10-security-and-operational-requirements) |
-| Recheck actual connection destinations on redirects and discovered links (must). | [§10](/spec/#10-security-and-operational-requirements) |
-| Omit ambient cookies and credentials, and isolate retrieval from internal networks (must). | [§10](/spec/#10-security-and-operational-requirements) |
-| Configure redirect, timeout, compressed and decompressed byte limits. Use a bounded HTML scan limit. A 1 MiB JSON limit is recommended. | [§10](/spec/#10-security-and-operational-requirements) |
-| Record supplied URL, final Event URL, Document URL, retrieval time, declared Event URL and HTTP validators for the final JSON response. Directories also keep source host and redirect or verification history. | [§10](/spec/#10-security-and-operational-requirements) |
-| Keep validity, source relationship and organizer verification separate in provenance and UI copy. | [§2](/spec/#2-terminology), [§10](/spec/#10-security-and-operational-requirements) |
-| Accept direct unverified imports visibly, bind the saved event to the followed source, and require continuity from that source before switching. | [§8.3](/spec/#83-redirects-caching-and-refresh) |
-| Treat a same-ID document from another source as a conflict, not an automatic replacement. | [§5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh) |
-| Keep feed discovery provenance separate from document source provenance. | [Feeds §2](/feeds/#2-refresh-identity-and-source-provenance) |
-| Apply retrieval security to every verification and migration fetch. | [§10](/spec/#10-security-and-operational-requirements) |
+- Accept absolute HTTP(S) URLs, block non-public addresses, reject credentials, defend against DNS rebinding, omit ambient cookies, and recheck destinations across every redirect and discovered link.
+- Enforce redirect (max 5 recommended), timeout, compressed/decompressed byte, and HTML scan limits, and reject HTTPS-to-HTTP downgrades by default.
+- Inspect only document head `alternate` links for the vendor media type (ignoring scripts, body, inert `<template>`, and `<base>`), validate raw `href` and `Location` references, require one unambiguous candidate, and never recurse from HTML to HTML.
+- Validate JSON strictly without scraping or falling back on errors, and report relationship warnings when `url` does not match the final HTML URL or canonical link.
+- Store supplied URL, final Event URL, Document URL, retrieval time, declared Event URL, HTTP validators (from the final JSON response), and feed provenance separately.
+- Keep document validity, source-linked relationship, and organizer verification distinct; accept direct unverified imports visibly and require continuity before switching sources.
+
+The full normative requirements live in [spec §8](/spec/#81-inputs-and-direct-json) (discovery, URL/href parsing, and redirects), [§9](/spec/#9-extensions-versions-and-conformance) (URL Resolver role), and [§10](/spec/#10-security-and-operational-requirements) (security).
 
 ## Next
 

@@ -1,52 +1,54 @@
 ---
 title: Start here
 description: Find the OpenAjang guide for what you are doing, whether you publish events, build event software, or build an app or directory.
-section: start
+section: overview
 order: 1
 ---
 
-OpenAjang is a small JSON format for publishing public events at a URL. An organizer hosts one event file and links their existing registration form. Compatible apps and directories read the file, show the event, and keep checking it for changes. Registration stays with the organizer's own provider, and there is no central OpenAjang account to join.
+OpenAjang is an open web format for public events, published on your own site. Put your event details and registration link in one small file, and host it on your website or a static host such as GitHub Pages. Compatible apps and directories read the file, show the event, and check back for changes. Registration stays with the form or ticketing provider you already use, and there is no central account to join.
 
-The guides below cover each role in the ecosystem. OpenAjang is a `0.1` working draft; see [Versioning and stability](/docs/versioning-and-stability/) for compatibility expectations and status.
+Think of it like RSS for events. Just as an RSS feed lets people follow a blog from any reader, an OpenAjang file lets apps and local directories follow your event directly from its URL.
+
+OpenAjang is a `0.1` working draft available for testing and feedback. See [Versioning and stability](/docs/versioning-and-stability/) for what this version promises today.
 
 ## Pick your path
 
 ### You organize events
 
-You have an event page or a community site and a registration form, and you want apps to be able to read your event.
+You have a community meetup, talk, or conference with a registration form, and you want apps to read your event.
 
-- [Publish your first event](/docs/publish-your-first-event/): write the file, host it, and check it before you share it.
-- [Keep an event current](/docs/keep-an-event-current/): what to change when the page moves, the date changes, the event is cancelled, or tickets sell out.
-- [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/): monthly meetups, yearly conferences and exhibitions.
+- Start with the [Event builder](/builder/) to generate a validated event file or a ready-made webpage ZIP without writing JSON by hand.
+- [Publish your first event](/docs/publish-your-first-event/): create the file, put it online, and check that it imports cleanly.
+- [Keep an event current](/docs/keep-an-event-current/): what to change when the page moves, the date shifts, the event is cancelled, or tickets sell out.
+- [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/): when to publish one file and when to publish several.
 
 ### You build event software
 
-Your platform already holds events and you want it to publish them without asking organizers to re-enter anything.
+Your platform already stores events and you want it to export OpenAjang documents for organizers automatically.
 
-- [Export from your platform](/docs/export-from-your-platform/): map your records, keep ids stable, serve each event's document, and link it from the event page.
+- [Export from your platform](/docs/export-from-your-platform/): map your records, keep IDs stable, serve each file, and link it from the event page.
+- [SDKs and tools](/docs/sdks-and-tools/): optional TypeScript packages, the browser validator, the Python reference CLI, and example fixtures.
 
-### You build an app or a directory
+### You build an app or directory
 
-You want to accept an event URL from a person, save the event, and show it faithfully.
+You want to accept an event URL from a visitor, save the event, refresh it, and show it accurately.
 
-- [Resolve and import a URL](/docs/resolve-and-import-a-url/): discovery, redirects, limits and security.
-- [Store and refresh events](/docs/store-and-refresh-events/): identity, provenance, and what to do with each refresh result.
-- [Display an imported event](/docs/display-an-imported-event/): how to show dates, registration, prices and sources without claiming more than the document says.
-- [Follow or run a directory feed](/docs/directory-feeds/): the optional Atom feed profile, from both sides.
+- [Resolve and import a URL](/docs/resolve-and-import-a-url/): HTML discovery, redirects, limits, and retrieval security.
+- [Store and refresh events](/docs/store-and-refresh-events/): identity, provenance, conflict handling, and refresh outcomes.
+- [Display an imported event](/docs/display-an-imported-event/): dates, registration buttons, prices, and source attribution.
+- [Follow or run a directory feed](/docs/directory-feeds/): the optional Atom feed profile from both sides.
 
-### You write code against the format
+### You are evaluating the format
 
-- [SDKs and tools](/docs/sdks-and-tools/): the optional TypeScript packages, the validator, the Python reference tools and the example files.
+You want to understand the trade-offs, extension model, and stability guarantees before adopting `0.1`.
 
-### You are deciding whether to use it
-
-- [Why OpenAjang, and how it compares](/docs/why-openajang/): what it prescribes, what it leaves out, and how it relates to other formats.
-- [Versioning and stability](/docs/versioning-and-stability/): what `0.1` promises.
-- [Extensions](/docs/extensions/): adding structured detail without breaking the core listing.
+- [Why OpenAjang, and how it compares](/docs/why-openajang/): what the format fixes, what it leaves out, and how it compares with Schema.org, iCalendar, JSCalendar, Open Evnt, and OpenTechEvents.
+- [Extensions](/docs/extensions/): adding structured detail while keeping the core listing accurate.
+- [Versioning and stability](/docs/versioning-and-stability/): what `0.1` commits to and how changes work.
 
 ## How the pieces fit
 
-The organizer's website hosts each event document at a stable URL. A participant gives that URL, or the event page that links to it, to a compatible app. A directory can also collect event links into an Atom feed that apps follow. Whichever way an event arrives, the app keeps refreshing it from the organizer's own site.
+Your website hosts each event document at a stable URL. A visitor pastes that URL, or the event page that links to it, into a compatible app. A directory can also list event links in an Atom feed that apps subscribe to. Either way, the app keeps refreshing the event from your own site.
 
 ```mermaid
 flowchart TD
@@ -73,4 +75,8 @@ flowchart TD
     App -->|"Sends attendee"| RegForm
 ```
 
-The [specification](/spec/) defines the normative requirements, while the [reference page](/docs/reference/) collects the feed profile, conversion guide, schema, validator, examples, and license terms.
+## Next
+
+- [Publish your first event](/docs/publish-your-first-event/) to put a listing online.
+- [Why OpenAjang, and how it compares](/docs/why-openajang/) to see how it fits beside existing standards.
+- [Specification](/spec/) for the normative requirements and [Reference](/docs/reference/) for schemas, feeds, conversions, examples, and license terms.

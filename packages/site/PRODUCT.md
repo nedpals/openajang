@@ -21,7 +21,7 @@ Publishers host their own event documents using ordinary web infrastructure. Con
 ## Capabilities and Constraints
 
 - The format and specification are a version 0.1 working draft.
-- The site provides the specification, examples, feed guidance, and a browser-based validator. Validation runs locally without uploading the event file.
+- The site provides the specification, examples, feed guidance, a browser-based event builder, and a browser-based validator. Building and validation run locally in the browser without uploading the event file.
 - An optional TypeScript SDK is available as `@openajang/core`.
 - Compatibility requires publishers to expose compatible data; the format does not automatically extract events from existing platforms.
 - Further durable product constraints are undecided.

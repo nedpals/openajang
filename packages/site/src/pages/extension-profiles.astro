@@ -4,4 +4,4 @@ import Document from '../layouts/Document.astro';
 const entry = (await getEntry('docs', 'extensions'))!;
 const { Content, headings } = await render(entry);
 ---
-<Document title="OpenAjang extension profiles" headings={headings}><Content /></Document>
+<Document title="OpenAjang extension profiles" headings={headings} sourcePath="EXTENSIONS.md"><Content /></Document>

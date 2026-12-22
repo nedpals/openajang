@@ -5,65 +5,64 @@ section: organizers
 order: 2
 ---
 
-Updating a published event document keeps attendee calendars and directory listings accurate when dates shift, venues change, or registrations close. How you update the file depends on keeping event identity stable, advancing timestamps correctly, and signaling cancellations or removals clearly.
+Once people save your event link, keep updating the same file in place. Compatible apps track it by its identity, check `updated_at` for real changes, and show attendees the right status when plans shift.
 
 If you have not published an event yet, start with [Publish your first event](/docs/publish-your-first-event/).
 
-## Why identity stays stable
+## How identity works (`id` vs `url`)
 
-Apps and directories that saved your event track it by its Effective Event ID: the `id` field if you set one, otherwise `url` ([Spec §2](/spec/#2-terminology)). When you edit the document, they use that ID to decide that the new version is the same event as the one they already hold, not a second event.
+Apps identify your event using its Effective Event ID: the `id` field if present, otherwise `url`. Titles, dates, and venues never identify an event, so editing them always updates the same listing.
 
-The spec requires an ID to identify one occurrence or overall edition, to survive postponement, rescheduling, venue changes, cancellation, completion and migrations, and never to be reused ([Spec §5.1](/spec/#51-identity)). Two consequences follow for you:
+Keep one rule in mind:
 
-- If you leave `id` out, `url` is the identity, so the event page address must never change.
-- If you set `id`, `url` is free to change later, because the identity no longer depends on it. The spec recommends an explicit `id` when `url` is a homepage that may change editions, a mutable slug, or a third-party page that may move.
+- Without `id`, `url` is your event's permanent identity. Keep that page address unchanged for the life of the event.
+- With `id`, `url` can change later while the listing stays connected. Set an `id` when `url` is a homepage reused every year, a slug you might rename, or a third-party page that might move.
 
-A title, date or venue is not an identity. Apps do not match events on those, so editing them never creates a new event.
+One ID belongs to one occurrence or edition forever. It must survive postponements, reschedules, venue moves, cancellations, completion, and migrations, and it must never be reused for another event.
 
-## Move the event page
+## You moved your event page
 
-If you published without an `id` and the event page is moving, add an `id` whose value is the previous `url`, then put the new address in `url`. Do not generate a fresh UUID: a new ID reads as a different event, and everyone who saved the old one stops receiving your updates ([Spec §5.1](/spec/#51-identity)).
+If you published without an `id` and need to move the event page, add an `id` set to the **previous `url`**, then update `url` to the new address. Do not generate a fresh UUID. A new ID reads as a new event, so everyone who saved the old one stops getting your updates.
 
 ```jsonc
-// Before: no id, so the Effective Event ID is the url
+// Before: no id, so the Effective Event ID is the old url
 {
   "url": "https://example.org/events/build-night-2026"
 }
 
-// After: id keeps the old identity, url points to the new page
+// After: id preserves the old identity while url points to the new page
 {
   "id": "https://example.org/events/build-night-2026",
   "url": "https://example.org/community/build-night"
 }
 ```
 
-Fresh IDs are for new occurrences. A new annual edition gets a new ID even if you reuse the same homepage; see [Recurring, annual and multi-day events](/docs/recurring-annual-and-multi-day-events/).
+Fresh IDs are for new occurrences, such as next year's edition on a reused homepage. See [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/) for that pattern.
 
-If the new page is on a different host, the spec says the transfer should be confirmed by a redirect or a changed representation controlled by the previous source. Matching IDs alone are not enough for an app to follow the move ([Spec §5.1](/spec/#51-identity)). A redirect from the old address is the usual way to do that. [Migrations and continuity evidence](/docs/resolve-and-import-a-url/#migrations-and-continuity-evidence) lists what an app records before it switches sources.
+If the page moves to a different host, keep a redirect or updated file on the old host confirming the transfer. Matching IDs alone do not convince an app to trust a new domain. See [Migrations and continuity evidence](/docs/resolve-and-import-a-url/#migrations-and-continuity-evidence) for how apps verify moves.
 
-## When updated_at must advance
+## When to update `updated_at`
 
-`updated_at` records when the event information last changed in a way that matters to someone reading it. The spec sets two rules ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)):
+`updated_at` tells apps when your event information last changed in a way that matters to attendees:
 
-- A material change must advance it. Material changes include dates, venue, lifecycle status, registration, ticket prices and availability.
-- Unchanged fetches and rebuilds must not advance it. If your site generator rewrites the file on every build, make sure it keeps the old `updated_at` until the event data actually changes.
+- Advance `updated_at` on every material change: dates, clock times added on the same date, venue, status, registration details, ticket prices, or availability.
+- Advance `updated_at` when you change meaningful data inside `extensions`, even if every core field stays identical.
+- Leave `updated_at` alone on unchanged rebuilds or fetches. If your site generator rebuilds every night, preserve the previous `updated_at` until event data changes.
 
-A contract-only migration that preserves the meaning of the event need not advance it. HTTP validators such as `ETag` and the time an app last fetched your file are separate clocks. They do not replace `updated_at`, and using them does not excuse you from advancing it ([Spec §8.3](/spec/#83-redirects-caching-and-refresh)). An app that fetches a changed document whose `updated_at` did not move can flag it as a publisher quality problem.
+Adding clock times to a date-only event on the same calendar date is a precision update (keep `status` as `"scheduled"`), and it still counts as material because attendees learn when to show up.
+
+HTTP headers like `ETag` and `Last-Modified` are separate from `updated_at`. Using cache headers never replaces advancing `updated_at` when content changes. Apps that detect changed content with an unchanged `updated_at` may flag a quality warning.
 
 ```jsonc
-// A venue change, a price change, or a cancellation each need a newer value
+// Advance updated_at whenever a change matters to attendees
 {
   "updated_at": "2026-10-30T08:00:00Z"
 }
 ```
 
-Announcing a clock time on a date that did not change, or correcting how a value is written without changing the instant, is an information update and not automatically a reschedule ([Spec §4.3](/spec/#43-precision-changes)). The rule for `updated_at` still applies: advance it when the change is material.
+## You postponed or rescheduled
 
-## Postponed or rescheduled
-
-Use `postponed` when the event will not happen at the published time and you do not have a replacement yet. Use `rescheduled` once the new time is confirmed ([Spec §5.2](/spec/#52-status)).
-
-When you postpone, keep the last scheduled `starts_at`, and you should explain the uncertainty in `status_note`. Apps will not treat that start as confirmed attendance ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
+Use `postponed` when the event will not happen at the published time and no replacement date is confirmed yet. Keep the last scheduled `starts_at` and explain what happened in `status_note`. Apps label that saved time as unconfirmed and hide registration buttons.
 
 ```jsonc
 {
@@ -74,7 +73,7 @@ When you postpone, keep the last scheduled `starts_at`, and you should explain t
 }
 ```
 
-When the new time is confirmed, change `status` to `rescheduled`, write the new `starts_at` and `ends_at`, and add the replaced start to `previous_starts_at`. The array is required and must be nonempty when the status is `rescheduled`. The spec requires at least the immediately previous start, and recommends keeping all earlier starts in the order the changes happened. Do not repeat an entry, and do not list the current start in it. Keep each value in the form you first published it ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation), [Spec §3.2](/spec/#32-core-properties)).
+Once the new time is confirmed, switch `status` to `rescheduled`, fill in the new `starts_at` and `ends_at`, and place the replaced start into `previous_starts_at`:
 
 ```jsonc
 {
@@ -86,21 +85,21 @@ When the new time is confirmed, change `status` to `rescheduled`, write the new 
 }
 ```
 
-If the event moves a second time, you should append the start you are replacing to the end of the array, so the full history stays in order. Do not sort the array by date, because the order records the sequence of moves.
+Keep `previous_starts_at` nonempty whenever `status` is `rescheduled`. If you reschedule again later, append the replaced start to the end of the array in revision order (do not sort by date, repeat entries, or include the current `starts_at`). Preserve each earlier value in the precision you first published it.
 
-You do not need to delete `registration` or `tickets` while an event is postponed or cancelled. The spec tells apps to suppress registration and purchase prompts while an event is cancelled, postponed or completed, even if those fields remain ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
+You can leave `registration` and `tickets` in place while an event is postponed, cancelled, or completed. Apps suppress active registration and purchase prompts for those statuses.
 
-## Cancelled or removed
+## You cancelled or deleted the event
 
-A cancelled event and a removed document are different signals.
+A cancelled event and a removed file send different signals to apps.
 
 | What happened | What to serve |
 | --- | --- |
-| The event will not take place | Keep the document live. It should stay a `200 OK` response with `status: "cancelled"` and a newer `updated_at`. |
-| You deliberately removed the document | It should return [`410 Gone`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/410). |
-| The document is currently unavailable | A [`404 Not Found`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404) says that, and nothing more. |
+| The event is cancelled | Keep the file live as `200 OK` with `status: "cancelled"` and a newer `updated_at`. |
+| You deliberately removed the file | Return [`410 Gone`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/410). |
+| The file is temporarily unavailable | Return [`404 Not Found`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404). |
 
-For a cancellation, the spec says the document should stay a `200 OK` response with `status: "cancelled"`, so that people who saved the event can see what happened. A cancelled document is not a deletion ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
+Keep a cancelled event online as `200 OK` so everyone who saved it sees that it is off. Deleting the file hides the cancellation.
 
 ```jsonc
 {
@@ -110,14 +109,14 @@ For a cancellation, the spec says the document should stay a `200 OK` response w
 }
 ```
 
-For an intentional removal, the spec says the endpoint should return [`410 Gone`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/410). Under HTTP semantics, a 410 status confirms permanent deletion, whereas a 404 suggests a link may be temporarily broken. Apps that receive a 410 apply their own removal policy, and the spec states plainly that it is not evidence the event was cancelled ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation), [Spec §8.3](/spec/#83-redirects-caching-and-refresh)). If people should learn that the event is off, publish the cancelled document and do not remove it.
+Returning `410 Gone` tells apps you intentionally deleted the document; apps apply their own removal policy and never treat `410` as proof the event was cancelled. Returning `404` only says the link is currently unavailable.
 
-## Sold out is not an event status
+## Tickets sold out
 
-Do not change `status` when tickets run out. The event is still `scheduled` (or `rescheduled`). The spec says sold out is a ticket state, not an event state ([Spec §5.2](/spec/#52-status)). Record it where the sales state lives, then advance `updated_at`:
+Keep `status` as `"scheduled"` (or `"rescheduled"`) when tickets run out. Sold out belongs on the ticket and registration fields, then advance `updated_at`:
 
-- Set the ticket's `availability` to `sold_out` ([Spec §7.2](/spec/#72-tickets)).
-- If you run a waiting list or have shut registration, set `registration.status` to `waitlist` or `closed` ([Spec §7.1](/spec/#71-registration)).
+- Set `availability` on the ticket to `"sold_out"`.
+- Set `registration.status` to `"waitlist"` or `"closed"`, depending on what your form accepts.
 
 ```jsonc
 {
@@ -129,11 +128,11 @@ Do not change `status` when tickets run out. The event is still `scheduled` (or 
 }
 ```
 
-Availability is only current as of `updated_at`, so it is a snapshot and not an inventory guarantee. The registration link stays the authority at the moment someone submits, and a form can close without your JSON changing.
+Ticket availability is a snapshot as of `updated_at`, never a live inventory guarantee. Your registration link stays the source of truth when someone clicks through.
 
-## A complete document after a move, a reschedule and a sellout
+## Complete example after multiple updates
 
-This document combines three of the changes above: the event page moved (so `id` holds the old `url`), the event was rescheduled, and tickets sold out afterward. Its `updated_at` is the latest of the revisions shown, because the sellout was the last material change. It passes the [validator](/validator/).
+This valid document combines a page move (`id` holds the old `url`), a reschedule, and a sold-out ticket tier. `updated_at` reflects the sellout because that was the latest change.
 
 ```json
 {
@@ -169,8 +168,16 @@ This document combines three of the changes above: the event page moved (so `id`
 }
 ```
 
+## Spec references
+
+- Terminology and Effective Event ID: [Spec §2](/spec/#2-terminology)
+- Precision updates: [Spec §4.3](/spec/#43-precision-changes)
+- Identity, status values, material updates, `extensions` changes, and cancellation: [Spec §5](/spec/#5-identity-and-lifecycle)
+- Registration and tickets: [Spec §7.1](/spec/#71-registration), [§7.2](/spec/#72-tickets)
+- HTTP validators and refresh behavior: [Spec §8.3](/spec/#83-redirects-caching-and-refresh)
+
 ## Next
 
-- [Recurring, annual and multi-day events](/docs/recurring-annual-and-multi-day-events/) covers when a new edition needs a new `id`.
-- [Publish your first event](/docs/publish-your-first-event/) covers writing, hosting and checking the document.
-- [Spec §5](/spec/#5-identity-and-lifecycle) has the full identity and lifecycle rules.
+- [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/) for handling new editions and repeating meetups.
+- [Publish your first event](/docs/publish-your-first-event/) for hosting, discovery links, and validation checks.
+- [Store and refresh events](/docs/store-and-refresh-events/) if you are building an app that consumes updates.

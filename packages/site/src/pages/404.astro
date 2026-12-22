@@ -6,9 +6,10 @@ import ResourceLinks from '../components/ResourceLinks.astro';
 <Base title="Page not found · OpenAjang" description="The requested page could not be found.">
   <div class="not-found">
     <h1>Page not found</h1>
-    <p class="lead">The page you were looking for doesn't exist or may have been moved.</p>
+    <p class="lead">That page does not exist or may have moved.</p>
     <p class="actions">
       <a class="button" href="/"><Icon name="calendar" size={18} />Return to home</a>
+      <a href="/builder/">Event builder</a>
       <a href="/docs/">Read the guides</a>
       <a href="/validator/">Open validator</a>
     </p>
@@ -18,9 +19,9 @@ import ResourceLinks from '../components/ResourceLinks.astro';
       <ResourceLinks
         label="Explore resources"
         items={[
-          { title: 'Documentation', icon: 'file', href: '/docs/', description: 'Explore guides for organizers, developers, and consumers.' },
-          { title: 'Specification', icon: 'book', href: '/spec/', description: 'Read the normative event format, discovery, and lifecycle rules.' },
-          { title: 'Validator', icon: 'check', href: '/validator/', description: 'Validate your event JSON against the 0.1 working draft schema.' }
+          { title: 'Event builder', icon: 'file', href: '/builder/', description: 'Create a validated event JSON file or webpage ZIP in your browser.' },
+          { title: 'Documentation', icon: 'book', href: '/docs/', description: 'Guides for organizers, platforms, and app developers.' },
+          { title: 'Validator', icon: 'check', href: '/validator/', description: 'Check an event JSON file against the 0.1 working draft.' }
         ]}
       />
     </div>
