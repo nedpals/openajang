@@ -65,7 +65,11 @@ for (const file of pages) {
 }
 
 // 2 and 3. Guide sources.
-const python = existsSync(join(repo, '.venv', 'bin', 'python')) ? join(repo, '.venv', 'bin', 'python') : 'python3';
+const pythonCandidates = [
+  join(repo, 'packages', 'python', '.venv', 'bin', 'python'),
+  join(repo, '.venv', 'bin', 'python'),
+];
+const python = pythonCandidates.find((candidate) => existsSync(candidate)) ?? 'python3';
 const samples = [];
 const sources = existsSync(guides) ? readdirSync(guides).filter((name) => name.endsWith('.md')) : [];
 for (const name of sources) {

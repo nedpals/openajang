@@ -19,8 +19,23 @@ jobs:
       - run: pnpm --filter @openajang/site run typecheck
       - run: pnpm run site:build
       - run: node --test scripts/release.test.mjs
-      - uses: actions/setup-python@v5
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.11'
-      - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests
+          python-version: ${{ matrix.python-version }}
+      - run: uv --project packages/python sync --frozen
+      - run: uv --project packages/python run python packages/python/scripts/sync_schema.py --check
+      - run: uv --project packages/python run pytest
+      - run: uv --project packages/python build --out-dir /tmp/openajang-py-dist
+      - run: |
+          uv venv /tmp/openajang-py-smoke
+          uv pip install --python /tmp/openajang-py-smoke/bin/python /tmp/openajang-py-dist/*.whl
+          /tmp/openajang-py-smoke/bin/openajang validate examples/*.openajang.json
+          /tmp/openajang-py-smoke/bin/python -c "import openajang; from openajang.adapters import to_schema_org, to_jscalendar, to_icalendar; from openajang.discovery import discover_openajang_url; assert not openajang.validate_safe({}).valid"
