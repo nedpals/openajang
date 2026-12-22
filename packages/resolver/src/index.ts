@@ -1,4 +1,5 @@
 export type {
+  InitialResponse,
   ResolverOptions,
   ResolvedEvent,
   RetrievalProvenance,

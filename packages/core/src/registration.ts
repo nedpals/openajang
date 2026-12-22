@@ -19,11 +19,14 @@ export interface EventActionContext {
   freshness: Freshness;
 }
 
+export type EventTiming = 'upcoming' | 'ongoing' | 'started' | 'ended' | 'date-only' | 'unknown';
+
 export interface EventActionPolicy {
   action: ActionDescriptor | null;
   displayState: RegistrationDisplayState;
   allowActivePrompts: boolean;
   cautious: boolean;
+  timing: EventTiming;
 }
 
 const ZERO_AMOUNT_RE = /^0(\.0+)?$/;
@@ -138,9 +141,7 @@ function shiftedUtcDate(date: Date, hours: number): string | null {
   }
 }
 
-type Timing = 'upcoming' | 'ongoing' | 'ended' | 'started' | 'date-only' | 'unknown';
-
-function classifyDateOnly(starts: string, ends: unknown, now: Date, zone: unknown): Timing {
+function classifyDateOnly(starts: string, ends: unknown, now: Date, zone: unknown): EventTiming {
   if (!isFullDate(starts)) return 'unknown';
   let lastDate = starts;
   if (ends !== undefined && ends !== null) {
@@ -163,7 +164,7 @@ function classifyDateOnly(starts: string, ends: unknown, now: Date, zone: unknow
   return 'date-only';
 }
 
-function classifyTimed(starts: string, ends: unknown, now: Date): Timing {
+function classifyTimed(starts: string, ends: unknown, now: Date): EventTiming {
   try {
     parseStamp(starts);
   } catch {
@@ -189,6 +190,23 @@ function classifyTimed(starts: string, ends: unknown, now: Date): Timing {
 }
 
 /**
+ * Classifies an event's timing relative to the caller-supplied instant without
+ * inventing clock times for date-only events.
+ */
+export function classifyEventTiming(
+  d: OpenAjangEvent | Record<string, any>,
+  now: Date | number
+): EventTiming {
+  const event = d !== null && typeof d === 'object' ? (d as Record<string, any>) : {};
+  const valid = validNow(now);
+  const starts = event.starts_at;
+  if (!valid || typeof starts !== 'string') return 'unknown';
+  return DATE_RE.test(starts)
+    ? classifyDateOnly(starts, event.ends_at, valid, event.time_zone)
+    : classifyTimed(starts, event.ends_at, valid);
+}
+
+/**
  * Evaluates live registration and purchase prompts from the document, current
  * instant, and caller-supplied freshness using the consolidated display
  * precedence. Historical fields stay unchanged.
@@ -200,11 +218,13 @@ export function eventActionPolicy(
   const event = d !== null && typeof d === 'object' ? (d as Record<string, any>) : {};
   const now = validNow(context?.now);
   const freshness = context?.freshness;
+  const timing = classifyEventTiming(event, context?.now);
   const suppressed: EventActionPolicy = {
     action: null,
     displayState: 'suppressed',
     allowActivePrompts: false,
-    cautious: false
+    cautious: false,
+    timing
   };
 
   // 1. Lifecycle gate.
@@ -213,13 +233,6 @@ export function eventActionPolicy(
   }
 
   // 2. Clock timing gate.
-  const starts = event.starts_at;
-  const timing: Timing =
-    !now || typeof starts !== 'string'
-      ? 'unknown'
-      : DATE_RE.test(starts)
-        ? classifyDateOnly(starts, event.ends_at, now, event.time_zone)
-        : classifyTimed(starts, event.ends_at, now);
   if (timing === 'ended' || timing === 'started' || timing === 'unknown') {
     return suppressed;
   }
@@ -227,7 +240,7 @@ export function eventActionPolicy(
   // 3. Registration presence and shape.
   const reg = event.registration;
   if (reg === undefined || reg === null) {
-    return { action: null, displayState: 'none', allowActivePrompts: freshness === 'fresh', cautious: false };
+    return { action: null, displayState: 'none', allowActivePrompts: freshness === 'fresh', cautious: false, timing };
   }
   if (typeof reg !== 'object' || Array.isArray(reg)) {
     return suppressed;
@@ -243,7 +256,7 @@ export function eventActionPolicy(
 
   // 4. Explicit closed / valid not_yet_open states.
   if (published === 'closed') {
-    return { action: null, displayState: 'closed', allowActivePrompts: freshness === 'fresh', cautious: false };
+    return { action: null, displayState: 'closed', allowActivePrompts: freshness === 'fresh', cautious: false, timing };
   }
 
   const opens = reg.opens_at === undefined || reg.opens_at === null ? null : compareStampToNow(reg.opens_at, now!);
@@ -265,7 +278,7 @@ export function eventActionPolicy(
 
   if (published === 'not_yet_open') {
     if (!deadlinesInvalid && !(opens !== null && opens <= 0)) {
-      return { action: null, displayState: 'not_yet_open', allowActivePrompts: freshness === 'fresh', cautious: false };
+      return { action: null, displayState: 'not_yet_open', allowActivePrompts: freshness === 'fresh', cautious: false, timing };
     }
     deadlinesInvalid = true;
   } else if (opens !== null && opens > 0) {
@@ -280,7 +293,8 @@ export function eventActionPolicy(
       action: url ? { label: 'View registration', url } : null,
       displayState: 'view',
       allowActivePrompts: false,
-      cautious: true
+      cautious: true,
+      timing
     };
   }
 
@@ -291,6 +305,7 @@ export function eventActionPolicy(
     action: url ? { label, url } : null,
     displayState: published === 'open' || published === 'waitlist' ? published : 'view',
     allowActivePrompts: true,
-    cautious: false
+    cautious: false,
+    timing
   };
 }

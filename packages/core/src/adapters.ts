@@ -1,7 +1,8 @@
-export { classifyPricing, eventActionPolicy, registrationAction, toSchemaOrg, toJSCalendar } from './lifecycle.js';
+export { classifyEventTiming, classifyPricing, eventActionPolicy, registrationAction, toSchemaOrg, toJSCalendar } from './lifecycle.js';
 export type {
   EventActionContext,
   EventActionPolicy,
+  EventTiming,
   Freshness,
   PricingClassification,
   RegistrationDisplayState

@@ -4,10 +4,11 @@ import { parseStamp } from './parser.js';
 import { eventId } from './identity.js';
 import { registrationAction } from './registration.js';
 
-export { classifyPricing, eventActionPolicy, registrationAction } from './registration.js';
+export { classifyEventTiming, classifyPricing, eventActionPolicy, registrationAction } from './registration.js';
 export type {
   EventActionContext,
   EventActionPolicy,
+  EventTiming,
   Freshness,
   RegistrationDisplayState
 } from './registration.js';
