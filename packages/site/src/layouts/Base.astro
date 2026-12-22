@@ -8,15 +8,13 @@ interface Props {
   wide?: boolean;
   skipTarget?: string;
 }
-const { title, description = 'A small JSON format for publishing public events at a URL.', sidebar = false, wide = false, skipTarget = 'main-content' } = Astro.props;
+const { title, description = 'An open web format for public events, published on your own site.', sidebar = false, wide = false, skipTarget = 'main-content' } = Astro.props;
 const examples = readdirSync(new URL('../../../../examples/', import.meta.url)).filter((f) => f.endsWith('.openajang.json'));
 const nav = [
   { href: '/docs/', label: 'Docs' },
-  { href: '/spec/', label: 'Spec' },
-  { href: '/validator/', label: 'Validator' },
   { href: '/builder/', label: 'Builder' },
-  { href: '/examples/', label: 'Examples' },
-  { href: '/feeds/', label: 'Feeds' },
+  { href: '/validator/', label: 'Validator' },
+  { href: '/spec/', label: 'Spec' },
   { href: 'https://github.com/nedpals/openajang', label: 'GitHub' }
 ];
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://openajang.nedpals.xyz');
@@ -71,8 +69,8 @@ const ogImageURL = new URL('/openajang-og.png', Astro.site ?? 'https://openajang
     <footer>
       <nav class="footer-resources" aria-label="Project resources">
         <ResourceLinks label="Project resources" items={[
-          { title: 'Documentation', icon: 'file', href: '/docs/', description: 'Understand the design rationale, boundaries, and publishing workflow.' },
-          { title: 'Specification', icon: 'book', href: '/spec/', description: 'Read the normative event format, discovery, and lifecycle rules.' },
+          { title: 'Documentation', icon: 'file', href: '/docs/', description: 'Guides for publishing, exporting, and reading OpenAjang events.' },
+          { title: 'Specification', icon: 'book', href: '/spec/', description: 'Normative event format, discovery, and lifecycle rules.' },
           { title: 'Issues and feedback', icon: 'message', href: 'https://github.com/nedpals/openajang/issues', description: 'Report a problem or share your experience with the draft.' },
         ]} />
       </nav>
@@ -168,7 +166,7 @@ const ogImageURL = new URL('/openajang-og.png', Astro.site ?? 'https://openajang
   header a { color: #dddce8; font-weight: 400; text-decoration: none; padding: .35rem 0; }
   header a:hover, header a:focus-visible { color: #fff; text-decoration: underline; }
   .brand { font-size: 1.15rem; font-weight: 700; color: #fff; }
-  .test-banner { position: sticky; top: 0; z-index: 10; background: #d36138; color: #19182e; font-size: .85rem; }
+  .test-banner { background: #d36138; color: #19182e; font-size: .85rem; }
   .test-banner-inner { display: flex; flex-wrap: wrap; gap: .2rem .75rem; padding-top: .6rem; padding-bottom: .6rem; }
   .test-banner a { color: inherit; font-weight: 600; }
   .test-banner a:focus-visible { outline-color: #19182e; }
@@ -189,7 +187,7 @@ const ogImageURL = new URL('/openajang-og.png', Astro.site ?? 'https://openajang
   .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; border-top: 1px solid var(--line); padding-top: 1.5rem; padding-bottom: 1.5rem; }
   .footer-brand { display: inline-block; color: var(--heading); font-size: 1.1rem; font-weight: 600; text-decoration: none; margin-bottom: .25rem; }
   footer p { margin: .5rem 0 0; }
-  [id] { scroll-margin-top: 6.5rem; }
+  [id] { scroll-margin-top: 2rem; }
   pre, code { background: var(--code); border-radius: 4px; font: .9em/1.5 ui-monospace, monospace; }
   code { padding: .1em .3em; overflow-wrap: anywhere; }
   pre { padding: 1rem; overflow-x: auto; border: 1px solid var(--line); }
