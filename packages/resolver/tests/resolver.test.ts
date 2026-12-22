@@ -403,3 +403,178 @@ test('timeout is maintained through slow response body streaming', async () => {
     server.close();
   }
 });
+
+test('initialResponse handles direct JSON with zero transport calls and resilient mode', async () => {
+  const sampleEventRaw = fs.readFileSync(
+    path.join(EXAMPLES_DIR, 'pycon-davao-2026.openajang.json'),
+    'utf-8'
+  );
+  const sloppy = JSON.parse(sampleEventRaw);
+  sloppy.summary = '';
+
+  let transportCalls = 0;
+  const transport = {
+    async request() {
+      transportCalls++;
+      throw new Error('Transport should not be called');
+    }
+  };
+
+  const resolved = await resolveOpenAjang('https://example.org/events/pycon.json#frag', {
+    transport,
+    validationMode: 'resilient',
+    initialResponse: {
+      url: 'https://example.org/final/pycon.json#ignored',
+      status: 200,
+      contentType: 'application/vnd.openajang+json; charset=utf-8',
+      headers: {
+        'Content-Type': 'text/plain',
+        ETag: '"v1"',
+        'Last-Modified': 'Mon, 01 Nov 2026 00:00:00 GMT'
+      },
+      redirectHistory: ['https://example.org/events/pycon.json'],
+      text: JSON.stringify(sloppy)
+    }
+  });
+
+  assert.strictEqual(transportCalls, 0);
+  assert.strictEqual(resolved.provenance.suppliedUrl, 'https://example.org/events/pycon.json#frag');
+  assert.strictEqual(resolved.provenance.finalFetchedUrl, 'https://example.org/final/pycon.json');
+  assert.strictEqual(resolved.provenance.documentUrl, 'https://example.org/final/pycon.json');
+  assert.strictEqual(resolved.provenance.viaDiscovery, false);
+  assert.strictEqual(resolved.provenance.contentType, 'application/vnd.openajang+json; charset=utf-8');
+  assert.deepStrictEqual(resolved.provenance.redirectHistory, ['https://example.org/events/pycon.json']);
+  assert.deepStrictEqual(resolved.provenance.validators, {
+    etag: '"v1"',
+    lastModified: 'Mon, 01 Nov 2026 00:00:00 GMT'
+  });
+  assert.strictEqual('summary' in resolved.event, false);
+  assert.ok(resolved.validationWarnings.some(w => w.code === 'normalized-empty-optional' && w.path === '/summary'));
+});
+
+test('initialResponse handles HTML discovery with exactly one transport call', async () => {
+  const sampleEventRaw = fs.readFileSync(
+    path.join(EXAMPLES_DIR, 'pycon-davao-2026.openajang.json'),
+    'utf-8'
+  );
+  const sampleEvent = JSON.parse(sampleEventRaw);
+  const requestedUrls: string[] = [];
+
+  const transport = {
+    async request(req: { url: URL }) {
+      requestedUrls.push(req.url.toString());
+      return {
+        status: 200,
+        headers: {
+          'content-type': 'application/vnd.openajang+json',
+          etag: 'W/"json-2"'
+        },
+        text: sampleEventRaw
+      };
+    }
+  };
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <base href="https://evil.example/base/">
+  <link rel="canonical" href="${sampleEvent.url}">
+  <link rel="alternate" type="application/vnd.openajang+json" href="/events/pycon.openajang.json">
+</head>
+<body></body>
+</html>`;
+
+  const resolved = await resolveOpenAjang('https://events.example.org/pycon', {
+    transport,
+    initialResponse: {
+      url: 'https://events.example.org/pycon',
+      contentType: 'text/html; charset=utf-8',
+      headers: { etag: '"html-1"' },
+      text: html
+    }
+  });
+
+  assert.deepStrictEqual(requestedUrls, ['https://events.example.org/events/pycon.openajang.json']);
+  assert.strictEqual(resolved.provenance.viaDiscovery, true);
+  assert.strictEqual(resolved.provenance.finalFetchedUrl, 'https://events.example.org/pycon');
+  assert.strictEqual(resolved.provenance.documentUrl, 'https://events.example.org/events/pycon.openajang.json');
+  assert.deepStrictEqual(resolved.provenance.validators, { etag: 'W/"json-2"' });
+  assert.deepStrictEqual(resolved.relationshipWarnings, []);
+
+  // Without matching canonical link, relationship warning is still emitted.
+  const warnRes = await resolveOpenAjang('https://events.example.org/pycon', {
+    transport,
+    initialResponse: {
+      url: 'https://events.example.org/pycon',
+      contentType: 'text/html',
+      text: '<head><base href="https://evil.example/"><link rel="alternate" type="application/vnd.openajang+json" href="/events/pycon.openajang.json"></head>'
+    }
+  });
+  assert.strictEqual(warnRes.relationshipWarnings.length, 1);
+  assert.strictEqual(requestedUrls.length, 2);
+});
+
+test('initialResponse enforces URL safety, byte limits, status, and content-type', async () => {
+  const sampleEventRaw = fs.readFileSync(
+    path.join(EXAMPLES_DIR, 'pycon-davao-2026.openajang.json'),
+    'utf-8'
+  );
+  const transport = {
+    async request() {
+      throw new Error('Transport should not be called');
+    }
+  };
+
+  // Unsafe initialResponse.url (private IP, credentials, forbidden scheme)
+  for (const badUrl of [
+    'http://127.0.0.1/event.json',
+    'https://user:pass@example.org/event.json',
+    'file:///etc/passwd'
+  ]) {
+    await assert.rejects(
+      () => resolveOpenAjang('https://example.org/page', {
+        transport,
+        initialResponse: { url: badUrl, contentType: 'application/json', text: sampleEventRaw }
+      }),
+      ResolverSecurityError
+    );
+  }
+
+  // Unsafe supplied urlString
+  await assert.rejects(
+    () => resolveOpenAjang('http://127.0.0.1/page', {
+      transport,
+      initialResponse: { url: 'https://example.org/page', contentType: 'application/json', text: sampleEventRaw }
+    }),
+    ResolverSecurityError
+  );
+
+  // Oversized text rejected
+  await assert.rejects(
+    () => resolveOpenAjang('https://example.org/page', {
+      transport,
+      maxJsonBytes: 50,
+      maxHtmlBytes: 50,
+      initialResponse: { url: 'https://example.org/page', contentType: 'application/json', text: sampleEventRaw }
+    }),
+    ResolverSecurityError
+  );
+
+  // Non-200 status rejected
+  await assert.rejects(
+    () => resolveOpenAjang('https://example.org/page', {
+      transport,
+      initialResponse: { url: 'https://example.org/page', status: 404, contentType: 'application/json', text: '{}' }
+    }),
+    ResolverDiscoveryError
+  );
+
+  // Unsupported content type rejected
+  await assert.rejects(
+    () => resolveOpenAjang('https://example.org/page', {
+      transport,
+      initialResponse: { url: 'https://example.org/page', status: 200, contentType: 'text/plain', text: 'hello' }
+    }),
+    ResolverDiscoveryError
+  );
+});

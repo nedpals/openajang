@@ -11,6 +11,7 @@ import type {
 } from './types.js';
 
 export type {
+  InitialResponse,
   ResolverOptions,
   ResolvedEvent,
   RetrievalProvenance,

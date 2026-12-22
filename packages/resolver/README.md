@@ -29,6 +29,23 @@ import { createFetchTransport } from '@openajang/resolver/fetch';
 
 Both transports accept an optional `dnsLookup` for pre-flight checks. `ResolverOptions.transport` replaces the transport entirely, and `ResolverOptions.validateRedirect` adds a caller check to every redirect.
 
+## Reusing an already fetched response
+
+If your application already fetched the initial URL, pass it as `options.initialResponse` to `resolveOpenAjang(url, { initialResponse })`. It accepts `{ url, status?, contentType?, text, headers?, redirectHistory? }`. Header keys are normalized to lowercase, and `contentType` overrides `headers['content-type']` when set.
+
+The resolver still validates both `url` and `initialResponse.url` with `assertSafeUrl`, enforces the response byte limit (`Math.max(maxJsonBytes, maxHtmlBytes)`), checks the HTTP status and media type, validates the document, and builds provenance and relationship warnings. For direct JSON, no transport request is made. For HTML, only the discovered JSON `documentUrl` is fetched through the configured transport.
+
+```ts
+const resolved = await resolveOpenAjang('https://example.org/events/page', {
+  initialResponse: {
+    url: 'https://example.org/events/page',
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    text: html
+  }
+});
+```
+
 ## Validation modes
 
 By default, `resolveOpenAjang` and `refreshOpenAjang` run with `validationMode: 'strict'`. Strict mode validates documents with `validate()` from `@openajang/core`, rejects any schema or procedural violation, and sets `validationWarnings` to `[]` on `ResolvedEvent` and on the `updated` variant of `RefreshOutcome`.

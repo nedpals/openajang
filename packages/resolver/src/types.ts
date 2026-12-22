@@ -3,6 +3,15 @@ import type { DnsLookup, Transport } from './transport.js';
 
 export type { DnsEntry, DnsLookup, Transport, TransportRequest, TransportResponse } from './transport.js';
 
+export interface InitialResponse {
+  url: string;
+  status?: number;
+  contentType?: string;
+  text: string;
+  headers?: Record<string, string>;
+  redirectHistory?: string[];
+}
+
 export interface ResolverOptions {
   /**
    * Maximum allowed redirects when following HTTP redirects.
@@ -59,6 +68,13 @@ export interface ResolverOptions {
    * - 'resilient': uses validateForConsumer() to normalize harmless optional-field slips and collect warnings.
    */
   validationMode?: 'strict' | 'resilient';
+
+  /**
+   * Optional already-fetched initial HTTP response for urlString.
+   * Skips fetching urlString while keeping URL safety checks, byte limits,
+   * HTML discovery, validation, provenance, and relationship warnings.
+   */
+  initialResponse?: InitialResponse;
 }
 
 export interface HttpValidators {

@@ -8,6 +8,7 @@ import {
 import type { Diagnostic, OpenAjangEvent } from '@openajang/core';
 import type {
   HttpValidators,
+  InitialResponse,
   RefreshFailureReason,
   RefreshOptions,
   RefreshOutcome,
@@ -296,6 +297,41 @@ async function fetchWithRedirects(
   throw new ResolverSecurityError(`Too many redirects (exceeded limit of ${maxRedirects})`);
 }
 
+function buildInitialFetch(
+  urlString: string,
+  initial: InitialResponse,
+  options: ResolverOptions,
+  maxBytes: number
+): FetchResult {
+  const allowPrivate = options.allowPrivateIps ?? false;
+  assertSafeUrl(urlString, allowPrivate);
+  const validatedInitialUrl = assertSafeUrl(initial.url, allowPrivate);
+  validatedInitialUrl.hash = '';
+
+  if (utf8ByteLength(initial.text) > maxBytes) {
+    throw new ResolverSecurityError('Initial response exceeds limit');
+  }
+
+  const headers: Record<string, string> = {};
+  if (initial.headers) {
+    for (const [key, value] of Object.entries(initial.headers)) {
+      headers[key.toLowerCase()] = value;
+    }
+  }
+  if (initial.contentType !== undefined) {
+    headers['content-type'] = initial.contentType;
+  }
+
+  return {
+    status: initial.status ?? 200,
+    headers,
+    text: initial.text,
+    url: validatedInitialUrl.toString(),
+    redirectHistory: initial.redirectHistory ? [...initial.redirectHistory] : [],
+    conditionalSent: false
+  };
+}
+
 /**
  * Resolves an OpenAjang event from an Event URL or direct JSON URL:
  * - Checks SSRF and URL safety against non-public IPs and DNS rebinding
@@ -310,16 +346,18 @@ export async function resolveOpenAjang(
   const maxJsonBytes = options.maxJsonBytes ?? DEFAULT_MAX_BYTES;
   const maxHtmlBytes = options.maxHtmlBytes ?? DEFAULT_MAX_BYTES;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const transport = options.transport ?? defaultTransport(options);
+  const getTransport = () => options.transport ?? defaultTransport(options);
   const signal = AbortSignal.timeout(timeoutMs);
 
-  const firstFetch = await fetchWithRedirects(
-    urlString,
-    options,
-    Math.max(maxJsonBytes, maxHtmlBytes),
-    transport,
-    signal
-  );
+  const firstFetch = options.initialResponse
+    ? buildInitialFetch(urlString, options.initialResponse, options, Math.max(maxJsonBytes, maxHtmlBytes))
+    : await fetchWithRedirects(
+        urlString,
+        options,
+        Math.max(maxJsonBytes, maxHtmlBytes),
+        getTransport(),
+        signal
+      );
 
   if (firstFetch.status !== 200) {
     throw new ResolverDiscoveryError(`HTTP ${firstFetch.status} received from ${firstFetch.url}`);
@@ -360,7 +398,7 @@ export async function resolveOpenAjang(
       documentUrl,
       options,
       maxJsonBytes,
-      transport,
+      getTransport(),
       signal
     );
     if (jsonFetch.status !== 200) {
