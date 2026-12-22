@@ -41,19 +41,19 @@ uv --project packages/python run pytest
 ## Stable-0.1 URL limitations
 
 Both validators reject a missing `//` authority, userinfo, whitespace, control
-characters, malformed or non-UTF-8 percent escapes in hosts, and ports outside
-`1` to `65535`. The Python validator uses `urllib.parse.urlsplit` with RFC 3986
-validation, while the TypeScript validator delegates host and port parsing to
-the WHATWG `URL` constructor. A few host forms still diverge and remain open
-limitations for a stable 0.1 contract:
+characters, malformed or non-UTF-8 percent escapes in hosts, bracketed IPvFuture
+literals, invalid dotted numeric hosts (such as `https://999.1.1.1/` and
+`https://1.2.3.4.5/`), and ports outside `1` to `65535`. The Python validator
+combines RFC 3986 validation, `urllib.parse.urlsplit`, strict IPv6 literal
+checks, and WHATWG numeric-host IPv4 validation, while the TypeScript validator
+delegates host and port parsing to the WHATWG `URL` constructor.
 
-- TypeScript rejects bracketed IPvFuture literals and dotted numeric hosts that
-  the WHATWG parser treats as invalid IPv4 addresses, such as
-  `https://999.1.1.1/`. Python accepts them as RFC 3986 host syntax.
-- TypeScript normalizes hosts with the WHATWG parser, including percent-encoded
-  and IDNA forms. Python checks percent-decoded hosts for forbidden host
-  characters without normalizing IDNA labels.
+One documented nonblocking constraint remains for 0.1:
 
-The shared corpus covers host forms that both validators handle the same way.
-The divergent forms above still need a shared host policy or an explicit
-nonblocking decision before 0.1 can be called stable.
+- **IDNA host normalization (documented nonblocking constraint for 0.1):**
+  TypeScript normalizes percent-encoded UTF-8 and IDNA host labels through the
+  WHATWG `URL` parser (UTS #46), while Python checks percent-decoded host bytes
+  for forbidden characters without applying UTS #46 IDNA validation. Because
+  `SPEC.md` requires ASCII-only RFC 3986 URIs and publishers are expected to
+  emit ASCII or punycode hostnames, this edge-case difference does not block
+  0.1 stability and is recorded as a known constraint.

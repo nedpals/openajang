@@ -170,8 +170,7 @@ test('uri and url rules not covered by conformance corpus', () => {
     'https://example.org/<script>',
     'https://example.org/%broken',
     'https://example.org/a#b#c',
-    'https://example.org/é',
-    'https://999.1.1.1/event'
+    'https://example.org/é'
   ]) {
     const d: any = baseline();
     d.url = val;

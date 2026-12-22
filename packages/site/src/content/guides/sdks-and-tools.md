@@ -209,7 +209,7 @@ These limits apply to the SDK and to anyone checking documents with other tools:
 - The schema uses custom `oa-*` format annotations. Generic JSON Schema tools ignore them unless you add the procedural checks, so a pass from a generic validator is not a full document check.
 - Time-zone checks in `@openajang/core` use the JavaScript runtime's standard [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) API.
 - JSON numbers use IEEE 754 precision, so very large values may lose precision.
-- TypeScript and Python share a conformance suite covering validation, diagnostics, consumer validation, policy, revisions, adapters, and offline discovery (`tests/conformance/`). A few URL host edge cases still diverge between RFC 3986 validation in Python and the WHATWG `URL` parser in TypeScript; see [tests/conformance/README.md](https://github.com/nedpals/openajang/blob/master/tests/conformance/README.md#stable-01-url-limitations).
+- TypeScript and Python share a conformance suite covering validation, diagnostics, consumer validation, policy, revisions, adapters, and offline discovery (`tests/conformance/`). IDNA UTS #46 host normalization remains a documented nonblocking 0.1 difference between Python and TypeScript; see [tests/conformance/README.md](https://github.com/nedpals/openajang/blob/master/tests/conformance/README.md#stable-01-url-limitations).
 - `openajang.discovery` in Python is offline only. For network fetching, use `@openajang/resolver` or a hardened HTTP client.
 - `@openajang/resolver` provides retrieval and conditional refresh helpers, not event storage or source-continuity decisions; it is not a storing consumer.
 

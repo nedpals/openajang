@@ -148,4 +148,4 @@ openajang convert event.openajang.json --format icalendar --sequence 1 --output 
 ## Known limits
 
 - `openajang.discovery` is offline only. It does not perform HTTP requests, redirect checks, or SSRF protection.
-- URL host and IDNA handling differs in a few edge cases between RFC 3986 validation in Python and the WHATWG `URL` parser in TypeScript. See [tests/conformance/README.md](https://github.com/nedpals/openajang/blob/master/tests/conformance/README.md) for details.
+- IDNA host normalization differs in edge cases between Python's RFC 3986 host check and TypeScript's WHATWG `URL` parser (recorded as a nonblocking 0.1 constraint). See [tests/conformance/README.md](https://github.com/nedpals/openajang/blob/master/tests/conformance/README.md) for details.
