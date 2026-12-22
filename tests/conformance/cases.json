@@ -166,5 +166,9 @@
   {"name":"extension key missing colon rejected","valid":false,"changes":{"extensions":{"private":{}}}},
   {"name":"extension key multiple colons rejected","valid":false,"changes":{"extensions":{"a:b:c":{}}}},
   {"name":"extension key empty namespace rejected","valid":false,"changes":{"extensions":{":empty":{}}}},
-  {"name":"unknown properties ignored at all levels","valid":true,"changes":{"future":null,"organizer.future":{"any":null},"location.physical.future":true}}
+  {"name":"unknown properties ignored at all levels","valid":true,"changes":{"future":null,"organizer.future":{"any":null},"location.physical.future":true}},
+  {"name":"URL IPv4 literal","valid":true,"changes":{"url":"https://192.0.2.1/event"}},
+  {"name":"URL invalid dotted numeric host","valid":false,"changes":{"url":"https://999.1.1.1/event"}},
+  {"name":"URL invalid five-part numeric host","valid":false,"changes":{"url":"https://1.2.3.4.5/event"}},
+  {"name":"URL bracketed IPvFuture literal","valid":false,"changes":{"url":"https://[v1.fe80]/event"}}
 ]

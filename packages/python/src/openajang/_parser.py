@@ -165,6 +165,59 @@ def is_valid_uri(value: str) -> bool:
     return validate_rfc3986(value, rule="URI") is not None
 
 
+def _parse_whatwg_ipv4_number(part: str) -> int | None:
+    if not part:
+        return None
+    base = 10
+    digits = part
+    if len(digits) >= 2 and digits[0] == "0" and digits[1] in ("x", "X"):
+        base = 16
+        digits = digits[2:]
+        if not digits:
+            return 0
+    elif len(digits) >= 2 and digits[0] == "0":
+        base = 8
+        digits = digits[1:]
+    try:
+        return int(digits, base)
+    except ValueError:
+        return None
+
+
+def _ends_in_number(hostname: str) -> bool:
+    parts = hostname.split(".")
+    if parts and parts[-1] == "":
+        if len(parts) == 1:
+            return False
+        parts.pop()
+    last = parts[-1]
+    if last and last.isascii() and last.isdigit():
+        return True
+    return bool(re.fullmatch(r"0[xX][0-9a-fA-F]*", last))
+
+
+def _is_valid_whatwg_ipv4(hostname: str) -> bool:
+    parts = hostname.split(".")
+    if parts and parts[-1] == "":
+        if len(parts) > 1:
+            parts.pop()
+        else:
+            return False
+    if len(parts) > 4:
+        return False
+    numbers: list[int] = []
+    for part in parts:
+        num = _parse_whatwg_ipv4_number(part)
+        if num is None:
+            return False
+        numbers.append(num)
+    if any(num > 255 for num in numbers[:-1]):
+        return False
+    if numbers[-1] >= 256 ** (5 - len(numbers)):
+        return False
+    return True
+
+
 def is_valid_url(value: str) -> bool:
     """Validate HTTP or HTTPS URL per OpenAjang rules."""
     if not isinstance(value, str) or not is_valid_uri(value) or "\\" in value:
@@ -184,7 +237,10 @@ def is_valid_url(value: str) -> bool:
         port = parsed.port
         if port is not None and not (0 < port < 65536):
             return False
-        if not authority.startswith("["):
+        if authority.startswith("["):
+            if not _is_valid_ip_address(parsed.hostname, ipv6=True):
+                return False
+        else:
             hostname = unquote(parsed.hostname, errors="strict")
             if any(
                 ch.isspace()
@@ -193,6 +249,8 @@ def is_valid_url(value: str) -> bool:
                 or ch in FORBIDDEN_HOST_CHARS
                 for ch in hostname
             ):
+                return False
+            if _ends_in_number(hostname) and not _is_valid_whatwg_ipv4(hostname):
                 return False
         return True
     except (ValueError, UnicodeError):
