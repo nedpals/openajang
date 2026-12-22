@@ -19,7 +19,8 @@ import {
   OPENAJANG_VERSION,
   SCHEMA_ID,
   EVENT_SCHEMA,
-  OpenAjangValidationError
+  OpenAjangValidationError,
+  type OpenAjangEvent
 } from '../dist/index.js';
 
 import {
@@ -41,6 +42,11 @@ const EXAMPLES_DIR = path.join(ROOT, 'examples');
 
 test('bundled schema matches the published source', () => {
   assert.deepStrictEqual(EVENT_SCHEMA, JSON.parse(fs.readFileSync(path.join(ROOT, 'schema/0.1/event.json'), 'utf8')));
+});
+
+test('OPENAJANG_VERSION preserves literal type', () => {
+  const v: OpenAjangEvent['openajang'] = OPENAJANG_VERSION;
+  assert.equal(v, '0.1');
 });
 
 test('JSON property names cannot change the parsed object prototype', () => {
