@@ -3,11 +3,19 @@ import { ISO_3166_1_ALPHA_2, ISO_4217_ALPHA_3 } from './codes.js';
 import {
   OpenAjangValidationError,
   isFullDate,
+  parseStamp,
+  parseJsonStrict,
   compareStamps,
   checkUnicodeSurrogates
 } from './parser.js';
 import type { ConsumerValidationResult, Diagnostic, OpenAjangEvent, ValidationResult } from './types.js';
 import { schemaValidate as schemaValidateRaw } from './validator.generated.js';
+
+export interface ParseEventOptions {
+  mode?: 'strict' | 'resilient';
+}
+
+const STAMP_OFFSET_RE = /(Z|[+-]\d{2}:\d{2})$/;
 
 // Matches schema/0.1/event.json $defs.text non-blank character requirement.
 const NON_BLANK_RE = /[^\u0009-\u000D\u001C-\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/;
@@ -181,6 +189,93 @@ export function validate(d: unknown): OpenAjangEvent {
   if (diagnostics.length) throw new OpenAjangValidationError(messages.join('; '), diagnostics);
 
   return doc;
+}
+
+function parseEncodedOffsetMinutes(stamp: string): number | null {
+  const match = stamp.match(STAMP_OFFSET_RE);
+  if (!match) return null;
+  const offset = match[1];
+  if (offset === 'Z') return 0;
+  const sign = offset[0] === '-' ? -1 : 1;
+  const hours = parseInt(offset.slice(1, 3), 10);
+  const minutes = parseInt(offset.slice(4, 6), 10);
+  return sign * (hours * 60 + minutes);
+}
+
+function zoneOffsetMinutesAt(stamp: string, timeZone: string): number | null {
+  try {
+    const parsed = parseStamp(stamp);
+    const instant = new Date(parsed.epochSeconds * 1000);
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+      numberingSystem: 'latn'
+    }).formatToParts(instant);
+    const values: Record<string, string> = {};
+    for (const part of parts) values[part.type] = part.value;
+    if (!values.year || !values.month || !values.day || !values.hour || !values.minute || !values.second) {
+      return null;
+    }
+    const localAsUtc = new Date(0);
+    localAsUtc.setUTCFullYear(Number(values.year), Number(values.month) - 1, Number(values.day));
+    localAsUtc.setUTCHours(Number(values.hour) % 24, Number(values.minute), Number(values.second), 0);
+    const localEpochSeconds = Math.floor(localAsUtc.getTime() / 1000);
+    return Math.round((localEpochSeconds - parsed.epochSeconds) / 60);
+  } catch {
+    return null;
+  }
+}
+
+function formatUtcOffset(offsetMinutes: number): string {
+  const sign = offsetMinutes < 0 ? '-' : '+';
+  const abs = Math.abs(offsetMinutes);
+  const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+  const mm = String(abs % 60).padStart(2, '0');
+  return `${sign}${hh}:${mm}`;
+}
+
+function checkTimezoneOffset(
+  warnings: Diagnostic[],
+  stamp: string | undefined,
+  path: '/starts_at' | '/ends_at',
+  timeZone: string
+): void {
+  if (!stamp || isFullDate(stamp)) return;
+  const encodedOffset = parseEncodedOffsetMinutes(stamp);
+  const zoneOffset = zoneOffsetMinutesAt(stamp, timeZone);
+  if (encodedOffset === null || zoneOffset === null || encodedOffset === zoneOffset) return;
+  warnings.push({
+    code: 'timezone-offset-mismatch',
+    path,
+    message: `Timestamp offset ${formatUtcOffset(encodedOffset)} does not match ${timeZone} offset ${formatUtcOffset(zoneOffset)} at this instant`
+  });
+}
+
+/**
+ * Parses a JSON string or already-parsed value and validates it in strict
+ * (default) or resilient consumer mode without throwing validation errors.
+ */
+export function parseEvent(input: string | unknown, options?: ParseEventOptions): ConsumerValidationResult {
+  let parsed: unknown = input;
+  if (typeof input === 'string') {
+    try {
+      parsed = parseJsonStrict(input);
+    } catch (e: unknown) {
+      if (e instanceof OpenAjangValidationError) {
+        return { valid: false, errors: e.diagnostics, warnings: [] };
+      }
+      throw e;
+    }
+  }
+  return options?.mode === 'resilient'
+    ? validateForConsumer(parsed)
+    : { ...validateSafe(parsed), warnings: [] };
 }
 
 /**
@@ -377,6 +472,10 @@ export function validateForConsumer(d: unknown): ConsumerValidationResult {
         path: '/time_zone',
         message: 'Date-only event omits time_zone; consumers must apply conservative date bounds'
       });
+    }
+    if (result.event.time_zone) {
+      checkTimezoneOffset(warnings, result.event.starts_at, '/starts_at', result.event.time_zone);
+      checkTimezoneOffset(warnings, result.event.ends_at, '/ends_at', result.event.time_zone);
     }
   }
 

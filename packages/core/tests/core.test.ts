@@ -9,8 +9,13 @@ import {
   validate,
   validateSafe,
   validateForConsumer,
+  parseEvent,
   parseJsonStrict,
   eventId,
+  classifyPricing,
+  classifyEventTiming,
+  eventActionPolicy,
+  compareEventRevisions,
   OPENAJANG_VERSION,
   SCHEMA_ID,
   EVENT_SCHEMA,
@@ -18,8 +23,7 @@ import {
 } from '../dist/index.js';
 
 import {
-  classifyPricing,
-  eventActionPolicy,
+  classifyEventTiming as adapterClassifyEventTiming,
   registrationAction,
   toSchemaOrg,
   toJSCalendar,
@@ -513,7 +517,7 @@ test('registration policy suppresses elapsed events and registration windows', (
     now: new Date('2026-12-18T12:00:00Z'),
     freshness: 'fresh'
   });
-  assert.deepStrictEqual(ended, { action: null, displayState: 'suppressed', allowActivePrompts: false, cautious: false });
+  assert.deepStrictEqual(ended, { action: null, displayState: 'suppressed', allowActivePrompts: false, cautious: false, timing: 'ended' });
   assert.strictEqual(registrationAction(fixture)?.label, 'Register');
 
   const atKnownEnd = eventActionPolicy(fixture, {
@@ -523,6 +527,7 @@ test('registration policy suppresses elapsed events and registration windows', (
   assert.strictEqual(atKnownEnd.action, null);
   assert.strictEqual(atKnownEnd.allowActivePrompts, false);
   assert.strictEqual(atKnownEnd.cautious, false);
+  assert.strictEqual(atKnownEnd.timing, 'ended');
 
   const ongoingExpiredWindow = eventActionPolicy(fixture, {
     now: new Date('2026-11-14T11:00:00Z'),
@@ -532,7 +537,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: { label: 'View registration', url: fixture.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'ongoing'
   });
 
   const futureWindow: any = baseline();
@@ -542,14 +548,16 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: { label: 'View registration', url: futureWindow.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'upcoming'
   });
   assert.strictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-10-31T16:00:00Z'), freshness: 'fresh' }).action?.label, 'Register');
   assert.deepStrictEqual(eventActionPolicy(futureWindow, { now: new Date('2026-11-10T15:59:00Z'), freshness: 'fresh' }), {
     action: { label: 'View registration', url: futureWindow.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'upcoming'
   });
 
   const waitlist: any = baseline();
@@ -559,7 +567,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: { label: 'View registration', url: waitlist.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'upcoming'
   });
 
   const contradictory: any = baseline();
@@ -570,7 +579,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: { label: 'View registration', url: contradictory.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'upcoming'
   });
   delete contradictory.registration.opens_at;
   contradictory.registration.closes_at = '2026-11-01T00:00:00+08:00';
@@ -579,7 +589,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: { label: 'View registration', url: contradictory.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'upcoming'
   });
 
   const validNotYetOpen: any = baseline();
@@ -589,7 +600,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: null,
     displayState: 'not_yet_open',
     allowActivePrompts: false,
-    cautious: false
+    cautious: false,
+    timing: 'upcoming'
   });
 
   const closedReg: any = baseline();
@@ -598,7 +610,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: null,
     displayState: 'closed',
     allowActivePrompts: false,
-    cautious: false
+    cautious: false,
+    timing: 'upcoming'
   });
 
   const invalidWindow: any = baseline();
@@ -608,7 +621,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: { label: 'View registration', url: invalidWindow.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'upcoming'
   });
 
   const noUrl: any = baseline();
@@ -617,7 +631,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: null,
     displayState: 'open',
     allowActivePrompts: true,
-    cautious: false
+    cautious: false,
+    timing: 'upcoming'
   });
   const missing: any = baseline();
   delete missing.registration;
@@ -625,7 +640,8 @@ test('registration policy suppresses elapsed events and registration windows', (
     action: null,
     displayState: 'none',
     allowActivePrompts: true,
-    cautious: false
+    cautious: false,
+    timing: 'upcoming'
   });
 });
 
@@ -675,7 +691,8 @@ test('registration policy handles unknown ends and source freshness conservative
       action: { label: 'View registration', url: d.registration.url },
       displayState: 'view',
       allowActivePrompts: false,
-      cautious: true
+      cautious: true,
+      timing: 'upcoming'
     });
   }
   assert.strictEqual(eventActionPolicy(d, { now: new Date(NaN), freshness: 'fresh' }).action, null);
@@ -683,7 +700,8 @@ test('registration policy handles unknown ends and source freshness conservative
     action: { label: 'View registration', url: d.registration.url },
     displayState: 'view',
     allowActivePrompts: false,
-    cautious: true
+    cautious: true,
+    timing: 'upcoming'
   });
 
   const unknownTiming: any = baseline();
@@ -1041,4 +1059,212 @@ test('classifyPricing handles free, paid, mixed, and unpublished states', () => 
     ])),
     'mixed'
   );
+});
+
+test('parseEvent handles strict and resilient modes for strings and objects', () => {
+  const cleanJson = JSON.stringify(baseline());
+  const strictRes = parseEvent(cleanJson);
+  assert.strictEqual(strictRes.valid, true);
+  assert.deepStrictEqual(strictRes.errors, []);
+  assert.deepStrictEqual(strictRes.warnings, []);
+  assert.strictEqual(strictRes.event?.title, 'Community Build Night');
+
+  // Duplicate JSON keys fail in both strict and resilient modes.
+  const dupKeyJson = cleanJson.slice(0, -1) + ',"title":"Duplicate"}';
+  const dupStrict = parseEvent(dupKeyJson);
+  assert.strictEqual(dupStrict.valid, false);
+  assert.strictEqual(dupStrict.errors[0].code, 'invalid');
+  assert.deepStrictEqual(dupStrict.warnings, []);
+
+  const dupResilient = parseEvent(dupKeyJson, { mode: 'resilient' });
+  assert.strictEqual(dupResilient.valid, false);
+  assert.strictEqual(dupResilient.errors[0].code, 'invalid');
+  assert.deepStrictEqual(dupResilient.warnings, []);
+
+  // Malformed JSON returns structured error without throwing.
+  const badSyntax = parseEvent('{not json');
+  assert.strictEqual(badSyntax.valid, false);
+  assert.strictEqual(badSyntax.errors[0].code, 'invalid');
+  assert.deepStrictEqual(badSyntax.warnings, []);
+
+  // Optional slips fail in strict mode and normalize with warnings in resilient mode.
+  const sloppy: any = baseline();
+  sloppy.summary = '';
+  sloppy.location.physical.address = { country: 'ph' };
+  const sloppyStrict = parseEvent(JSON.stringify(sloppy));
+  assert.strictEqual(sloppyStrict.valid, false);
+  assert.deepStrictEqual(sloppyStrict.warnings, []);
+
+  const sloppyResilient = parseEvent(JSON.stringify(sloppy), { mode: 'resilient' });
+  assert.strictEqual(sloppyResilient.valid, true);
+  assert.strictEqual('summary' in sloppyResilient.event!, false);
+  assert.strictEqual(sloppyResilient.event?.location.physical?.address?.country, 'PH');
+  assert.ok(sloppyResilient.warnings.some(w => w.code === 'normalized-empty-optional' && w.path === '/summary'));
+  assert.ok(sloppyResilient.warnings.some(w => w.code === 'normalized-country'));
+
+  // Already-parsed object works directly.
+  const fromObject = parseEvent(sloppy, { mode: 'resilient' });
+  assert.strictEqual(fromObject.valid, true);
+  assert.strictEqual(fromObject.event?.location.physical?.address?.country, 'PH');
+});
+
+test('validateForConsumer emits timezone-offset-mismatch warning without altering instant', () => {
+  // Summer DST in America/New_York is -04:00; -05:00 should warn.
+  const summerMismatch: any = baseline();
+  summerMismatch.time_zone = 'America/New_York';
+  summerMismatch.starts_at = '2026-07-01T10:00:00-05:00';
+  summerMismatch.ends_at = '2026-07-01T12:00:00-05:00';
+  const mismatchRes = validateForConsumer(summerMismatch);
+  assert.strictEqual(mismatchRes.valid, true);
+  assert.strictEqual(mismatchRes.event?.starts_at, '2026-07-01T10:00:00-05:00');
+  assert.strictEqual(mismatchRes.event?.ends_at, '2026-07-01T12:00:00-05:00');
+  assert.deepStrictEqual(
+    mismatchRes.warnings.filter(w => w.code === 'timezone-offset-mismatch').map(w => w.path),
+    ['/starts_at', '/ends_at']
+  );
+
+  // Strict mode remains valid with no warnings array.
+  assert.strictEqual(parseEvent(summerMismatch, { mode: 'strict' }).warnings.length, 0);
+
+  // Matching DST transition across spring-forward produces zero warnings.
+  const dstTransition: any = baseline();
+  dstTransition.time_zone = 'America/New_York';
+  dstTransition.starts_at = '2026-03-08T01:30:00-05:00';
+  dstTransition.ends_at = '2026-03-08T03:30:00-04:00';
+  const dstOk = validateForConsumer(dstTransition);
+  assert.strictEqual(dstOk.valid, true);
+  assert.deepStrictEqual(dstOk.warnings.filter(w => w.code === 'timezone-offset-mismatch'), []);
+
+  // Winter standard time (-05:00) matches America/New_York.
+  const winterOk: any = baseline();
+  winterOk.time_zone = 'America/New_York';
+  winterOk.starts_at = '2026-12-15T10:00:00-05:00';
+  winterOk.ends_at = '2026-12-15T12:00:00-05:00';
+  assert.deepStrictEqual(validateForConsumer(winterOk).warnings.filter(w => w.code === 'timezone-offset-mismatch'), []);
+
+  // Asia/Manila (+08:00) with Z offset warns on starts_at only when ends_at matches.
+  const manilaPartial: any = baseline();
+  manilaPartial.time_zone = 'Asia/Manila';
+  manilaPartial.starts_at = '2026-11-14T10:00:00Z';
+  manilaPartial.ends_at = '2026-11-14T20:00:00+08:00';
+  const partialRes = validateForConsumer(manilaPartial);
+  assert.strictEqual(partialRes.valid, true);
+  assert.deepStrictEqual(
+    partialRes.warnings.filter(w => w.code === 'timezone-offset-mismatch').map(w => w.path),
+    ['/starts_at']
+  );
+
+  // Date-only event with time_zone emits no timezone-offset-mismatch warning.
+  const dateOnly: any = baseline();
+  dateOnly.time_zone = 'Asia/Manila';
+  dateOnly.starts_at = '2026-11-14';
+  delete dateOnly.ends_at;
+  assert.deepStrictEqual(validateForConsumer(dateOnly).warnings.filter(w => w.code === 'timezone-offset-mismatch'), []);
+});
+
+test('classifyEventTiming and eventActionPolicy timing cover all states', () => {
+  assert.strictEqual(classifyEventTiming, adapterClassifyEventTiming);
+
+  const timed: any = baseline();
+  assert.strictEqual(classifyEventTiming(timed, new Date('2026-11-14T09:59:59Z')), 'upcoming');
+  assert.strictEqual(classifyEventTiming(timed, Date.parse('2026-11-14T10:00:00Z')), 'ongoing');
+  assert.strictEqual(classifyEventTiming(timed, new Date('2026-11-14T12:00:00Z')), 'ended');
+
+  const noEnd: any = baseline();
+  delete noEnd.ends_at;
+  assert.strictEqual(classifyEventTiming(noEnd, new Date('2026-11-14T10:00:00Z')), 'started');
+
+  const dateOnly: any = baseline();
+  dateOnly.starts_at = '2026-11-14';
+  delete dateOnly.ends_at;
+  dateOnly.time_zone = 'Asia/Manila';
+  assert.strictEqual(classifyEventTiming(dateOnly, new Date('2026-11-13T15:59:59Z')), 'upcoming');
+  assert.strictEqual(classifyEventTiming(dateOnly, new Date('2026-11-13T16:00:00Z')), 'date-only');
+  assert.strictEqual(classifyEventTiming(dateOnly, new Date('2026-11-14T16:00:00Z')), 'ended');
+
+  assert.strictEqual(classifyEventTiming(timed, new Date(NaN)), 'unknown');
+  assert.strictEqual(classifyEventTiming({ ...timed, starts_at: 'invalid' }, new Date('2026-11-14T09:00:00Z')), 'unknown');
+
+  // Cancelled event suppresses actions while still exposing timing.
+  const cancelled: any = baseline();
+  cancelled.status = 'cancelled';
+  const cancelledPolicy = eventActionPolicy(cancelled, {
+    now: new Date('2026-10-30T09:00:00Z'),
+    freshness: 'fresh'
+  });
+  assert.strictEqual(cancelledPolicy.displayState, 'suppressed');
+  assert.strictEqual(cancelledPolicy.timing, 'upcoming');
+});
+
+test('compareEventRevisions classifies impact tiers, identity, and stale updated_at', () => {
+  const prev: any = baseline();
+  const identical = {
+    ...structuredClone(prev),
+    $schema: 'https://openajang.org/schema/0.1/alt.json',
+    updated_at: '2026-11-01T00:00:00Z',
+    location: {
+      physical: { name: 'Community Hall' },
+      type: 'physical'
+    }
+  };
+  assert.deepStrictEqual(compareEventRevisions(prev, identical), {
+    sameId: true,
+    changed: false,
+    impact: 'none',
+    changedFields: [],
+    staleUpdatedAt: false
+  });
+
+  // Minor change with advancing updated_at.
+  const minor = { ...structuredClone(prev), title: 'New Title', updated_at: '2026-10-30T08:00:00Z' };
+  assert.deepStrictEqual(compareEventRevisions(prev, minor), {
+    sameId: true,
+    changed: true,
+    impact: 'minor',
+    changedFields: ['title'],
+    staleUpdatedAt: false
+  });
+
+  // Important change with equal updated_at marks staleUpdatedAt true.
+  const important = {
+    ...structuredClone(prev),
+    summary: 'Updated summary',
+    tickets: [{ id: 't1', name: 'General' }],
+    updated_at: '2026-10-29T16:00:00+08:00' // same instant as 08:00:00Z
+  };
+  assert.deepStrictEqual(compareEventRevisions(prev, important), {
+    sameId: true,
+    changed: true,
+    impact: 'important',
+    changedFields: ['summary', 'tickets'],
+    staleUpdatedAt: true
+  });
+
+  // High-impact change beats important and minor; earlier updated_at is stale.
+  const highImpact = {
+    ...structuredClone(prev),
+    description: 'Moved',
+    registration: { required: false },
+    status: 'cancelled',
+    location: { type: 'physical', physical: { name: 'Other Hall' } },
+    updated_at: '2026-10-28T08:00:00Z'
+  };
+  assert.deepStrictEqual(compareEventRevisions(prev, highImpact), {
+    sameId: true,
+    changed: true,
+    impact: 'high-impact',
+    changedFields: ['description', 'location', 'registration', 'status'],
+    staleUpdatedAt: true
+  });
+
+  // Different effective ID reports sameId: false.
+  const differentId = { ...structuredClone(prev), id: 'urn:uuid:00000000-0000-0000-0000-000000000000' };
+  const diffRes = compareEventRevisions(prev, differentId);
+  assert.strictEqual(diffRes.sameId, false);
+  assert.strictEqual(diffRes.impact, 'high-impact');
+  assert.deepStrictEqual(diffRes.changedFields, ['id']);
+
+  // Unparseable updated_at safely yields staleUpdatedAt: false.
+  const badStamp = { ...structuredClone(prev), title: 'Changed', updated_at: 'not-a-timestamp' };
+  assert.strictEqual(compareEventRevisions(prev, badStamp).staleUpdatedAt, false);
 });
