@@ -247,9 +247,11 @@ You now have a document per event, served at a stable URL and linked from the ev
 # 1. The document URL returns 200 with an accepted media type and cache headers
 curl -sI https://events.example.org/example-community/build-night-november-2026/event.openajang.json
 
-# 2. The served document validates (from a clone of the OpenAjang repository)
+# 2. The served document validates (using the openajang CLI)
 curl -s https://events.example.org/example-community/build-night-november-2026/event.openajang.json -o event.json
-python tools/openajang.py validate event.json
+openajang validate event.json
+# Or from a local checkout of the OpenAjang repository:
+# uv --project packages/python run openajang validate event.json
 
 # 3. The event page's served HTML contains the discovery link
 curl -s https://events.example.org/example-community/build-night-november-2026 | grep -i 'application/vnd.openajang+json'
