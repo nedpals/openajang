@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { render } from '../src/scripts/event-html.ts';
+import { render, renderOpenGraphMeta } from '../src/scripts/event-html.ts';
 
 function fixture() {
   const event = JSON.parse(
@@ -203,4 +203,146 @@ test('co_organizers, virtual status/instructions-only, paragraph breaks, and pri
 
   event.tickets = [{ id: 'unknown', name: 'RSVP' }];
   assert.match(render(event), /<strong>Pricing:<\/strong> Price not published/);
+});
+
+test('renderOpenGraphMeta emits escaped per-event metadata with valid image and canonical URL', () => {
+  const event = fixture();
+  event.summary = 'Line one\n\n  Line two with   extra spaces.';
+  event.image = {
+    url: 'https://community.example.org/images/build-night.png',
+    alt: 'Attendees working together on laptops',
+    width: 1200,
+    height: 630,
+  };
+  const meta = renderOpenGraphMeta(event);
+  assert.equal(renderOpenGraphMeta(event), meta);
+  assert.ok(meta.includes('<meta property="og:type" content="website">'));
+  assert.ok(meta.includes(`<meta property="og:title" content="${event.title}">`));
+  assert.ok(
+    meta.includes(
+      '<meta property="og:description" content="2026-11-14T18:00:00+08:00 to 2026-11-14T21:00:00+08:00. Line one Line two with extra spaces.">',
+    ),
+  );
+  assert.ok(
+    meta.includes(
+      '<meta name="description" content="2026-11-14T18:00:00+08:00 to 2026-11-14T21:00:00+08:00. Line one Line two with extra spaces.">',
+    ),
+  );
+  assert.ok(
+    meta.includes(
+      '<meta property="og:url" content="https://community.example.org/events/build-night-2026-11">',
+    ),
+  );
+  assert.ok(
+    meta.includes(
+      '<link rel="canonical" href="https://community.example.org/events/build-night-2026-11">',
+    ),
+  );
+  assert.ok(
+    meta.includes(
+      '<meta property="og:image" content="https://community.example.org/images/build-night.png">',
+    ),
+  );
+  assert.ok(
+    meta.includes(
+      '<meta property="og:image:alt" content="Attendees working together on laptops">',
+    ),
+  );
+  assert.ok(meta.includes('<meta property="og:image:width" content="1200">'));
+  assert.ok(meta.includes('<meta property="og:image:height" content="630">'));
+});
+
+test('renderOpenGraphMeta omits og:image when absent and caps long descriptions', () => {
+  const event = fixture();
+  delete event.image;
+  event.summary = 'Workshop '.repeat(45).trim();
+  const meta = renderOpenGraphMeta(event);
+  assert.doesNotMatch(meta, /og:image/);
+  const match = meta.match(/<meta property="og:description" content="([^"]*)">/);
+  assert.ok(match);
+  assert.ok(match[1].length <= 240);
+  assert.ok(match[1].endsWith('...'));
+});
+
+test('renderOpenGraphMeta preserves date-only uncertainty without inventing midnight', () => {
+  const event = fixture();
+  event.starts_at = '2026-10-17';
+  event.ends_at = '2026-10-18';
+  event.summary = 'Two-day community conference.';
+  const meta = renderOpenGraphMeta(event);
+  assert.match(meta, /2026-10-17 to 2026-10-18 \(hours not published\)/);
+  assert.doesNotMatch(meta, /00:00|midnight/i);
+});
+
+test('renderOpenGraphMeta labels postponed and cancelled events truthfully without double prefixes', () => {
+  const cancelled = fixture();
+  cancelled.status = 'cancelled';
+  cancelled.title = 'Build Night';
+  const cancelledMeta = renderOpenGraphMeta(cancelled);
+  assert.ok(cancelledMeta.includes('<meta property="og:title" content="Cancelled: Build Night">'));
+  assert.match(cancelledMeta, /content="Cancelled \(2026-11-14T18:00:00\+08:00 to 2026-11-14T21:00:00\+08:00\)/);
+
+  const alreadyCancelled = fixture();
+  alreadyCancelled.status = 'cancelled';
+  alreadyCancelled.title = 'cancelled: Build Night';
+  assert.ok(
+    renderOpenGraphMeta(alreadyCancelled).includes(
+      '<meta property="og:title" content="cancelled: Build Night">',
+    ),
+  );
+
+  const postponed = fixture();
+  postponed.status = 'postponed';
+  postponed.title = 'Build Night';
+  const postponedMeta = renderOpenGraphMeta(postponed);
+  assert.ok(postponedMeta.includes('<meta property="og:title" content="Postponed: Build Night">'));
+  assert.match(
+    postponedMeta,
+    /content="Postponed \(was planned for 2026-11-14T18:00:00\+08:00 to 2026-11-14T21:00:00\+08:00, unconfirmed\)/,
+  );
+
+  const alreadyPostponed = fixture();
+  alreadyPostponed.status = 'postponed';
+  alreadyPostponed.title = 'Postponed: Build Night';
+  assert.ok(
+    renderOpenGraphMeta(alreadyPostponed).includes(
+      '<meta property="og:title" content="Postponed: Build Night">',
+    ),
+  );
+});
+
+test('renderOpenGraphMeta escapes hostile HTML and omits unsafe URLs and invalid image dimensions', () => {
+  const event = fixture();
+  event.title = 'Meetup "A" & <script>alert(1)</script>';
+  event.summary = 'Talk about \'security\' & <b>headers</b>';
+  event.url = 'javascript:alert(1)';
+  event.image = {
+    url: 'javascript:alert(2)',
+    alt: 'Poster "1" <img src=x onerror=alert(3)>',
+    width: -10,
+    height: 12.5,
+  };
+  const meta = renderOpenGraphMeta(event);
+  assert.ok(
+    meta.includes(
+      '<meta property="og:title" content="Meetup &quot;A&quot; &amp; &lt;script&gt;alert(1)&lt;/script&gt;">',
+    ),
+  );
+  assert.match(meta, /Talk about &#39;security&#39; &amp; &lt;b&gt;headers&lt;\/b&gt;/);
+  assert.doesNotMatch(meta, /<script>|<img|javascript:/i);
+  assert.doesNotMatch(meta, /og:url|rel="canonical"|og:image/);
+
+  event.image.url = 'https://community.example.org/poster.png';
+  const validImgMeta = renderOpenGraphMeta(event);
+  assert.ok(
+    validImgMeta.includes(
+      '<meta property="og:image" content="https://community.example.org/poster.png">',
+    ),
+  );
+  assert.ok(
+    validImgMeta.includes(
+      '<meta property="og:image:alt" content="Poster &quot;1&quot; &lt;img src=x onerror=alert(3)&gt;">',
+    ),
+  );
+  assert.doesNotMatch(validImgMeta, /og:image:width|og:image:height/);
 });
