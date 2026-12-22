@@ -19,7 +19,9 @@ If a publisher writes markup into a description, show the characters they wrote.
 <p>Bring a laptop. &lt;b&gt;Doors at 6&lt;/b&gt;</p>
 ```
 
-Do not pass these strings through an HTML or Markdown renderer, and do not display extension values as markup. Display and navigable URLs must use the allowed schemes ([Spec §10](/spec/#10-security-and-operational-requirements)), which for `url` fields are absolute HTTP or HTTPS ([Spec §3](/spec/#3-document-and-authoring-rules)). `id` is different: it may be another absolute URI scheme such as a `urn:uuid:` value, so do not render it as a link. Fetched images need your own privacy and security policy ([Spec §6.3](/spec/#63-other-fields)). As a display recommendation, use `image.alt` as the alternative text when present.
+Do not pass these strings through an HTML or Markdown renderer, and do not display extension values as markup. In multi-line fields (`description`, `instructions`, `status_note`), double newlines (`\n\n`) separate paragraphs. Split on `\n\n` into separate paragraph elements (or equivalent line breaks) while keeping every character HTML-escaped as plain text. Display and navigable URLs must use the allowed schemes ([Spec §10](/spec/#10-security-and-operational-requirements)), which for `url` fields are absolute HTTP or HTTPS ([Spec §3](/spec/#3-document-and-authoring-rules)). `id` is different: it may be another absolute URI scheme such as a `urn:uuid:` value, so do not render it as a link. Fetched images need your own privacy and security policy ([Spec §6.3](/spec/#63-other-fields)). As a display recommendation, use `image.alt` as the alternative text when present.
+
+Keep `title` readable around 100 characters and `summary` around 240 characters on cards and compact lists. Longer strings remain valid, so truncate visually with a path to the full event view rather than rejecting the document ([Spec §3](/spec/#3-document-and-authoring-rules)).
 
 ## Date-only events
 
@@ -97,7 +99,17 @@ What not to do:
 
 ## Registration actions
 
-The document has a `registration` object with a required `required` boolean and an optional `url`, `status`, `opens_at`, `closes_at` and `instructions` ([Spec §7.1](/spec/#71-registration)):
+Apply these five display rules in order, stopping at the first matching row ([Spec §7.1](/spec/#71-registration)):
+
+| Step | Condition | Consumer display |
+| --- | --- | --- |
+| 1 | Event `status` is `cancelled`, `postponed`, or `completed`. | Suppress registration and purchase actions. |
+| 2 | Event is past (ended, or started without `ends_at`). | Suppress active registration prompts and move the event out of upcoming lists. |
+| 3 | Registration `status` is `closed`, or `not_yet_open` before `opens_at`. | Show that state with no primary action button; a normal source link may remain. |
+| 4 | Deadlines contradict `status` (`open` after `closes_at`, or `not_yet_open` after `opens_at`), or cache freshness is `stale` or `unknown`. | Downgrade to a cautious **View registration** link with a warning or freshness notice, without claiming live availability. Keep the link visible. |
+| 5 | Otherwise. | Show **Register** for `open`, **Join waitlist** for `waitlist`, and **View registration** for `unknown` or omitted status. |
+
+The document has a `registration` object with a required `required` boolean and an optional `url`, `status`, `opens_at`, `closes_at` and `instructions`:
 
 ```jsonc
 {
@@ -109,29 +121,18 @@ The document has a `registration` object with a required `required` boolean and 
 }
 ```
 
-Pick the action from `status` and the presence of `url`:
+The spec permits **Register**, **Join waitlist**, and **View registration**; it does not require exact button wording. `not_yet_open` and `closed` are different states, so keep them distinct instead of merging them into one "unavailable" label.
 
-| `registration.status` | What to show |
-| --- | --- |
-| `open`, with `url` | A Register action. |
-| `waitlist`, with `url` | A Join waitlist action. |
-| `unknown` or omitted, with `url` | A View registration link. |
-| `closed` | The state, for example "Registration closed". A plain link to the source may remain. |
-| `not_yet_open` | The state, for example "Registration not yet open", with `opens_at` if published. A plain link to the source may remain. |
+With `@openajang/core`, call `eventActionPolicy(event, { now, freshness })` for live decisions. Set `freshness` to `fresh` after a successful refresh, `stale` while showing the last valid copy after a failed one, or `unknown` before a verified refresh. The returned object exposes `action`, `displayState` (`open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed` or `none`), `allowActivePrompts`, and `cautious`.
 
-The first three labels are permitted rather than required ([§7.1](/spec/#71-registration)). Keep `not_yet_open` and `closed` distinct instead of merging them into one "unavailable" label.
-
-With `@openajang/core`, call `eventActionPolicy(event, { now, freshness })` for live decisions. Set `freshness` to `fresh` after a successful refresh, `stale` while showing the last valid copy after a failed one, or `unknown` before a verified refresh. Show the returned `action` when present, gate registration and ticket prompts on `allowActivePrompts`, and use `displayState` (`open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed` or `none`) for the label. Stale or unknown freshness, ended or started timing, and `cancelled`, `postponed` or `completed` status suppress prompts. `registrationAction(event)` ignores the clock, deadlines and freshness, so it is not a live availability decision ([SDKs and tools](/docs/sdks-and-tools/#registration-actions)).
+- When `cautious` is `true` (stale or unknown freshness, or deadlines that contradict `status`), `allowActivePrompts` is `false` and `action` downgrades to `View registration` when a URL is present. Show the link with a freshness or conflict notice so users can check the authoritative page without seeing a live-availability claim.
+- When `displayState` is `suppressed` (`cancelled`, `postponed`, `completed`, or past timing), hide registration and purchase prompts.
+- `registrationAction(event)` ignores the clock, deadlines, and freshness, so use it only for deterministic exports ([SDKs and tools](/docs/sdks-and-tools/#registration-actions)).
 
 Without a `url`, registration may be offline. Show `instructions` as text and no action. When `registration` is omitted entirely, the information is not published; it does not mean registration is not required. When `required` is `false`, the document says registration is not required, and you can say so.
-
-The event's lifecycle comes first. Registration and purchase encouragement must be suppressed while the event is `cancelled`, `postponed`, or `completed`, even if older registration or ticket fields remain ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). For an event you classified as past by date, we suggest hiding the actions too (see [Past events still marked scheduled](#past-events-still-marked-scheduled)).
-
-Check opening and closing times for contradictory or stale state before presenting an actionable claim ([§7.1](/spec/#71-registration)). If `status` is `open` but `closes_at` has passed, refresh the document first. If the contradiction remains, one approach is to drop the Register action and show a View registration link with the published closing time.
-
 What not to do:
 
-- Do not claim registration is currently open unless the document says `open`.
+- Do not claim registration is currently open unless the document says `open` and freshness is `fresh`.
 - Do not invent a publisher status from a deadline. A passed `closes_at` does not let you print "Registration closed".
 
 ## Tickets and prices
@@ -172,6 +173,17 @@ Show every option with its name, description, price and availability:
 | Workshop add-on | Price not published | Not published |
 
 An amount of `"0"` explicitly means free admission for that option. An omitted price means the price is unknown. Omitted availability means unknown. Keep amounts as decimal strings and use decimal arithmetic if you format or compare them, not binary floating point. Sold out is a ticket state, not an event state ([Spec §5.2](/spec/#52-status)), so a `sold_out` ticket gets the label, not the whole event.
+
+There is no `is_free` boolean. Classify event-level pricing strictly from `tickets` into four states (implemented by `classifyPricing(event)` in `@openajang/core/adapters`, returning `free`, `paid`, `mixed`, or `unpublished`):
+
+| Label | Rule |
+| --- | --- |
+| Free | `tickets` is present and every ticket has `price.amount` equal to decimal `0`. |
+| Paid | `tickets` is present and every ticket has `price.amount > 0`. |
+| Free and paid options | `tickets` includes both `0` and `> 0` prices. Do not label the whole event "Free". |
+| Price not published | `tickets` is absent, or prices are omitted with no `> 0` tier. Never infer free from omitted `tickets` or omitted `price`. |
+
+If a ticket list mixes omitted prices with a `> 0` tier, keep the omitted tier labelled as unpublished instead of assuming it is free.
 
 Preserve tier descriptions and source links so participants can choose their own ticket instead of having one pre-selected ([§7.2](/spec/#72-tickets)).
 
@@ -266,7 +278,7 @@ Wherever someone decides to attend or buy, show how fresh the information is ([�
 <p>Checked 2 hours ago.</p>
 ```
 
-Refresh before showing a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked and pass `freshness: "stale"` to `eventActionPolicy` so active prompts are suppressed ([§8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
+Refresh before showing a Register action or a "Limited" label prominently. If the last refresh failed, keep showing the last valid version with the time it was checked and pass `freshness: "stale"` to `eventActionPolicy` so it suppresses active prompts and downgrades any registration URL to a cautious View registration link ([§8.3](/spec/#83-redirects-caching-and-refresh)). How to schedule refreshes is covered in [Store and refresh events](/docs/store-and-refresh-events/).
 
 What not to do:
 

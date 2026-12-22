@@ -38,8 +38,13 @@ NOT be written back to the organizer's event without authorization.
 `published`, when present, is when this service first published the entry. It is
 not the event start. Entry `updated` changes when the service incorporates a
 material event revision or makes a significant editorial change. It is not a copy
-of organizer `updated_at`, not a retrieval timestamp, and not a global conflict
-resolution clock. Keep the organizer timestamp in the event document.
+of the event document's `updated_at`, not a retrieval timestamp, and not a global
+conflict resolution clock. Keep the document publisher's `updated_at` in the
+event document. When a directory or third-party converter publishes the OpenAjang
+document because the organizer does not yet host one, that publisher maintains
+`updated_at`. For converted documents without an upstream modification time,
+preserve the stored `updated_at` across unchanged re-fetches and advance it only
+on material changes.
 
 Relative Atom links, if consumed, follow RFC 4287/XML Base rules; this differs
 from the deliberately restricted HTML discovery rules in the core. Producers
@@ -55,9 +60,12 @@ the entry ID. An ID mismatch is a profile error; do not attach it as an update.
 The event document, not the summary, supplies structured attendance and registration.
 
 A third-party feed's link or a copied ID does not prove organizer authority.
-Retain directory provenance separately from source provenance. If a document link
-is not established by the Event URL, report its authority as unverified according
-to consumer policy. A conflicting source MUST NOT silently overwrite a known event.
+Retain directory provenance separately from source provenance. When a directory
+or converter publishes the OpenAjang JSON on behalf of an organizer who does not
+yet host one, keep that publishing source distinct from the organizer's site. If
+a document link is not established by the Event URL, report its authority as
+unverified according to consumer policy. A conflicting source MUST NOT silently
+overwrite a known event.
 
 A directory MUST refresh a source according to its own documented freshness policy
 before claiming a new source change. A consumer SHOULD refresh saved events directly

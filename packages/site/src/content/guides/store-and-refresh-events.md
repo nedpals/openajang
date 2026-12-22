@@ -43,6 +43,8 @@ Keep the followed source binding from the first import, including a direct unver
 
 The exact continuity test is consumer policy, built around confirmation from the previous source. When a source conflicts with a stored event, retain provenance and never silently merge conflicting claims ([§5.1](/spec/#51-identity)). Quarantine the new claim for review and require continuity from the previously followed source before switching. Scrutiny matters most when registration or ticket URLs change, since a same-ID copy can redirect payments or signups. If a user explicitly switches to another direct import, record the new binding and keep the earlier history.
 
+When a directory-curated or converted listing gains an organizer-native OpenAjang document, a directory confirms continuity or explicitly links and migrates the listing while recording provenance for both sources ([Spec §5.1](/spec/#51-identity)). Personal apps can keep this simpler: prompt the user to switch their followed source instead of building a full conflict-quarantine interface.
+
 The evidence that supports a migration is listed in [Migrations and continuity evidence](/docs/resolve-and-import-a-url/#migrations-and-continuity-evidence): a redirect from the old source, a changed representation controlled by the previous source, or rediscovery from the retained HTML Event URL with the same ID and source continuity. Record the previous and new sources, confirming response or URL, time and outcome. Reassess a source-linked label when its underlying evidence changes.
 
 Feed discovery is separate provenance. A directory or publisher feed entry can point at a document, but the feed does not authenticate it or grant authority over its Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). Store the feed URL, entry ID, entry `updated` and retrieval time in their own fields.
@@ -173,7 +175,7 @@ Three different timestamps can show up for one event. They measure different thi
 | Clock | Set by | Means |
 | --- | --- | --- |
 | Feed entry `updated` | A directory | The directory's significant modification of its entry. It is not a copy of the organizer's `updated_at`, not a retrieval timestamp, and not a global conflict-resolution clock ([Feeds §1](/feeds/#1-feed-contract)). |
-| Document `updated_at` | The publisher | A material change to the event: dates, venue, lifecycle, registration, ticket prices or availability. Unchanged fetches and rebuilds must not advance it ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). |
+| Document `updated_at` | The document publisher | A material change to the event: dates, venue, lifecycle, registration, ticket prices or availability. When a directory or converter publishes the document because the organizer does not yet host one, that publisher maintains `updated_at`. Unchanged fetches and rebuilds must not advance it ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). |
 | Your retrieval time | Your app | When you last received a valid representation. HTTP validators and consumer retrieval time remain separate from `updated_at` ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). |
 
 Store all three when you have them, and never use `updated_at` values from different publishers to decide which source is right ([§8.3](/spec/#83-redirects-caching-and-refresh)).
@@ -205,7 +207,7 @@ Polling frequency is consumer policy, not a JSON property ([§8.3](/spec/#83-red
 
 Verify these behaviors before persisting events for users:
 
-- Key records by the exact effective Event ID, validate strictly before saving, and never silently merge conflicting claims or unknown `openajang` versions.
+- Key records by the exact effective Event ID, validate before saving (strict by default; opt in to [resilient consumer ingestion](/spec/#resilient-consumer-ingestion) via `validateForConsumer` or `validationMode: 'resilient'` to strip empty optional fields, uppercase valid country and currency codes, and deduplicate tags with warnings so harmless slips do not block `status: "cancelled"` updates), and never silently merge conflicting claims or unknown `openajang` versions.
 - Keep the followed source binding, full provenance, feed provenance, and source relationship record separate; require continuity from the previous source before switching on a same-ID update or migration.
 - Send valid `ETag` and `Last-Modified` validators on revalidation (ignoring malformed entity-tags like `*`, never forwarding conditional headers to unrelated redirect targets), and never skip a fetch because `updated_at` looks recent.
 - Retain the last valid copy on `304`, invalid `200`, network errors, or `5xx`; surface staleness, retry with backoff, and keep manual refresh on the same validation and continuity path.

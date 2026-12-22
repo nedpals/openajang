@@ -40,16 +40,16 @@ If you prefer a text editor (or are generating the file from a script), create a
 | `openajang` | Always `"0.1"`. Identifies the contract version your file follows. |
 | `type` | Always `"event"`. |
 | `url` | The public webpage where people read about the event. |
-| `title` | The event name. |
+| `title` | The event name. Keep it around 100 characters so directory cards and mobile screens display it cleanly. |
 | `status` | `"scheduled"` for a new event. |
 | `starts_at` | Date and time with UTC offset (such as `2026-11-14T18:00:00+08:00`, up to 6 fractional digits), or a calendar date (`2026-11-14`) if hours are not set yet. |
 | `location` | Attendance mode (`physical`, `virtual`, or `hybrid`) plus the matching venue or online details. |
 | `organizer` | Primary host object with at least a `name`. Add optional `co_organizers` for co-hosts. |
-| `updated_at` | The UTC date and time of your last real change to the event information. |
+| `updated_at` | The UTC date and time of the document publisher's last real change to the event information. |
 
 You can also add optional `"$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json"` for editor autocomplete and validation hints. Validators pick the contract from `openajang` and do not fetch `$schema` at runtime.
 
-For date-only events, include `time_zone` so apps classify past dates accurately near day boundaries. For online and hybrid events, `location.virtual` accepts an optional `status` (`confirmed`, `tentative`, or `to_be_announced`); `url` is optional when `status` is `to_be_announced` or when `instructions` explains how attendees get access.
+For optional text fields, keep `summary` around 240 characters. Multi-line text fields (`description`, `instructions`, `status_note`) are plain text only; separate paragraphs with a blank line (`\n\n`). For date-only events, include `time_zone` so apps classify past dates accurately near day boundaries. For online and hybrid events, `location.virtual` accepts an optional `status` (`confirmed`, `tentative`, or `to_be_announced`); `url` is optional when `status` is `to_be_announced` or when `instructions` explains how attendees get access.
 
 Most organizers also include `registration` with their existing form or ticket URL. OpenAjang links to that URL and never submits registrations or checks form responses. If you omit `registration`, apps treat registration details as unpublished (never as "no registration needed").
 

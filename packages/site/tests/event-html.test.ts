@@ -109,10 +109,12 @@ test('contextual rendering respects lifecycle, elapsed events and stale sources'
   });
   assert.doesNotMatch(stale, /· open/);
   assert.doesNotMatch(stale, />Register</);
+  assert.match(stale, />View registration<\/a>/);
   assert.doesNotMatch(stale, /· available/);
   assert.match(stale, /Ticket availability labels are hidden/);
   assert.match(stale, /Ticket details/);
   assert.match(stale, /the event data is stale/);
+  assert.match(stale, /live availability not confirmed/);
   assert.match(stale, /Event website/);
 
   const closePassed = render(event, true, {
@@ -121,6 +123,8 @@ test('contextual rendering respects lifecycle, elapsed events and stale sources'
   });
   assert.doesNotMatch(closePassed, /· open/);
   assert.doesNotMatch(closePassed, />Register</);
+  assert.match(closePassed, />View registration<\/a>/);
+  assert.match(closePassed, /conflicts with its deadlines/);
   assert.match(closePassed, /Event website/);
 
   for (const status of ['cancelled', 'postponed', 'completed']) {
@@ -165,25 +169,38 @@ test('contextual rendering respects date-only event zones', () => {
   assert.doesNotMatch(nextDay, />Register</);
 });
 
-test('co_organizers and virtual status/instructions-only render cleanly', () => {
+test('co_organizers, virtual status/instructions-only, paragraph breaks, and pricing render cleanly', () => {
   const event = fixture();
+  event.description = 'First paragraph.\n\nSecond <b>paragraph</b>.';
   event.co_organizers = [{ name: 'Partner Group' }, { name: 'Local Lab' }];
   event.location = {
     type: 'virtual',
     virtual: {
       platform: 'Zoom',
-      instructions: 'Join link is emailed after sign-up.',
+      instructions: 'Join link is emailed after sign-up.\n\nCheck spam if missing.',
     },
   };
+  event.tickets = [
+    { id: 'free', name: 'Community', price: { amount: '0', currency: 'PHP' } },
+    { id: 'paid', name: 'Supporter', price: { amount: '500.00', currency: 'PHP' } },
+  ];
   const html = render(event);
   assert.match(html, /<strong>Co-organizers:<\/strong> Partner Group, Local Lab/);
+  assert.match(html, /<p style="white-space:pre-wrap">First paragraph\.<\/p><p style="white-space:pre-wrap">Second &lt;b&gt;paragraph&lt;\/b&gt;\.<\/p>/);
   assert.match(html, /<strong>Where:<\/strong> Zoom/);
   assert.doesNotMatch(html, /Online details to be announced/);
-  assert.match(html, /Join link is emailed after sign-up\./);
+  assert.match(html, /Join link is emailed after sign-up\.<\/p><p style="white-space:pre-wrap">Check spam if missing\./);
+  assert.match(html, /<strong>Pricing:<\/strong> Free and paid options/);
 
   event.location.virtual = { status: 'tentative', platform: 'Livestream', instructions: 'Stream link pending.' };
   assert.match(render(event), /<strong>Where:<\/strong> Livestream \(tentative\)/);
 
   event.location.virtual = { status: 'to_be_announced' };
   assert.match(render(event), /<strong>Where:<\/strong> Online details to be announced/);
+
+  event.tickets = [{ id: 'free', name: 'Free', price: { amount: '0', currency: 'PHP' } }];
+  assert.match(render(event), /<strong>Pricing:<\/strong> Free<\/p>/);
+
+  event.tickets = [{ id: 'unknown', name: 'RSVP' }];
+  assert.match(render(event), /<strong>Pricing:<\/strong> Price not published/);
 });

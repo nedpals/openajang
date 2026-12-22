@@ -62,7 +62,7 @@ const examples = readdirSync(directory)
         <li><strong>Document shape:</strong> the required <code>openajang</code> version, optional <code>$schema</code> editor URL syntax, required fields, types, and allowed values.</li>
         <li><strong>Values and relationships:</strong> date/time precision and ordering, rescheduling history, duplicate ticket IDs and tags, and the other checks implemented by <a href="https://github.com/nedpals/openajang/tree/master/packages/core"><code>@openajang/core</code></a>.</li>
       </ul>
-      <p class="hint">Selects the bundled <a href="/schema/0.1/event.json">0.1 schema</a> from <code>openajang</code>; <code>$schema</code> is optional editor metadata and arbitrary schema URLs are not fetched. Unknown fields are generally ignored, with exceptions such as the reserved <code>schedule</code> field.</p>
+      <p class="hint">Selects the bundled <a href="/schema/0.1/event.json">0.1 schema</a> from <code>openajang</code>; <code>$schema</code> is optional editor metadata and arbitrary schema URLs are not fetched. Unknown fields are generally ignored, with exceptions such as the reserved <code>schedule</code> field. Consumers that want harmless optional-field slips normalized with warnings can call <code>validateForConsumer</code> in <code>@openajang/core</code>; this page runs strict validation.</p>
     </section>
     <section aria-labelledby="scope-heading">
       <h2 id="scope-heading">What a pass means</h2>

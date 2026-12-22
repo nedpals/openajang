@@ -51,6 +51,16 @@ import { parseJsonStrict, validate } from '@openajang/core';
 const event = validate(parseJsonStrict(json));
 ```
 
+`validateForConsumer` deep-clones the input, deterministically normalizes harmless optional-field slips (stripping `null`, blank strings, and empty arrays from optional properties, uppercasing valid 2-letter country and 3-letter currency codes, and deduplicating case-folded tags) with warnings, then runs strict validation:
+
+```ts
+import { parseJsonStrict, validateForConsumer } from '@openajang/core';
+
+const { valid, event, errors, warnings } = validateForConsumer(parseJsonStrict(json));
+```
+
+Publishers, builders, and strict validators should keep using `validate` or `validateSafe`. Consumers use `validateForConsumer` (or `validationMode: 'resilient'` in `@openajang/resolver`) so harmless optional-field slips do not block `status: "cancelled"` updates.
+
 Adapter calls return `{ result, diagnostics }`. When a conversion is declined, `result` is `null` and `diagnostics` says why:
 
 ```ts
@@ -72,12 +82,13 @@ JSCalendar declines date-only events, timed events without `ends_at`, and `postp
 
 ### Registration actions
 
-Two helpers in `@openajang/core/adapters` decide what a Register or ticket control should do. They answer different questions.
+Helpers in `@openajang/core/adapters` decide what a Register or ticket control should do and how to label event-level pricing.
 
 - `registrationAction(event)` applies lifecycle and registration status only. It does not read the clock, check deadlines or consider source freshness, so it is not enough for a live availability claim. The Schema.org conversion uses it.
-- `eventActionPolicy(event, { now, freshness })` is the one to call for live UI. Pass the current time as a `Date` or epoch milliseconds, and `freshness` as `fresh`, `stale` or `unknown`. It returns `action`, `displayState` and `allowActivePrompts`. Stale or unknown freshness, past timing, and cancelled, postponed or completed statuses suppress active prompts.
+- `eventActionPolicy(event, { now, freshness })` is the one to call for live UI. Pass the current time as a `Date` or epoch milliseconds, and `freshness` as `fresh`, `stale` or `unknown`. It returns `action`, `displayState`, `allowActivePrompts`, and `cautious`. Stale or unknown freshness or contradictory deadlines set `cautious: true`, suppress active prompts, and downgrade an available registration URL to `View registration`. Past timing and `cancelled`, `postponed` or `completed` statuses suppress actions entirely.
+- `classifyPricing(event)` returns `'free'`, `'paid'`, `'mixed'`, or `'unpublished'` derived strictly from `tickets` without inferring unstated prices.
 
-[Display an imported event](/docs/display-an-imported-event/#registration-actions) shows how to map the result into UI.
+[Display an imported event](/docs/display-an-imported-event/#registration-actions) shows how to map these results into UI.
 
 ### @openajang/resolver
 

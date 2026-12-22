@@ -1,4 +1,4 @@
-import { eventActionPolicy, type EventActionContext } from '@openajang/core/adapters';
+import { classifyPricing, eventActionPolicy, type EventActionContext, type EventActionPolicy, type PricingClassification } from '@openajang/core/adapters';
 
 type RecordObject = Record<string, any>;
 export function escape(value: unknown): string {
@@ -7,6 +7,25 @@ export function escape(value: unknown): string {
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 }
+function renderParagraphs(value: unknown): string {
+  const text = String(value ?? '');
+  return text
+    .split(/\r?\n\r?\n/)
+    .map((part) => `<p style="white-space:pre-wrap">${escape(part)}</p>`)
+    .join('');
+}
+function renderInlineBreaks(value: unknown): string {
+  return String(value ?? '')
+    .split(/\r?\n\r?\n/)
+    .map((part) => escape(part))
+    .join('<br><br>');
+}
+const PRICING_LABELS: Record<PricingClassification, string> = {
+  free: 'Free',
+  paid: 'Paid',
+  mixed: 'Free and paid options',
+  unpublished: 'Price not published',
+};
 function safeUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   try {
@@ -23,12 +42,13 @@ function link(value: unknown, label: string): string {
 function lifecycleSuppressed(status: unknown): boolean {
   return status === 'cancelled' || status === 'postponed' || status === 'completed';
 }
-function hiddenCause(event: RecordObject, context?: EventActionContext): string {
+function hiddenCause(event: RecordObject, context?: EventActionContext, policy?: EventActionPolicy | null): string {
   if (lifecycleSuppressed(event.status)) return `the event is ${event.status}`;
   if (context && context.freshness !== 'fresh')
     return context.freshness === 'stale'
       ? 'the event data is stale'
       : 'the freshness of the event data is unknown';
+  if (policy?.cautious) return 'the published registration status conflicts with its deadlines';
   return 'current event timing or registration state does not support it';
 }
 function registrationText(
@@ -48,7 +68,7 @@ function registrationText(
       ? ` · ${escape(registration.status.replaceAll('_', ' '))}`
       : '';
   const instructions = registration.instructions
-    ? `<br>${escape(registration.instructions)}`
+    ? `<br>${renderInlineBreaks(registration.instructions)}`
     : '';
 
   if (!context) {
@@ -63,8 +83,16 @@ function registrationText(
   }
 
   const policy = eventActionPolicy(event, context);
-  if (!policy.allowActivePrompts || policy.displayState === 'suppressed') {
-    return escape(`Registration actions are hidden because ${hiddenCause(event, context)}.`);
+  if (policy.displayState === 'suppressed') {
+    return escape(`Registration actions are hidden because ${hiddenCause(event, context, policy)}.`);
+  }
+  if (policy.cautious) {
+    const cautiousLink = policy.action ? link(policy.action.url, policy.action.label) : '';
+    const cause = hiddenCause(event, context, policy);
+    return `${escape(required)} (${escape(cause)}; live availability not confirmed)${instructions}${cautiousLink ? `<br>${cautiousLink}` : ''}`;
+  }
+  if (!policy.allowActivePrompts) {
+    return escape(`Registration actions are hidden because ${hiddenCause(event, context, policy)}.`);
   }
   const stateText =
     policy.displayState === 'closed' || policy.displayState === 'not_yet_open'
@@ -113,9 +141,10 @@ export function render(
   const image = imageUrl
     ? `<img class="event-image" src="${escape(imageUrl)}" alt="${escape(event.image?.alt || '')}" referrerpolicy="no-referrer" loading="lazy">`
     : '';
+  const pricing = classifyPricing(event);
   const ticketText =
     Array.isArray(event.tickets) && event.tickets.length
-      ? `<h2>Tickets</h2><ul>${event.tickets
+      ? `<h2>Tickets</h2><p><strong>Pricing:</strong> ${escape(PRICING_LABELS[pricing])}</p><ul>${event.tickets
           .map((ticket: RecordObject) => {
             const price = ticket.price
               ? `: ${escape(ticket.price.amount)} ${escape(ticket.price.currency)}`
@@ -129,14 +158,14 @@ export function render(
             const details = link(ticket.url, 'Ticket details');
             const linkText = details ? ` · ${details}` : '';
             const description = ticket.description
-              ? `<p style="white-space:pre-wrap">${escape(ticket.description)}</p>`
+              ? renderParagraphs(ticket.description)
               : '';
             return `<li>${escape(ticket.name || 'Ticket')}${price}${availability}${linkText}${description}</li>`;
           })
           .join('')}</ul>${
           allowTicketAvailability
             ? ''
-            : `<p>Ticket availability labels are hidden because ${escape(hiddenCause(event, context))}.</p>`
+            : `<p>Ticket availability labels are hidden because ${escape(hiddenCause(event, context, policy))}.</p>`
         }`
       : '';
   const location = event.location || {};
@@ -178,5 +207,5 @@ export function render(
     : 'Date to be announced';
   const whenLabel = event.status === 'postponed' ? 'Was planned for (unconfirmed)' : 'When';
   const reg = registrationText(event.registration, event, context);
-  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? `<p style="white-space:pre-wrap">${escape(event.description)}</p>` : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${escape(event.status_note)}` : ''}</p><p><strong>${whenLabel}:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p>${coOrganizers.length ? `<p><strong>Co-organizers:</strong> ${coOrganizers.join(', ')}</p>` : ''}<p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? `<p>${escape(physical.instructions)}</p>` : ''}${virtual.instructions && location.type !== 'physical' ? `<p>${escape(virtual.instructions)}</p>` : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
+  return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? renderParagraphs(event.description) : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${renderInlineBreaks(event.status_note)}` : ''}</p><p><strong>${whenLabel}:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p>${coOrganizers.length ? `<p><strong>Co-organizers:</strong> ${coOrganizers.join(', ')}</p>` : ''}<p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? renderParagraphs(physical.instructions) : ''}${virtual.instructions && location.type !== 'physical' ? renderParagraphs(virtual.instructions) : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
 }
