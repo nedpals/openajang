@@ -1,16 +1,14 @@
 # OpenAjang
 
-**A small JSON format for publishing public events at a URL.**
+**An open web format for public events, published on your own site.**
 
-Write an event file, link to your registration form, and host it on your own website
-or a static host such as GitHub Pages. Compatible apps and directories can read it,
-display it, and check for changes.
+Write an event file (or create one in the [event builder](https://openajang.nedpals.xyz/builder/)), link to your registration form, and host it on your own website or a static host such as GitHub Pages. Compatible apps and directories can read it, display it, and check for changes.
+
+Think of it like RSS for events. Just as an RSS feed lets people follow a blog from any reader, an OpenAjang file lets event apps and local directories follow your event directly from its URL, with no central platform to join.
 
 The name comes from the Indonesian word _ajang_, meaning an event, occasion, or gathering place.
 
-**Status:** Working draft. [Read the specification](SPEC.md). The format, examples, and local
-tools are available for experimentation. There is no requirement to join a central
-OpenAjang service.
+**Status:** Working draft (`0.1`). [Documentation](https://openajang.nedpals.xyz/docs/) · [Event builder](https://openajang.nedpals.xyz/builder/) · [Validator](https://openajang.nedpals.xyz/validator/) · [Specification](SPEC.md)
 
 ## Why this exists
 
@@ -81,7 +79,13 @@ participants to the organizer's chosen provider.
 
 ## Publish your first event
 
-### 1. Write an event file
+### Using the browser event builder (fastest)
+
+Fill in the form in the [event builder](https://openajang.nedpals.xyz/builder/), download the validated `.openajang.json` file or ready-made webpage ZIP, and upload it to your website or GitHub Pages. Everything runs in your browser.
+
+### By hand
+
+#### 1. Write an event file
 
 Save this as `event.openajang.json`:
 
@@ -113,38 +117,23 @@ Save this as `event.openajang.json`:
 }
 ```
 
-This is an illustrative event. Replace the event details, page URL, and placeholder
-Google Forms URL with your own. `url` identifies the human-readable event page; it
-can be an existing website or a repository README describing that event. The JSON
-file can live at a different URL.
+This is an illustrative event. Replace the details, page URL, and placeholder Google Forms URL with your own. `url` points to your human-readable event page, and `+08:00` is the UTC offset for Philippine time. Update `updated_at` whenever published event details materially change.
 
-`+08:00` records the UTC offset for the example's Philippine time. Update
-`updated_at` when the published event information materially changes.
+#### 2. Validate the file
 
-### 2. Host the file
+Check `event.openajang.json` in the [browser validator](https://openajang.nedpals.xyz/validator/), or run the local Python CLI:
 
-Publish it through your website or [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
-For example, a file committed as `build-night/event.openajang.json` in a repository
-published at its root might be available at:
-
-```text
-https://your-community.github.io/events/build-night/event.openajang.json
+```sh
+python tools/openajang.py validate event.openajang.json
 ```
 
-Replace the owner, repository, and path with your own. The endpoint must publicly
-return the JSON with `Content-Type: application/json` or
-`application/vnd.openajang+json`. A normal GitHub file-view URL is an HTML page;
-committing JSON to a repository alone does not provide the required JSON endpoint.
-Check the hosted response rather than assuming every raw-file host serves the
-accepted media type.
+#### 3. Host the file
 
-At this point, you have published a machine-readable event document. It does not
-automatically become a rendered event page or appear in a directory. A compatible
-consumer can import the JSON URL directly and provide that presentation.
+Upload it to your website or [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages). The URL must return the JSON publicly with `Content-Type: application/json` or `application/vnd.openajang+json`. Check the live response headers, because a normal GitHub file-view URL returns HTML. See the [publishing guide](https://openajang.nedpals.xyz/docs/publish-your-first-event/) for hosting checks and troubleshooting.
 
-### 3. Optionally link it from your event page
+#### 4. Optionally link it from your event page
 
-If you control the event page's HTML, add this inside its `<head>`:
+If you control the event page's HTML, add this inside `<head>` so consumers can discover the JSON from the page URL without running JavaScript:
 
 ```html
 <link
@@ -154,24 +143,7 @@ If you control the event page's HTML, add this inside its `<head>`:
 />
 ```
 
-Here the JSON file is beside the event page. Adjust the path if it lives elsewhere.
-The link must appear in the HTML response without requiring JavaScript execution.
-A compatible consumer can then accept the **event page URL**, discover the linked
-JSON, and import the event. Inline OpenAjang data blocks are outside this contract.
-
-### 4. Share the URL and maintain the source
-
-Share the direct JSON URL, or the event page URL when discovery is configured.
-You can also submit it to a directory that supports OpenAjang.
-
-Keep the event identity stable when changing its venue or time. For a cancellation,
-keep the document available and set `status` to `cancelled`. Advance `updated_at`
-after material changes. Compatible services can refresh that source; update timing
-depends on their polling and caching policies.
-
-Use a permanent occurrence-specific URL, or generate an explicit stable `id` once
-if the page may move or be reused for next year's event. A new edition needs a new
-identity. See the [identity and lifecycle rules](SPEC.md#5-identity-and-lifecycle).
+Share either the JSON URL or the event page URL, and keep the file updated in place. Use a permanent occurrence-specific URL or a stable `id` if the page may move, set `status` to `cancelled` instead of deleting a cancelled event, and give a new edition a new identity. See the [identity and lifecycle rules](SPEC.md#5-identity-and-lifecycle).
 
 ## Why another format?
 
@@ -186,19 +158,14 @@ may find it easier to maintain one small, prescribed event document with direct
 registration fields and a predictable URL-import contract. It chooses one shape
 for common information and keeps specialized features outside the core.
 
-OpenAjang models public event announcements rather than calendar commitments. An
-announcement can publish a known date before clock times are set, a physical venue
-that is still to be announced, or a postponed event that retains its last scheduled
-start without calling it confirmed attendance. The 0.1 core deliberately requires a
-known calendar date and a known attendance mode. Announcements whose dates or
-attendance mode are not yet known stay outside the format, with no draft or
-placeholder state ([SPEC §1.2](SPEC.md#12-publication-threshold-for-01), [representability guide](https://openajang.nedpals.xyz/docs/why-openajang/#what-incomplete-announcements-are-supported)).
+OpenAjang models public event announcements with a known date and attendance mode,
+including announcements where clock times or a physical venue are still unset. See
+[Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/#what-incomplete-announcements-are-supported)
+for the 0.1 support table and format comparisons.
 
-OpenAjang can be the editable source for generated Schema.org markup, supported
-JSCalendar outputs, and single-event iCalendar files. Services read OpenAjang directly; they do not need to convert
-it to Schema.org before importing or distributing it. Conversion limitations are
-reported rather than hidden. For example, an unpublished clock time is not silently
-turned into an all-day calendar event.
+OpenAjang can also act as the editable source for generated Schema.org markup,
+JSCalendar outputs, and single-event iCalendar files, with conversion limits
+reported explicitly. Services consume OpenAjang directly without converting it first.
 
 The project earns its place only if it reduces publishing and integration work.
 If it merely adds another copy to maintain, it has missed the point. Publishing
@@ -238,9 +205,8 @@ python -m unittest discover -s tests -v
 
 The repository includes eight illustrative event documents, Atom/RSS examples,
 a schema and procedural validator, conversion adapters, and regression tests.
-The local discovery helper is not a production network resolver. The example
-listings are snapshots, not verified current announcements or endorsements.
-See [publishing and implementation notes](PUBLISHING.md) for their provenance,
+The example listings are snapshots, and the local discovery helper is not a
+production network resolver; see [PUBLISHING.md](PUBLISHING.md) for provenance,
 setup details, and operational limits.
 
 The optional TypeScript packages [`@openajang/core`](packages/core/README.md)
@@ -255,6 +221,9 @@ npm install @openajang/core@next @openajang/resolver@next
 
 ## Documentation
 
+- [Documentation site](https://openajang.nedpals.xyz/docs/)
+- [Event builder](https://openajang.nedpals.xyz/builder/)
+- [Validator](https://openajang.nedpals.xyz/validator/)
 - [Core specification](SPEC.md)
 - [JSON Schema](schema/0.1/event.json)
 - [Example events](examples/)
