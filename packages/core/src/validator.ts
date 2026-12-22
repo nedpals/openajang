@@ -111,14 +111,6 @@ export function validate(d: unknown): OpenAjangEvent {
     });
   }
 
-  const venue = doc.location?.physical?.name;
-  if (usable('/location/physical/name', venue)) {
-    const folded = caseFold(venue.trim());
-    if (folded === 'tba' || folded === 'tbd' || folded === 'to be announced') {
-      procedural('placeholder-venue', '/location/physical/name', 'Use physical.status, not a placeholder venue');
-    }
-  }
-
   if (diagnostics.length) throw new OpenAjangValidationError(messages.join('; '), diagnostics);
 
   return doc;

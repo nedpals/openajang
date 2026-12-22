@@ -115,6 +115,9 @@ export function toICalendar(
   };
 
   descParts.push('Organizer: ' + d.organizer.name);
+  if (d.co_organizers && d.co_organizers.length > 0) {
+    descParts.push('Co-organizers: ' + d.co_organizers.map(p => p.name).join(', '));
+  }
   if (d.status_note) descParts.push(d.status_note);
   if (d.status === 'rescheduled' || d.status === 'completed') {
     descParts.push('OpenAjang status: ' + d.status);
@@ -160,8 +163,17 @@ export function toICalendar(
 
   if (d.location.virtual) {
     const v = d.location.virtual;
-    notes.push(`Online (${v.platform || 'attendance information'}): ${v.url}`);
+    const label = v.platform || 'attendance information';
+    const statusSuffix = v.status && v.status !== 'confirmed' ? ` [${v.status}]` : '';
+    if (v.url) {
+      notes.push(`Online (${label})${statusSuffix}: ${v.url}`);
+    } else {
+      notes.push(`Online (${label})${statusSuffix}: link not published`);
+    }
     if (v.instructions) notes.push(v.instructions);
+    if (v.status && v.status !== 'confirmed') {
+      diagnostics.push('Virtual venue certainty preserved descriptively only');
+    }
     diagnostics.push('Virtual attendance retained descriptively; the page may not be a direct join URL');
   }
   descParts.push(...notes);

@@ -86,7 +86,9 @@ export function toSchemaOrg(event: OpenAjangEvent | Record<string, any>): {
     return res;
   };
 
-  out.organizer = mapParty(d.organizer);
+  out.organizer = d.co_organizers?.length
+    ? [mapParty(d.organizer), ...d.co_organizers.map(mapParty)]
+    : mapParty(d.organizer);
 
   const locations: any[] = [];
   if (d.location.physical) {
@@ -126,10 +128,17 @@ export function toSchemaOrg(event: OpenAjangEvent | Record<string, any>): {
   if (d.location.virtual) {
     const v = d.location.virtual;
     const item: Record<string, any> = {
-      '@type': 'VirtualLocation',
-      url: v.url
+      '@type': 'VirtualLocation'
     };
+    if (v.url) item.url = v.url;
+    if (v.platform) item.name = v.platform;
     if (v.instructions) item.description = v.instructions;
+    if (v.status && v.status !== 'confirmed') {
+      diagnostics.push('Virtual venue certainty not preserved structurally');
+    }
+    if (!v.url) {
+      diagnostics.push('Virtual location url omitted; VirtualLocation has no url');
+    }
     locations.push(item);
   }
 
@@ -282,6 +291,7 @@ export function toJSCalendar(event: OpenAjangEvent | Record<string, any>): {
   const descParts: string[] = [
     d.description || d.summary || '',
     'Organizer: ' + d.organizer.name,
+    ...(d.co_organizers?.length ? ['Co-organizers: ' + d.co_organizers.map(p => p.name).join(', ')] : []),
     'Source: ' + d.url
   ];
   if (d.status_note) descParts.push(d.status_note);
@@ -304,6 +314,17 @@ export function toJSCalendar(event: OpenAjangEvent | Record<string, any>): {
       href: d.organizer.url,
       title: d.organizer.name
     };
+  }
+  if (d.co_organizers) {
+    d.co_organizers.forEach((p, i) => {
+      if (p.url) {
+        links['coOrganizer' + i] = {
+          '@type': 'Link',
+          href: p.url,
+          title: p.name
+        };
+      }
+    });
   }
 
   if (d.location.physical) {
@@ -332,14 +353,31 @@ export function toJSCalendar(event: OpenAjangEvent | Record<string, any>): {
 
   if (d.location.virtual) {
     const v = d.location.virtual;
-    out.virtualLocations = {
-      online: {
-        '@type': 'VirtualLocation',
-        uri: v.url,
-        name: v.platform || 'Online attendance',
-        description: 'Public attendance/access-information page. ' + (v.instructions || '')
+    if (v.url) {
+      const vDescParts = ['Public attendance/access-information page.'];
+      if (v.status && v.status !== 'confirmed') {
+        vDescParts.push('Virtual venue status: ' + v.status);
       }
-    };
+      if (v.instructions) vDescParts.push(v.instructions);
+      out.virtualLocations = {
+        online: {
+          '@type': 'VirtualLocation',
+          uri: v.url,
+          name: v.platform || 'Online attendance',
+          description: vDescParts.join(' ')
+        }
+      };
+    } else {
+      const vParts: string[] = [];
+      if (v.status) vParts.push('Status: ' + v.status);
+      if (v.platform) vParts.push('Platform: ' + v.platform);
+      if (v.instructions) vParts.push(v.instructions);
+      descParts.push('Virtual attendance: ' + (vParts.length > 0 ? vParts.join('. ') : 'to be announced'));
+      diagnostics.push('Virtual location omitted from virtualLocations because uri is absent; retained descriptively');
+    }
+    if (v.status && v.status !== 'confirmed') {
+      diagnostics.push('Virtual venue certainty preserved descriptively only');
+    }
   }
 
   if (d.registration) {

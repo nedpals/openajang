@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { validateSafe, SCHEMA_ID } from '../dist/index.js';
+import { validateSafe, OPENAJANG_VERSION, SCHEMA_ID } from '../dist/index.js';
 
 function baseline(): any {
   return {
+    openajang: OPENAJANG_VERSION,
     $schema: SCHEMA_ID,
     type: 'event',
     id: 'urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87',
@@ -35,12 +36,20 @@ test('procedural rules report stable codes at the offending path', () => {
   assert.deepStrictEqual(codes(event).sort(), [
     'end-before-start /ends_at',
     'history-contains-current-start /previous_starts_at/0',
-    'placeholder-venue /location/physical/name',
     'registration-close-before-open /registration/closes_at',
     'tag-duplicate /tags/1',
     'ticket-id-duplicate /tickets/1/id',
     'ticket-sales-end-before-start /tickets/1/sales_end'
   ]);
+});
+
+test('placeholder-venue is not a strict error', () => {
+  const event = baseline();
+  event.starts_at = '2026-11-14';
+  event.location.physical.name = 'TBA';
+  const strict = validateSafe(event);
+  assert.strictEqual(strict.valid, true);
+  assert.deepStrictEqual(strict.errors, []);
 });
 
 test('procedural errors are collected alongside schema errors without crashing', () => {

@@ -15,7 +15,7 @@ export class OpenAjangValidationError extends Error {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const STAMP_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const STAMP_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * Checks if a string is a strict full calendar date (YYYY-MM-DD).
@@ -40,8 +40,9 @@ export interface ParsedStamp {
 }
 
 /**
- * Parses an RFC 3339 date-time with strict known-offset requirements.
- * Rejects leap seconds (:60), unknown offset (-00:00), and invalid offsets.
+ * Parses an RFC 3339 date-time with strict known-offset requirements and up to
+ * six fractional digits (microseconds). Rejects leap seconds (:60), unknown
+ * offset (-00:00), and invalid offsets.
  */
 export function parseStamp(value: string): ParsedStamp {
   const m = value.match(STAMP_RE);
@@ -80,14 +81,10 @@ export function parseStamp(value: string): ParsedStamp {
   }
 
   const epochSeconds = Math.floor(dateObj.getTime() / 1000);
-  let fracPadded = '';
-  if (frac && frac.startsWith('.')) {
-    const digits = frac.slice(1);
-    fracPadded = (digits + '000000000').slice(0, 9); // nanoseconds
-  } else {
-    fracPadded = '000000000';
-  }
-  const totalMicroseconds = BigInt(epochSeconds) * 1000000n + BigInt(fracPadded.slice(0, 6));
+  const fracPadded = frac && frac.startsWith('.')
+    ? (frac.slice(1) + '000000').slice(0, 6)
+    : '000000';
+  const totalMicroseconds = BigInt(epochSeconds) * 1000000n + BigInt(fracPadded);
 
   return {
     epochSeconds,
@@ -102,17 +99,8 @@ export function parseStamp(value: string): ParsedStamp {
 export function compareStamps(a: string, b: string): number {
   const sa = parseStamp(a);
   const sb = parseStamp(b);
-
-  if (sa.epochSeconds !== sb.epochSeconds) {
-    return sa.epochSeconds - sb.epochSeconds;
-  }
-  const fa = sa.fractional ? sa.fractional.slice(1) : '0';
-  const fb = sb.fractional ? sb.fractional.slice(1) : '0';
-  const maxLen = Math.max(fa.length, fb.length);
-  const faPad = fa.padEnd(maxLen, '0');
-  const fbPad = fb.padEnd(maxLen, '0');
-  if (faPad < fbPad) return -1;
-  if (faPad > fbPad) return 1;
+  if (sa.totalMicroseconds < sb.totalMicroseconds) return -1;
+  if (sa.totalMicroseconds > sb.totalMicroseconds) return 1;
   return 0;
 }
 
