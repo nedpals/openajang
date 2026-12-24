@@ -15,8 +15,9 @@ in [SPEC.md](SPEC.md); filenames remain stable between releases.
 - [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
 
 `examples/` contains eight event fixtures and illustrative Atom/RSS feeds.
-`examples/static-publisher/` builds a single-event page and JSON from one document.
-It includes a GitHub Pages workflow and a deployed-site check.
+The [event-site starter](https://github.com/nedpals/openajang-starter) builds event
+pages and publisher feeds from JSON files. It includes a GitHub Pages workflow
+and deployed-site checks.
 `examples/publisher/` illustrates a static-hosted [publisher feed](FEEDS.md#6-publisher-feeds).
 `generated/` contains derived Schema.org and supported JSCalendar outputs, plus
 conversion diagnostics. `tools/` and `tests/` contain local reference helpers and

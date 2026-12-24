@@ -23,7 +23,7 @@ If you do not want to write JSON by hand, start in the browser-based [Event buil
 
 Everything in the builder runs in your browser, so your draft never leaves your computer. Drafts are not saved automatically; click **Save draft** before closing the tab if you plan to come back later.
 
-If you maintain events in a GitHub repository and want automated deployments and checks, copy the [static publisher starter](https://github.com/nedpals/openajang/tree/master/examples/static-publisher). It builds an event page (with per-event Open Graph tags and the OpenAjang discovery link) and JSON file from a single source and ships with a GitHub Pages workflow.
+If you maintain events in a GitHub repository and want automated deployments and checks, use the [event-site starter](https://github.com/nedpals/openajang-starter). It builds event pages (with per-event Open Graph tags and OpenAjang discovery links) and an Atom feed from JSON files in `events/`, and ships with a GitHub Pages workflow.
 
 ### Naming your file
 
