@@ -25,10 +25,10 @@ jobs:
       - run: npm install --global pnpm@11.9.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm run site:build
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
           python-version: '3.11'
-      - run: pip install -r requirements.txt
+      - run: uv --project packages/python sync --frozen
       - run: pnpm --filter @openajang/site run check:docs
       - uses: actions/upload-pages-artifact@v3
         with:
