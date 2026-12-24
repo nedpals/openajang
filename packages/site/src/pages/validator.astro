@@ -1,13 +1,14 @@
 ---
 import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 
-const directory = new URL('../../../../examples/', import.meta.url);
-const schemaId = JSON.parse(readFileSync(new URL('../../../../schema/0.1/event.json', import.meta.url), 'utf8')).$id as string;
+const directory = resolve(process.cwd(), '../../examples');
+const schemaId = JSON.parse(readFileSync(resolve(process.cwd(), '../../schema/0.1/event.json'), 'utf8')).$id as string;
 const examples = readdirSync(directory)
   .filter((file) => file.endsWith('.openajang.json'))
-  .map((file) => ({ file, title: JSON.parse(readFileSync(new URL(file, directory), 'utf8')).title as string }));
+  .map((file) => ({ file, title: JSON.parse(readFileSync(resolve(directory, file), 'utf8')).title as string }));
 ---
 <Base title="OpenAjang validator" description="Validate an event document against the OpenAjang 0.1 schema and implemented specification rules." wide>
   <div class="validator-intro">

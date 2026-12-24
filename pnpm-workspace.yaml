@@ -4,3 +4,7 @@ allowBuilds:
   esbuild: true
   sharp: false
   workerd: true
+overrides:
+  hast-util-raw: 9.2.2
+  svgo>css-select: 7.0.0
+  svgo>css-what: 8.1.0

@@ -1,6 +1,7 @@
 ---
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import ResourceLinks from '../components/ResourceLinks.astro';
 interface Props {
   title: string;
@@ -10,7 +11,7 @@ interface Props {
   skipTarget?: string;
 }
 const { title, description = 'An open web format for public events, published on your own site.', sidebar = false, wide = false, skipTarget = 'main-content' } = Astro.props;
-const examples = readdirSync(new URL('../../../../examples/', import.meta.url)).filter((f) => f.endsWith('.openajang.json'));
+const examples = readdirSync(resolve(process.cwd(), '../../examples')).filter((f) => f.endsWith('.openajang.json'));
 const nav = [
   { href: '/docs/', label: 'Docs' },
   { href: '/builder/', label: 'Builder' },

@@ -13,21 +13,23 @@
     "og:generate": "node scripts/render-open-graph.mjs"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
     "@lucide/astro": "^1.63.0",
     "@openajang/core": "workspace:*",
-    "astro": "^5.14.0",
+    "astro": "^7.5.3",
     "buffer": "^6.0.3",
     "fflate": "^0.8.3",
     "mermaid": "^12.2.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
-    "@astrojs/sitemap": "^3.7.4",
+    "@astrojs/sitemap": "^3.7.8",
+    "@emnapi/runtime": "1.11.3",
     "@freshcoat-js/coatfile": "^0.5.0",
     "@freshcoat-js/engine": "^0.5.0",
     "typescript": "5.9.3"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.23.4"
   }
 }
