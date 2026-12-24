@@ -57,7 +57,7 @@
   "dependencies": {
     "@openajang/core": "workspace:*",
     "ipaddr.js": "^2.5.0",
-    "parse5": "^7.3.0"
+    "parse5": "^8.1.1"
   },
   "devDependencies": {
     "@types/node": "24.0.7",

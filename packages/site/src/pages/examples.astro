@@ -1,5 +1,6 @@
 ---
 import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import Base from '../layouts/Base.astro';
 
 const notes: Record<string, string> = {
@@ -35,12 +36,12 @@ const statusLabels: Record<string, string> = {
   completed: 'Completed',
 };
 
-const dir = new URL('../../../../examples/', import.meta.url);
+const dir = resolve(process.cwd(), '../../examples');
 const examples = readdirSync(dir)
   .filter((f) => f.endsWith('.openajang.json'))
   .sort()
   .map((file) => {
-    const e = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+    const e = JSON.parse(readFileSync(resolve(dir, file), 'utf8'));
     const start = typeof e.starts_at === 'string' ? e.starts_at.slice(0, 10) : '';
     const end = typeof e.ends_at === 'string' ? e.ends_at.slice(0, 10) : '';
     const dates = start && end && end !== start ? `${start} to ${end}` : start;

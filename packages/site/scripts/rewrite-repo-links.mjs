@@ -9,9 +9,11 @@ function rewrite(url) {
   return url;
 }
 
-function walk(node) {
-  if (node.type === 'link' && !/^[a-z][a-z0-9+.-]*:|^[#/]/i.test(node.url)) node.url = rewrite(node.url);
-  node.children?.forEach(walk);
-}
-
-export const rewriteRepoLinks = () => walk;
+export const rewriteRepoLinks = {
+  name: 'rewrite-repo-links',
+  link(node, ctx) {
+    if (!/^[a-z][a-z0-9+.-]*:|^[#/]/i.test(node.url)) {
+      ctx.setField(node, 'url', rewrite(node.url));
+    }
+  }
+};

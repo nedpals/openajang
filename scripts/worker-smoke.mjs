@@ -1,16 +1,29 @@
 import { Miniflare } from 'miniflare';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.join(repo, 'node_modules/.cache/openajang-runtime');
+const modules = Object.fromEntries(
+  readdirSync(root)
+    .filter((name) => name.endsWith('.mjs'))
+    .map((name) => [name, { type: 'esm', contents: readFileSync(path.join(root, name), 'utf8') }])
+);
 
 const mf = new Miniflare({
-  modules: true,
-  modulesRoot: root,
-  scriptPath: path.join(root, 'worker.mjs'),
-  compatibilityDate: '2026-08-06',
-  compatibilityFlags: []
+  workers: [{
+    config: {
+      name: 'openajang-runtime',
+      compatibilityDate: '2026-08-06',
+      compatibilityFlags: [],
+      manifest: {
+        mainModule: 'worker.mjs',
+        modulesRoot: root,
+        modules
+      }
+    }
+  }]
 });
 
 try {
