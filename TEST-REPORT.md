@@ -2,7 +2,7 @@
 
 **Run date:** 26 December 2026.
 
-**Baseline:** `origin/master` at `8d381e3` plus end-to-end interoperability suite, static discoverable fixture, browser CORS checks, and DNS-rebinding tests for issue `#44`.
+**Baseline:** `origin/master` at `f3d2861` (PR #78, post-deploy live HTTPS verification for issue `#44`).
 
 **Result:** 487 Python pytest cases (including 10 Python interop consumer tests, via `uv --project packages/python run pytest`), 664 TypeScript tests (`pnpm test`), 6 clean-room Go test suites (`go test ./...`), and **38/38 multi-origin HTTP interoperability scenarios across all three independent consumer implementations (`ts`, `python`, clean-room `go`) with 0 discrepancies** passed locally. Both core SDK implementations agree on all shared conformance suites under [tests/conformance/](tests/conformance/README.md) as well as the extension profile fixtures under `extensions/*/fixtures.json`. All eight event fixtures plus the synthetic static site interop fixture pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
 
@@ -21,7 +21,7 @@
 | `pnpm run test:browser` (Chromium smoke + cookie isolation + cross-origin CORS/discovery/redirect) | Passed (13 runtime checks, same-origin cookie isolation, cross-origin CORS allowed/blocked/opaque-redirect) |
 | Runtime matrix (`worker`, `browser`, `bun`, `deno`) | Verified via `.github/workflows/runtimes.yml` (`browser` re-verified locally) |
 | Site typecheck, build, and documentation checks (`check:docs`) | Passed (24 pages built, `check:docs` ok: 25 HTML pages, 14 guides, 7 JSON samples) |
-| `pnpm run test:interop:live` (live `https://openajang.nedpals.xyz`) | 2 passed (`schema`, `example-event` with `304`), 1 `pending-deploy` (`/interop/demo-event/` activates on merge) |
+| `node scripts/interop-live-check.mjs --strict-fixture` (live `https://openajang.nedpals.xyz`) | **3 passed** (`schema` SHA-256 + `304`, `example-event` `304`, `/interop/demo-event/` HTML discovery + `304`); all 3 adapters (`ts`, `python`, `go`) verified over live HTTPS without `--allow-private-ips` |
 | `node --test scripts/release.test.mjs` | 3 passed |
 
 Controlled multi-origin HTTP interoperability tests ([tests/interop/README.md](tests/interop/README.md)) exercise direct JSON and HTML discovery, ETag and Last-Modified conditional revalidation (`304`), unchanged rebuild suppression, same-ID venue updates, non-advancing `updated_at` warnings, lifecycle transitions (date-only, postponed, rescheduled, cancelled with stale registration URL, past), invalid `200` (including duplicate keys), `404` followed by HTML rediscovery (including page moves), intentional `410` (removal distinct from cancellation), `503`, slow-stream timeouts, optional Atom feed ingestion and entry disappearance, duplicate/mismatched HTML links, implicit `<head>` and inert `<template>`, cross-origin linked JSON, redirect conditional-header stripping, changed effective ID conflicts, and competing unverified same-ID origin quarantine. Adversarial resolver tests (`packages/resolver/tests/dns-rebinding.test.ts` plus Group 6 of the interop suite) cover loopback/private/link-local blocking, DNS pinning and rebinding rejection, connected-socket destination checks, hop-2 redirect-to-private-IP blocking, URL credential rejection, wire and gzip decompression bomb caps, streaming timeouts, and cookie isolation. Fetch adapters depend on runtime egress controls for protections equivalent to Node/Python/Go DNS pinning.
@@ -117,11 +117,11 @@ The schema itself passes `Draft202012Validator.check_schema`. Actual validation 
 
 ## Evidence limits
 
-On 26 December 2026 (`pnpm run test:interop:live`), live checks against `https://openajang.nedpals.xyz` verified:
+On 26 December 2026 (`node scripts/interop-live-check.mjs --strict-fixture`, after `Deploy site` run `52017084951` for `f3d2861`), live HTTPS checks against `https://openajang.nedpals.xyz` verified:
 
-- `https://openajang.nedpals.xyz/schema/0.1/event.json`: `HTTP/2 200`, `content-type: application/json; charset=utf-8`, `access-control-allow-origin: *`, `etag: W/"6b2f6893-2e4c"`, `last-modified: Sat, 26 Dec 2026 07:11:15 GMT`, conditional `If-None-Match` → `HTTP 304`, and SHA-256 `26a4faf5ac5d6b27170430dd7221b637a02af6a1aa336dd254872a0465db9452` matching local `schema/0.1/event.json` byte for byte.
+- `https://openajang.nedpals.xyz/schema/0.1/event.json`: `HTTP/2 200`, `content-type: application/json; charset=utf-8`, `access-control-allow-origin: *`, conditional `If-None-Match` → `HTTP 304`, and SHA-256 `26a4faf5ac5d6b27170430dd7221b637a02af6a1aa336dd254872a0465db9452` matching local `schema/0.1/event.json` byte for byte.
 - `https://openajang.nedpals.xyz/examples/pycon-davao-2026.openajang.json`: `HTTP/2 200`, `content-type: application/json; charset=utf-8`, `access-control-allow-origin: *`, valid OpenAjang `0.1`, and conditional `refreshOpenAjang` → `HTTP 304 unchanged`.
-- `https://openajang.nedpals.xyz/interop/demo-event/`: built and verified locally in `packages/site/dist/` (single canonical link, single `application/vnd.openajang+json` alternate link, matching `event.url`), currently `pending-deploy` (`404` on live GitHub Pages until merged and deployed; re-verify post-deploy with `node scripts/interop-live-check.mjs --strict-fixture`).
+- `https://openajang.nedpals.xyz/interop/demo-event/`: live HTML `rel="alternate"` discovery (`viaDiscovery: true`, `source-linked`, 0 relationship warnings) resolving `https://openajang.nedpals.xyz/interop/demo-event.openajang.json` (`application/json; charset=utf-8`, `etag: W/"6b303d95-9c0"`), followed by conditional refresh → `HTTP 304 unchanged`. All three independent adapters (`ts`, `python`, clean-room `go`) produced identical `import` and `refresh` results over live HTTPS with full SSRF protections enabled (no `--allow-private-ips`).
 
 **Distinction between validity, source authority, and organizer identity:** Document validation proves only OpenAjang `0.1` structural/procedural conformance. HTML discovery with a matching `event.url` records a `source-linked` host relationship, not third-party organizer identity or authorization. A direct JSON import with zero warnings remains `unverified-direct`.
 
