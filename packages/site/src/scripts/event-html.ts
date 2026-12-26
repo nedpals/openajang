@@ -287,3 +287,12 @@ export function render(
   const reg = registrationText(event.registration, event, context);
   return `${image}<h1>${escape(event.title || 'Untitled event')}</h1>${event.summary ? `<p>${escape(event.summary)}</p>` : ''}${event.description ? renderParagraphs(event.description) : ''}<p><strong>Status:</strong> ${escape(event.status || 'Not specified')}${event.status_note ? `: ${renderInlineBreaks(event.status_note)}` : ''}</p><p><strong>${whenLabel}:</strong> ${date}${event.time_zone ? ` · ${escape(event.time_zone)}` : ''}</p><p><strong>Where:</strong> ${where || 'Location to be announced'}</p><p><strong>Organizer:</strong> ${escape(event.organizer?.name || 'Not specified')}</p>${coOrganizers.length ? `<p><strong>Co-organizers:</strong> ${coOrganizers.join(', ')}</p>` : ''}<p><strong>Registration:</strong> ${reg}</p>${physical.instructions && location.type !== 'virtual' ? renderParagraphs(physical.instructions) : ''}${virtual.instructions && location.type !== 'physical' ? renderParagraphs(virtual.instructions) : ''}${ticketText}${link(event.url, 'Event website') ? `<p>${link(event.url, 'Event website')}</p>` : ''}`;
 }
+
+/**
+ * Demote h1/h2 emitted by `render()` to h3/h4 so embedded previews keep a
+ * single h1 on pages that already have a main heading.
+ * Safe because `render()` escapes all user strings before wrapping tags.
+ */
+export function demoteEventHeadings(html: string): string {
+  return html.replace(/<(\/?)h2>/g, '<$1h4>').replace(/<(\/?)h1>/g, '<$1h3>');
+}

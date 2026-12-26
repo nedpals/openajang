@@ -78,7 +78,8 @@ const examples = readdirSync(dir)
         {e.note && <p class="example-note">{e.note}</p>}
         <p class="example-actions">
           <a href={`/examples/${e.file}`}>View JSON</a>
-          <a href="/validator/">Check in validator</a>
+          <a href={`/validator/?example=${encodeURIComponent(e.file)}`}>Validate &amp; inspect</a>
+          <a href={`/builder/?example=${encodeURIComponent(e.file)}`}>Open in builder</a>
         </p>
       </li>
     ))}

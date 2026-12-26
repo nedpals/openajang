@@ -112,55 +112,285 @@ import Icon from '../components/Icon.astro';
   </div>
 </Base>
 <script>
-  import { Buffer } from 'buffer';
-  globalThis.Buffer = Buffer;
-  import { parseJsonStrict, validateSafe } from '@openajang/core';
+  import { ClientCorsAdapter } from '../lib/document-loader';
+  import { inspectDocument, type ConsumerPreview } from '../lib/inspection-engine';
+
+  const BUNDLED_EXAMPLE_FILE = 'pycon-davao-2026.openajang.json';
+  const BUNDLED_EXAMPLE_PATH = `/examples/${BUNDLED_EXAMPLE_FILE}`;
+
+  const STATUS_LABELS: Record<string, string> = {
+    scheduled: 'Scheduled',
+    postponed: 'Postponed',
+    rescheduled: 'Rescheduled',
+    cancelled: 'Cancelled',
+    completed: 'Completed',
+  };
+
+  const MODE_LABELS: Record<string, string> = {
+    physical: 'In person',
+    virtual: 'Online',
+    hybrid: 'Hybrid',
+  };
+
+  const PRICING_LABELS: Record<ConsumerPreview['pricing'], string> = {
+    free: 'Free',
+    paid: 'Paid',
+    mixed: 'Free and paid options',
+    unpublished: 'Price not published',
+  };
+
   const form = document.querySelector('#fetch-form') as HTMLFormElement;
   const input = document.querySelector('#event-url') as HTMLInputElement;
   const result = document.querySelector('#event-result') as HTMLElement;
   const submit = form.querySelector('button[type=submit]') as HTMLButtonElement;
+  const loader = new ClientCorsAdapter();
+
   let controller: AbortController | undefined;
   let generation = 0;
-  const message = (text: string) => { result.replaceChildren(); const p = document.createElement('p'); p.textContent = text; result.append(p); };
+
+  const message = (text: string) => {
+    result.replaceChildren();
+    const p = document.createElement('p');
+    p.textContent = text;
+    result.append(p);
+  };
+
+  const bundledExampleUrl = () => new URL(BUNDLED_EXAMPLE_PATH, location.href).href;
+
+  const formatRawJson = (rawText: string): string => {
+    try {
+      return JSON.stringify(JSON.parse(rawText), null, 2);
+    } catch {
+      return rawText;
+    }
+  };
+
+  const isBundledFixtureUrl = (finalUrl: string): boolean => {
+    try {
+      const parsed = new URL(finalUrl, location.href);
+      return parsed.origin === location.origin && parsed.pathname === BUNDLED_EXAMPLE_PATH;
+    } catch {
+      return false;
+    }
+  };
+
+  const buildSanitizedCardBody = (html: string): DocumentFragment => {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+
+    // Demote embedded headings so the homepage keeps one h1 and nests cleanly under #try h2.
+    const headingMap: Array<[string, string]> = [
+      ['h2', 'h4'],
+      ['h1', 'h3'],
+    ];
+    for (const [fromTag, toTag] of headingMap) {
+      for (const el of template.content.querySelectorAll(fromTag)) {
+        const replacement = document.createElement(toTag);
+        while (el.firstChild) {
+          replacement.append(el.firstChild);
+        }
+        el.replaceWith(replacement);
+      }
+    }
+    return template.content;
+  };
+
+  const renderCorsBlocked = () => {
+    result.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'event-notice-card';
+
+    const title = document.createElement('p');
+    title.className = 'event-notice-title';
+    title.textContent = 'This host blocked the browser request.';
+
+    const body = document.createElement('p');
+    body.textContent =
+      'Browser previews require the remote server to allow CORS. You can try the bundled example or check a local copy of the file in the validator.';
+
+    const actions = document.createElement('div');
+    actions.className = 'event-notice-actions';
+
+    const tryExample = document.createElement('button');
+    tryExample.type = 'button';
+    tryExample.className = 'secondary';
+    tryExample.textContent = 'Try the bundled example';
+    tryExample.addEventListener('click', () => {
+      input.value = bundledExampleUrl();
+      void load(input.value);
+    });
+
+    const validatorLink = document.createElement('a');
+    validatorLink.className = 'button secondary';
+    validatorLink.href = '/validator/';
+    validatorLink.textContent = 'Check a local file in the validator';
+
+    actions.append(tryExample, validatorLink);
+    box.append(title, body, actions);
+    result.append(box);
+  };
+
+  const renderInvalidDocument = (errorText: string, finalUrl: string, isBundled: boolean) => {
+    result.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'event-notice-card';
+
+    const p = document.createElement('p');
+    p.textContent = errorText;
+    box.append(p);
+
+    const actions = document.createElement('div');
+    actions.className = 'event-notice-actions';
+    const validatorLink = document.createElement('a');
+    validatorLink.className = 'button secondary';
+    validatorLink.href = isBundled
+      ? `/validator/?example=${encodeURIComponent(BUNDLED_EXAMPLE_FILE)}`
+      : `/validator/?url=${encodeURIComponent(finalUrl)}`;
+    validatorLink.textContent = 'Inspect in Validator';
+    actions.append(validatorLink);
+    box.append(actions);
+
+    result.append(box);
+  };
+
   async function load(value: string) {
-    controller?.abort(); const current = ++generation;
-    let url: URL;
-    try { url = new URL(value, location.href); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw Error(); }
-    catch { submit.disabled = false; message('Enter a valid HTTP or HTTPS JSON URL.'); return; }
+    controller?.abort();
+    const current = ++generation;
     const requestController = new AbortController();
     controller = requestController;
-    const timer = setTimeout(() => requestController.abort(), 10000);
-    submit.disabled = true; message('Loading event…');
+    submit.disabled = true;
+    message('Loading event…');
+
     try {
-      const response = await fetch(url.href, { signal: requestController.signal, credentials: 'omit' });
-      if (!response.ok) throw new Error(`The server returned HTTP ${response.status}.`);
-      const reader = response.body?.getReader(); if (!reader) throw new Error('The response was empty.');
-      const chunks: Uint8Array[] = []; let size = 0;
-      while (true) { const {done, value} = await reader.read(); if (done) break; size += value.length; if (size > 1024 * 1024) { await reader.cancel(); throw new Error('The document exceeds the 1 MB limit.'); } chunks.push(value); }
-      const bytes = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-      const parsed = parseJsonStrict(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-      const validation = validateSafe(parsed);
-      if (!validation.valid) throw new Error(`Invalid OpenAjang event: ${validation.errors[0]?.message ?? 'validation failed'}`);
+      const loaded = await loader.loadUrl(value, {
+        signal: requestController.signal,
+        baseUrl: location.href,
+      });
       if (current !== generation) return;
-      const event = validation.event!;
-      result.replaceChildren();
-      if (url.pathname === '/examples/pycon-davao-2026.openajang.json' && url.origin === location.origin) {
-        const notice = document.createElement('p');
-        notice.textContent = 'Illustrative fixture, not a live listing. Details were not rechecked and may be outdated.';
-        result.append(notice);
+
+      if (!loaded.ok) {
+        if (loaded.kind === 'cors-blocked') {
+          renderCorsBlocked();
+        } else {
+          message(loaded.message);
+        }
+        return;
       }
-      const heading = document.createElement('h3'); heading.textContent = event.title; result.append(heading);
-      const add = (label: string, value: string | undefined) => { if (!value) return; const p = document.createElement('p'); p.textContent = `${label}: ${value}`; result.append(p); };
-      add('Summary', event.summary); add('Status', event.status); add('Starts', event.starts_at); add('Ends', event.ends_at); add('Organizer', event.organizer?.name);
-      if (Array.isArray(event.co_organizers) && event.co_organizers.length) add('Co-organizers', event.co_organizers.map((p) => p?.name).filter(Boolean).join(', '));
-      const source = document.createElement('p'); source.textContent = `JSON source: ${response.url || url.href}`; result.append(source);
-      try { const linkUrl = new URL(event.url); if (['http:', 'https:'].includes(linkUrl.protocol)) { const a = document.createElement('a'); a.href = linkUrl.href; a.textContent = 'Visit event page'; result.append(a); } } catch { /* no actionable URL */ }
-    } catch (error) { if (current !== generation) return; message(error instanceof TypeError ? 'Could not fetch this URL. Check the address, network, and whether the host permits CORS.' : error instanceof Error && error.name === 'AbortError' ? 'The request timed out. Try again.' : `Could not read the event: ${error instanceof Error ? error.message : 'unknown error'}`); }
-    finally { clearTimeout(timer); if (current === generation) submit.disabled = false; }
+
+      const isBundled = isBundledFixtureUrl(loaded.finalUrl);
+      const inspection = inspectDocument(loaded.text, { mode: 'strict' });
+      if (current !== generation) return;
+
+      if (
+        inspection.state !== 'valid' ||
+        !inspection.event ||
+        !inspection.summary ||
+        !inspection.consumerPreview
+      ) {
+        const detail = inspection.diagnostics[0]?.message ?? inspection.message;
+        renderInvalidDocument(`Could not read the event: ${detail}`, loaded.finalUrl, isBundled);
+        return;
+      }
+
+      const { summary, consumerPreview } = inspection;
+
+      const card = document.createElement('article');
+      card.className = 'event-card';
+
+      const head = document.createElement('div');
+      head.className = 'event-card-head';
+
+      if (isBundled) {
+        const notice = document.createElement('p');
+        notice.className = 'event-fixture-note';
+        notice.textContent =
+          'Illustrative fixture, not a live listing. Details were not rechecked and may be outdated.';
+        head.append(notice);
+      }
+
+      const badges = document.createElement('div');
+      badges.className = 'event-badges';
+      badges.setAttribute('aria-label', 'Event metadata');
+
+      const statusBadge = document.createElement('span');
+      statusBadge.className = 'event-badge event-badge-status';
+      statusBadge.dataset.status = summary.status;
+      statusBadge.textContent = STATUS_LABELS[summary.status] ?? summary.status;
+
+      const modeBadge = document.createElement('span');
+      modeBadge.className = 'event-badge';
+      modeBadge.textContent = MODE_LABELS[summary.locationType] ?? summary.locationType;
+
+      const pricingBadge = document.createElement('span');
+      pricingBadge.className = 'event-badge';
+      pricingBadge.textContent = PRICING_LABELS[consumerPreview.pricing];
+
+      badges.append(statusBadge, modeBadge, pricingBadge);
+      head.append(badges);
+
+      const body = document.createElement('div');
+      body.className = 'event-card-body';
+      body.append(buildSanitizedCardBody(consumerPreview.html));
+
+      const cardFooter = document.createElement('div');
+      cardFooter.className = 'event-card-footer';
+
+      const sourceLine = document.createElement('p');
+      sourceLine.className = 'event-source';
+      sourceLine.append('JSON source: ');
+      const sourceCode = document.createElement('code');
+      sourceCode.textContent = loaded.finalUrl;
+      sourceLine.append(sourceCode);
+
+      const footerActions = document.createElement('div');
+      footerActions.className = 'event-footer-actions';
+
+      const validatorLink = document.createElement('a');
+      validatorLink.className = 'button secondary event-footer-link';
+      validatorLink.href = isBundled
+        ? `/validator/?example=${encodeURIComponent(BUNDLED_EXAMPLE_FILE)}`
+        : `/validator/?url=${encodeURIComponent(loaded.finalUrl)}`;
+      validatorLink.textContent = 'Inspect in Validator';
+      footerActions.append(validatorLink);
+
+      const rawDetails = document.createElement('details');
+      rawDetails.className = 'event-raw';
+      const rawSummary = document.createElement('summary');
+      rawSummary.textContent = 'View raw JSON';
+      const rawPre = document.createElement('pre');
+      const rawCode = document.createElement('code');
+      rawCode.textContent = formatRawJson(loaded.text);
+      rawPre.append(rawCode);
+      rawDetails.append(rawSummary, rawPre);
+
+      cardFooter.append(sourceLine, footerActions, rawDetails);
+      card.append(head, body, cardFooter);
+
+      result.replaceChildren(card);
+    } catch (error) {
+      if (current !== generation) return;
+      message(
+        `Could not read the event: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    } finally {
+      if (current === generation) submit.disabled = false;
+    }
   }
-  form.addEventListener('submit', e => { e.preventDefault(); void load(input.value); });
-  document.querySelector('#example')!.addEventListener('click', () => { input.value = new URL('/examples/pycon-davao-2026.openajang.json', location.href).href; void load(input.value); });
-  form.addEventListener('reset', () => { ++generation; controller?.abort(); submit.disabled = false; message('Enter a URL or load the example to see an event.'); });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void load(input.value);
+  });
+  document.querySelector('#example')!.addEventListener('click', () => {
+    input.value = bundledExampleUrl();
+    void load(input.value);
+  });
+  form.addEventListener('reset', () => {
+    ++generation;
+    controller?.abort();
+    submit.disabled = false;
+    message('Enter a URL or load the example to see an event.');
+  });
 </script>
 <style>
   section { margin: 2rem 0; }
@@ -190,12 +420,42 @@ import Icon from '../components/Icon.astro';
   .fetch-row { display: flex; gap: .5rem; }
   .fetch-row input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
   .demo-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .65rem; }
-  .demo-actions button { background: linear-gradient(var(--control-top), var(--control-bottom)); color: var(--fg); border-color: var(--line); font-size: .85rem; }
+  .demo-actions button { background: linear-gradient(var(--control-top), var(--control-bottom)); color: var(--fg); border-color: var(--line); border-bottom: 2px solid var(--line); font-size: .85rem; }
   .demo-actions button:hover { background: var(--code); border-color: var(--muted); }
   .hint { color: var(--muted); font-size: .85rem; margin: 1rem 0 .75rem; }
-  #event-result { border-top: 1px solid var(--line); padding-top: .75rem; overflow-wrap: anywhere; }
-  #event-result h3 { margin: .5rem 0; }
-  #event-result p { margin: .4rem 0; }
+  #event-result { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: .75rem; overflow-wrap: anywhere; }
+  #event-result > p { margin: 0; color: var(--muted); }
+  #event-result :global(.event-card) { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  #event-result :global(.event-card-head) { background: var(--panel); border-bottom: 1px solid var(--line); padding: .75rem 1.25rem; display: flex; flex-direction: column; gap: .6rem; }
+  #event-result :global(.event-fixture-note) { margin: 0; color: var(--muted); font-size: .85rem; }
+  #event-result :global(.event-badges) { display: flex; flex-wrap: wrap; gap: .4rem; }
+  #event-result :global(.event-badge) { display: inline-flex; align-items: center; padding: .15rem .55rem; font-size: .8rem; font-weight: 500; line-height: 1.4; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 3px; }
+  #event-result :global(.event-badge-status[data-status='scheduled']),
+  #event-result :global(.event-badge-status[data-status='rescheduled']) { color: var(--good); border-color: var(--good); }
+  #event-result :global(.event-badge-status[data-status='cancelled']) { color: var(--bad); border-color: var(--bad); }
+  #event-result :global(.event-badge-status[data-status='postponed']) { color: var(--accent); border-color: var(--accent); }
+  #event-result :global(.event-card-body) { padding: 1.25rem; overflow-wrap: anywhere; }
+  #event-result :global(.event-card-body h3) { margin: 0 0 .65rem; font-size: 1.35rem; font-weight: 600; color: var(--heading); }
+  #event-result :global(.event-card-body h4) { margin: 1.25rem 0 .5rem; font-size: 1rem; font-weight: 600; color: var(--heading); }
+  #event-result :global(.event-card-body p) { margin: .5rem 0; }
+  #event-result :global(.event-card-body ul) { margin: .5rem 0 0; padding-left: 1.25rem; }
+  #event-result :global(.event-card-body li) { margin-bottom: .6rem; }
+  #event-result :global(.event-card-body li p) { margin: .25rem 0 0; font-size: .92rem; color: var(--muted); }
+  #event-result :global(.event-card-body .event-image) { display: block; max-width: 100%; height: auto; margin: 0 0 1rem; border: 1px solid var(--line); border-radius: 3px; }
+  #event-result :global(.event-card-footer) { background: var(--panel); border-top: 1px solid var(--line); padding: .9rem 1.25rem; display: flex; flex-direction: column; gap: .75rem; }
+  #event-result :global(.event-source) { margin: 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+  #event-result :global(.event-source code) { background: var(--bg); border: 1px solid var(--line); font-size: .85em; }
+  #event-result :global(.event-footer-actions) { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  #event-result :global(.event-footer-link) { font-size: .85rem; }
+  #event-result :global(.event-raw) { border-top: 1px solid var(--line); padding-top: .65rem; }
+  #event-result :global(.event-raw summary) { cursor: pointer; font-size: .85rem; font-weight: 500; color: var(--accent); }
+  #event-result :global(.event-raw pre) { margin: .65rem 0 0; max-height: 22rem; overflow: auto; background: var(--bg); font-size: .8rem; line-height: 1.5; }
+  #event-result :global(.event-notice-card) { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1rem 1.25rem; }
+  #event-result :global(.event-notice-card p) { margin: 0 0 .75rem; }
+  #event-result :global(.event-notice-title) { color: var(--heading); font-weight: 600; }
+  #event-result :global(.event-notice-actions) { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  #event-result :global(.event-notice-actions button),
+  #event-result :global(.event-notice-actions .button) { font-size: .85rem; }
   #publish { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1.5rem; }
   .publish { display: grid; grid-template-columns: 1fr 1.5fr; gap: 1.5rem; align-items: start; }
   .publish pre { margin: 0; background: var(--bg); }
@@ -204,9 +464,9 @@ import Icon from '../components/Icon.astro';
   .feedback h2 { color: #fff; }
   .feedback a { color: #ffae8f; }
   .feedback p { max-width: 50ch; margin-bottom: 0; }
-  .feedback .feedback-action { color: #2b2a47; background: linear-gradient(#fff, #eeeaf0); border-color: #fff; font-weight: 500; justify-self: start; }
-  .feedback .feedback-action:hover { background: #eeeaf0; }
-  .feedback .feedback-action:active { background: #dddce8; }
+  .feedback .feedback-action { color: #2b2a47; background: linear-gradient(#fff, #eeeaf0); border-color: #fff; border-bottom: 4px solid #c9c7d8; font-weight: 500; justify-self: start; }
+  .feedback .feedback-action:hover { background: #eeeaf0; border-color: #eeeaf0; border-bottom-color: #c9c7d8; }
+  .feedback .feedback-action:active { background: #dddce8; border-color: #dddce8; border-bottom-color: #c9c7d8; }
   li { margin-bottom: .5rem; }
   @media (max-width: 780px) {
     .feedback-main { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
@@ -216,5 +476,9 @@ import Icon from '../components/Icon.astro';
     .fetch-row { flex-direction: column; }
     .publish { grid-template-columns: 1fr; }
     #publish, .feedback { padding: 1.25rem; }
+    #event-result :global(.event-card-head),
+    #event-result :global(.event-card-body),
+    #event-result :global(.event-card-footer),
+    #event-result :global(.event-notice-card) { padding-left: 1rem; padding-right: 1rem; }
   }
 </style>
