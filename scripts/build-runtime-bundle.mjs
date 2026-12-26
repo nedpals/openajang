@@ -11,8 +11,10 @@ const fixture = path.join(repo, 'examples/pycon-davao-2026.openajang.json');
 const entry = [
   "import * as core from '@openajang/core';",
   "import * as resolver from '@openajang/resolver';",
+  "import * as feeds from '@openajang/feeds';",
+  "import * as feedsPure from '@openajang/feeds/pure';",
   `import fixture from ${JSON.stringify(fixture)};`,
-  'export { core, resolver, fixture };',
+  'export { core, resolver, feeds, feedsPure, fixture };',
   ''
 ].join('\n');
 
@@ -21,7 +23,7 @@ await mkdir(outdir, { recursive: true });
 await build({
   stdin: {
     contents: entry,
-    resolveDir: path.join(repo, 'packages/resolver'),
+    resolveDir: path.join(repo, 'packages/feeds'),
     loader: 'js',
     sourcefile: 'runtime-smoke-entry.mjs'
   },

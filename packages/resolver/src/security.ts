@@ -63,11 +63,22 @@ export function isPrivateOrReservedIPv6(ip: string): boolean {
   return !ipaddr.IPv6.isValid(value) || isNonPublic(value);
 }
 
+const BLOCKED_HOST_SUFFIXES = [
+  '.localhost',
+  '.local',
+  '.internal',
+  '.lan',
+  '.home.arpa',
+  '.onion',
+  '.test',
+  '.invalid'
+] as const;
+
 export function assertSafeHostname(hostname: string, allowPrivate = false): void {
-  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
-  if (!allowPrivate && (host === 'localhost' || host.endsWith('.localhost') ||
-    host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.lan') ||
-    host.endsWith('.onion') || (ipaddr.isValid(host) && isNonPublic(host)))) {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.+$/, '');
+  if (!allowPrivate && (host === 'localhost' ||
+    BLOCKED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix)) ||
+    (ipaddr.isValid(host) && isNonPublic(host)))) {
     throw new ResolverSecurityError(`Non-public destination: ${host}`);
   }
 }

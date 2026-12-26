@@ -33,12 +33,18 @@ test('publishing retries only skip identical tarballs and stop on errors', () =>
   mkdirSync(bin);
   const log = join(dir, 'publish.log');
   writeFileSync(join(bin, 'npm'), '#!/bin/sh\necho "$2" >> "$RELEASE_TEST_LOG"\n', { mode: 0o755 });
-  for (const name of ['core', 'resolver']) {
+  for (const name of ['core', 'resolver', 'feeds']) {
     const fixture = join(dir, name, 'package');
     mkdirSync(fixture, { recursive: true });
+    const dependencies =
+      name === 'resolver'
+        ? { '@openajang/core': version }
+        : name === 'feeds'
+          ? { '@openajang/core': version, '@openajang/resolver': version }
+          : {};
     writeFileSync(join(fixture, 'package.json'), JSON.stringify({
       name: `@openajang/${name}`, version,
-      dependencies: name === 'resolver' ? { '@openajang/core': version } : {}
+      dependencies
     }));
     execFileSync('tar', ['-czf', join(dir, `openajang-${name}-${version}.tgz`), '-C', join(dir, name), 'package']);
   }
@@ -47,10 +53,10 @@ test('publishing retries only skip identical tarballs and stop on errors', () =>
     import { createHash } from 'node:crypto';
     import { readFileSync } from 'node:fs';
     globalThis.fetch = async url => {
-      const name = url.includes('resolver') ? 'resolver' : 'core';
+      const name = url.includes('feeds') ? 'feeds' : url.includes('resolver') ? 'resolver' : 'core';
       const mode = process.env.RELEASE_TEST_MODE;
       if (mode === 'error') return { status: 500 };
-      if (mode === 'missing' || (mode === 'partial' && name === 'resolver')) return { status: 404 };
+      if (mode === 'missing' || (mode === 'partial' && (name === 'resolver' || name === 'feeds'))) return { status: 404 };
       const data = readFileSync(process.env.RELEASE_DIR + '/openajang-' + name + '-' + process.env.RELEASE_TEST_VERSION + '.tgz');
       const integrity = mode === 'mismatch' ? 'sha512-wrong' : 'sha512-' + createHash('sha512').update(data).digest('base64');
       return { status: 200, json: async () => ({ dist: { integrity } }) };
@@ -67,10 +73,16 @@ test('publishing retries only skip identical tarballs and stop on errors', () =>
   assert.equal(existsSync(log), false);
   const partial = run('partial');
   assert.equal(partial.status, 0, partial.stderr);
-  assert.match(readFile(log, 'utf8'), /openajang-resolver-/);
-  assert.doesNotMatch(readFile(log, 'utf8'), /openajang-core-/);
+  const partialLog = readFile(log, 'utf8');
+  assert.match(partialLog, /openajang-resolver-/);
+  assert.match(partialLog, /openajang-feeds-/);
+  assert.doesNotMatch(partialLog, /openajang-core-/);
+  const partialCalls = partialLog.trim().split('\n');
+  assert.match(partialCalls[0], /openajang-resolver-/);
+  assert.match(partialCalls[1], /openajang-feeds-/);
   assert.equal(run('missing').status, 0);
   const calls = readFile(log, 'utf8').trim().split('\n');
-  assert.match(calls[1], /openajang-core-/);
-  assert.match(calls[2], /openajang-resolver-/);
+  assert.match(calls[2], /openajang-core-/);
+  assert.match(calls[3], /openajang-resolver-/);
+  assert.match(calls[4], /openajang-feeds-/);
 });

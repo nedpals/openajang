@@ -1,0 +1,494 @@
+{
+  "description": "Shared Atom 1.0 feed parser and producer conformance cases for OpenAjang.",
+  "parseError": [
+    {
+      "name": "rejects DOCTYPE declaration",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE feed SYSTEM \"https://example.org/evil.dtd\"><feed xmlns=\"http://www.w3.org/2005/Atom\"><id>https://example.org/feed</id><title>Feed</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "errorCode": "ERR_DOCTYPE_FORBIDDEN"
+    },
+    {
+      "name": "rejects ENTITY declaration",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><!ENTITY xxe \"secret\"><feed xmlns=\"http://www.w3.org/2005/Atom\"><id>https://example.org/feed</id><title>Feed</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "errorCode": "ERR_DOCTYPE_FORBIDDEN"
+    },
+    {
+      "name": "rejects unknown named entity",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><id>https://example.org/feed</id><title>&mystery;</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "errorCode": "ERR_UNKNOWN_ENTITY"
+    },
+    {
+      "name": "rejects non-UTF-8 XML encoding declaration",
+      "xml": "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><id>https://example.org/feed</id><title>Feed</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "errorCode": "ERR_UNSUPPORTED_ENCODING"
+    },
+    {
+      "name": "rejects RSS document as non-Atom feed",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><rss version=\"2.0\"><channel><title>Not Atom</title></channel></rss>",
+      "feedUrl": "https://example.org/feed.xml",
+      "errorCode": "ERR_NOT_ATOM_FEED"
+    },
+    {
+      "name": "rejects feed element outside Atom namespace",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"https://example.org/not-atom\"><id>https://example.org/feed</id><title>Feed</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "errorCode": "ERR_NOT_ATOM_FEED"
+    },
+    {
+      "name": "rejects XML exceeding maxXmlDepth",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><a><b><c><d/></c></b></a></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "options": { "maxXmlDepth": 3 },
+      "errorCode": "ERR_XML_DEPTH_EXCEEDED"
+    },
+    {
+      "name": "rejects XML exceeding maxNamespaceDeclarations",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:a=\"urn:a\" xmlns:b=\"urn:b\"><id>https://example.org/feed</id><title>Feed</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "options": { "maxNamespaceDeclarations": 2 },
+      "errorCode": "ERR_NAMESPACE_LIMIT_EXCEEDED"
+    },
+    {
+      "name": "rejects invalid xml:base URI",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xml:base=\"http://[::1\"><id>https://example.org/feed</id><title>Feed</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "errorCode": "ERR_INVALID_XML_BASE"
+    },
+    {
+      "name": "rejects XML exceeding maxCharacters",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><id>https://example.org/feed</id><title>Too Large</title><updated>2026-10-29T08:00:00Z</updated></feed>",
+      "feedUrl": "https://example.org/feed.atom",
+      "options": { "maxCharacters": 40 },
+      "errorCode": "ERR_XML_TOO_LARGE"
+    }
+  ],
+  "parse": [
+    {
+      "name": "valid publisher feed with author, categories, and origin-matched entry",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://events.example.org/feed</id>\n  <title>Example Events</title>\n  <subtitle>Upcoming community gatherings</subtitle>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <author><name>Example Org</name><uri>https://events.example.org/</uri></author>\n  <link rel=\"self\" type=\"application/atom+xml\" href=\"https://events.example.org/events.atom\"/>\n  <link rel=\"alternate\" type=\"text/html\" href=\"https://events.example.org/\"/>\n  <entry>\n    <id>https://events.example.org/#event-1</id>\n    <title>Community Meetup</title>\n    <published>2026-10-01T09:00:00Z</published>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/events/meetup.json\"/>\n    <link rel=\"alternate\" type=\"text/html\" href=\"https://events.example.org/events/meetup\"/>\n    <summary type=\"text\">Monthly meetup</summary>\n    <category term=\"community\"/>\n    <category term=\"open-source\"/>\n    <category term=\"community\"/>\n  </entry>\n</feed>",
+      "feedUrl": "https://events.example.org/events.atom",
+      "expected": {
+        "id": "https://events.example.org/feed",
+        "title": "Example Events",
+        "subtitle": "Upcoming community gatherings",
+        "updated": "2026-10-29T08:00:00Z",
+        "author": { "name": "Example Org", "uri": "https://events.example.org/" },
+        "selfUrl": "https://events.example.org/events.atom",
+        "alternateUrl": "https://events.example.org/",
+        "inferredRole": "publisher",
+        "totalEntries": 1,
+        "truncated": false,
+        "omittedEntries": 0,
+        "entries": [
+          {
+            "id": "https://events.example.org/#event-1",
+            "idStatus": "origin-matched",
+            "title": "Community Meetup",
+            "summary": "Monthly meetup",
+            "published": "2026-10-01T09:00:00Z",
+            "updated": "2026-10-29T08:00:00Z",
+            "documentUrl": "https://events.example.org/events/meetup.json",
+            "eventUrl": "https://events.example.org/events/meetup",
+            "categories": ["community", "open-source"],
+            "usable": true,
+            "absentIssueCodes": ["ambiguous_document_link", "duplicate_entry_id", "missing_document_link"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "author without uri omits uri field",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://events.example.org/feed</id>\n  <title>No URI Author</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <author><name>Local Group</name></author>\n  <link rel=\"self\" type=\"application/atom+xml\" href=\"/events.atom\"/>\n</feed>",
+      "feedUrl": "https://events.example.org/events.atom",
+      "expected": {
+        "author": { "name": "Local Group" },
+        "selfUrl": "https://events.example.org/events.atom",
+        "inferredRole": "publisher",
+        "totalEntries": 0,
+        "entries": []
+      }
+    },
+    {
+      "name": "scoped xml:base on feed, entry, and link",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:base=\"https://cdn.example.org/feeds/\">\n  <id>https://cdn.example.org/feeds/</id>\n  <title>Scoped Base</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <link rel=\"self\" type=\"application/atom+xml\" href=\"events.atom\"/>\n  <entry xml:base=\"2026/\">\n    <id>https://cdn.example.org/events/summit</id>\n    <title>Summit</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" xml:base=\"json/\" href=\"summit.json#frag\"/>\n    <link rel=\"alternate\" type=\"text/html\" href=\"summit.html\"/>\n    <summary type=\"text\">Annual summit</summary>\n  </entry>\n</feed>",
+      "feedUrl": "https://origin.example.org/events.atom",
+      "expected": {
+        "selfUrl": "https://cdn.example.org/feeds/events.atom",
+        "inferredRole": "directory",
+        "entries": [
+          {
+            "id": "https://cdn.example.org/events/summit",
+            "idStatus": "origin-matched",
+            "documentUrl": "https://cdn.example.org/feeds/2026/json/summit.json",
+            "eventUrl": "https://cdn.example.org/feeds/2026/summit.html",
+            "usable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "ignores bare application/json and requires application/vnd.openajang+json",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://events.example.org/feed</id>\n  <title>Media Type Strictness</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <entry>\n    <id>https://events.example.org/#bare-json</id>\n    <title>Bare JSON Only</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/json\" href=\"https://events.example.org/event.json\"/>\n    <link rel=\"alternate\" type=\"text/html\" href=\"https://events.example.org/event\"/>\n    <summary type=\"text\">Should not match bare application/json</summary>\n  </entry>\n  <entry>\n    <id>https://events.example.org/#typed-json</id>\n    <title>Typed JSON</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/json\" href=\"https://events.example.org/other.json\"/>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/typed.json\"/>\n    <summary type=\"text\">Matches vendor media type</summary>\n  </entry>\n</feed>",
+      "feedUrl": "https://events.example.org/events.atom",
+      "expected": {
+        "inferredRole": "publisher",
+        "entries": [
+          {
+            "id": "https://events.example.org/#bare-json",
+            "idStatus": "origin-matched",
+            "documentUrl": null,
+            "usable": false,
+            "issueCodes": ["missing_document_link"]
+          },
+          {
+            "id": "https://events.example.org/#typed-json",
+            "idStatus": "origin-matched",
+            "documentUrl": "https://events.example.org/typed.json",
+            "usable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "deduplicates identical JSON links and flags distinct ambiguous JSON links",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://events.example.org/feed</id>\n  <title>Duplicate vs Ambiguous</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <entry>\n    <id>https://events.example.org/#dedup</id>\n    <title>Identical JSON Links</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/same.json\"/>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/same.json#ignored\"/>\n    <summary type=\"text\">Deduplicated</summary>\n  </entry>\n  <entry>\n    <id>https://events.example.org/#ambiguous</id>\n    <title>Distinct JSON Links</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/a.json\"/>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/b.json\"/>\n    <summary type=\"text\">Ambiguous</summary>\n  </entry>\n</feed>",
+      "feedUrl": "https://events.example.org/events.atom",
+      "expected": {
+        "entries": [
+          {
+            "id": "https://events.example.org/#dedup",
+            "documentUrl": "https://events.example.org/same.json",
+            "usable": true,
+            "absentIssueCodes": ["ambiguous_document_link"]
+          },
+          {
+            "id": "https://events.example.org/#ambiguous",
+            "documentUrl": null,
+            "usable": false,
+            "issueCodes": ["ambiguous_document_link"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate entry ID marks both entries unusable",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://events.example.org/feed</id>\n  <title>Duplicate IDs</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <entry>\n    <id>https://events.example.org/#dup</id>\n    <title>First</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/one.json\"/>\n    <summary type=\"text\">One</summary>\n  </entry>\n  <entry>\n    <id>https://events.example.org/#dup</id>\n    <title>Second</title>\n    <updated>2026-10-29T09:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/two.json\"/>\n    <summary type=\"text\">Two</summary>\n  </entry>\n</feed>",
+      "feedUrl": "https://events.example.org/events.atom",
+      "expected": {
+        "entries": [
+          {
+            "id": "https://events.example.org/#dup",
+            "usable": false,
+            "issueCodes": ["duplicate_entry_id"]
+          },
+          {
+            "id": "https://events.example.org/#dup",
+            "usable": false,
+            "issueCodes": ["duplicate_entry_id"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "all five EntryIdStatus classifications",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://directory.example.org/feed</id>\n  <title>ID Status Matrix</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <entry>\n    <id>https://org1.example.org/#e1</id>\n    <title>Origin Matched</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://org1.example.org/e1.json\"/>\n    <summary type=\"text\">Matched host</summary>\n  </entry>\n  <entry>\n    <id>urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87</id>\n    <title>Unverified URN</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://org2.example.org/e2.json\"/>\n    <summary type=\"text\">URN id</summary>\n  </entry>\n  <entry>\n    <id>https://other.example.org/#e3</id>\n    <title>Unverified Mismatched Host</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://org3.example.org/e3.json\"/>\n    <summary type=\"text\">Mismatched host</summary>\n  </entry>\n  <entry>\n    <id>javascript:alert(1)</id>\n    <title>Untrusted Scheme</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://org4.example.org/e4.json\"/>\n    <summary type=\"text\">Bad scheme</summary>\n  </entry>\n  <entry>\n    <id>http://127.0.0.1/events/5</id>\n    <title>Untrusted Private IP</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://org5.example.org/e5.json\"/>\n    <summary type=\"text\">Private IP</summary>\n  </entry>\n  <entry>\n    <id>not-a-uri</id>\n    <title>Malformed ID</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://org6.example.org/e6.json\"/>\n    <summary type=\"text\">Relative string</summary>\n  </entry>\n  <entry>\n    <title>Missing ID</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://org7.example.org/e7.json\"/>\n    <summary type=\"text\">No id element</summary>\n  </entry>\n</feed>",
+      "feedUrl": "https://directory.example.org/events.atom",
+      "expected": {
+        "inferredRole": "directory",
+        "entries": [
+          { "idStatus": "origin-matched", "usable": true },
+          { "idStatus": "unverified", "usable": true },
+          { "idStatus": "unverified", "usable": true, "issueCodes": ["id_authority_unverified"] },
+          { "idStatus": "untrusted", "usable": false, "issueCodes": ["untrusted_entry_id"] },
+          { "idStatus": "untrusted", "usable": false, "issueCodes": ["untrusted_entry_id"] },
+          { "idStatus": "malformed", "usable": false, "issueCodes": ["malformed_entry_id"] },
+          { "idStatus": "missing", "usable": false, "issueCodes": ["missing_entry_id"] }
+        ]
+      }
+    },
+    {
+      "name": "requireHttps rejects plain HTTP document and event links",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://events.example.org/feed</id>\n  <title>HTTPS Required</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <entry>\n    <id>http://events.example.org/#http</id>\n    <title>HTTP Entry</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"http://events.example.org/event.json\"/>\n    <link rel=\"alternate\" type=\"text/html\" href=\"http://events.example.org/event\"/>\n    <summary type=\"text\">Insecure links</summary>\n  </entry>\n</feed>",
+      "feedUrl": "https://events.example.org/events.atom",
+      "options": { "requireHttps": true },
+      "expected": {
+        "inferredRole": "unknown",
+        "entries": [
+          {
+            "idStatus": "untrusted",
+            "documentUrl": null,
+            "eventUrl": null,
+            "usable": false,
+            "issueCodes": ["unsafe_document_link", "unsafe_html_link", "untrusted_entry_id"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "allowPrivateIps permits loopback links and entry id",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>http://127.0.0.1:8080/feed</id>\n  <title>Local Dev Feed</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <entry>\n    <id>http://127.0.0.1:8080/#local-1</id>\n    <title>Local Event</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"http://127.0.0.1:8080/event.json\"/>\n    <summary type=\"text\">Local test</summary>\n  </entry>\n</feed>",
+      "feedUrl": "http://127.0.0.1:8080/events.atom",
+      "options": { "allowPrivateIps": true },
+      "expected": {
+        "inferredRole": "publisher",
+        "entries": [
+          {
+            "idStatus": "origin-matched",
+            "documentUrl": "http://127.0.0.1:8080/event.json",
+            "usable": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "maxEntries truncates returned entries and emits feed_truncated warning",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://events.example.org/feed</id>\n  <title>Truncated Feed</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <entry>\n    <id>https://events.example.org/#1</id>\n    <title>One</title>\n    <updated>2026-10-29T08:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/1.json\"/>\n  </entry>\n  <entry>\n    <id>https://events.example.org/#2</id>\n    <title>Two</title>\n    <updated>2026-10-29T09:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/2.json\"/>\n  </entry>\n  <entry>\n    <id>https://events.example.org/#3</id>\n    <title>Three</title>\n    <updated>2026-10-29T10:00:00Z</updated>\n    <link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://events.example.org/3.json\"/>\n  </entry>\n</feed>",
+      "feedUrl": "https://events.example.org/events.atom",
+      "options": { "maxEntries": 2 },
+      "expected": {
+        "totalEntries": 3,
+        "truncated": true,
+        "omittedEntries": 1,
+        "issueCodes": ["feed_truncated"],
+        "entries": [
+          { "id": "https://events.example.org/#1" },
+          { "id": "https://events.example.org/#2" }
+        ]
+      }
+    },
+    {
+      "name": "unknown role when empty feed has no same-origin links",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n  <id>https://external.example.org/feed</id>\n  <title>Unknown Role Feed</title>\n  <updated>2026-10-29T08:00:00Z</updated>\n  <link rel=\"self\" type=\"application/atom+xml\" href=\"https://external.example.org/events.atom\"/>\n  <link rel=\"alternate\" type=\"text/html\" href=\"https://external.example.org/\"/>\n</feed>",
+      "feedUrl": "https://mirror.example.org/events.atom",
+      "expected": {
+        "inferredRole": "unknown",
+        "totalEntries": 0,
+        "entries": []
+      }
+    }
+  ],
+  "render": {
+    "baselineEvent": {
+      "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+      "openajang": "0.1",
+      "type": "event",
+      "id": "https://pycon-davao.durianpy.org/#pycon-davao-2026",
+      "url": "https://pycon-davao.durianpy.org/",
+      "title": "PAGLANTAW: Envisioning the Future Through Python",
+      "summary": "PyCon Davao 2026, Davao's community-run Python conference.",
+      "description": "The second full-scale PyCon Davao brings together Python developers, students, educators, and technology communities. The main conference is on October 17, followed by sprints and workshops on October 18.",
+      "language": "en",
+      "status": "scheduled",
+      "starts_at": "2026-10-17",
+      "ends_at": "2026-10-18",
+      "time_zone": "Asia/Manila",
+      "organizer": {
+        "name": "DurianPy",
+        "url": "https://www.durianpy.org/",
+        "email": "contact@durianpy.org"
+      },
+      "location": {
+        "type": "physical",
+        "physical": {
+          "status": "to_be_announced",
+          "address": {
+            "locality": "Davao City",
+            "region": "Davao Region",
+            "country": "PH"
+          }
+        }
+      },
+      "registration": {
+        "required": true,
+        "url": "https://pycon-davao.durianpy.org/tickets/",
+        "status": "open"
+      },
+      "tags": [
+        "Python",
+        "software development",
+        "community conference",
+        "Davao"
+      ],
+      "updated_at": "2026-10-29T08:00:00Z",
+      "publisher": {
+        "name": "Example fixture publisher"
+      }
+    },
+    "defaultConfig": {
+      "id": "https://pycon-davao.durianpy.org/feed",
+      "title": "DurianPy Events",
+      "subtitle": "Community Python events in Davao",
+      "author": {
+        "name": "DurianPy",
+        "uri": "https://www.durianpy.org/"
+      },
+      "selfUrl": "https://pycon-davao.durianpy.org/events.atom",
+      "alternateUrl": "https://pycon-davao.durianpy.org/",
+      "language": "en"
+    },
+    "cases": [
+      {
+        "name": "empty feed uses deterministic epoch timestamp",
+        "entries": [],
+        "expectedUpdatedAt": "1970-01-01T00:00:00Z",
+        "expectedEntryCount": 0,
+        "assertContains": [
+          "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+          "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"en\">",
+          "<updated>1970-01-01T00:00:00Z</updated>",
+          "<link rel=\"self\" type=\"application/atom+xml\" href=\"https://pycon-davao.durianpy.org/events.atom\"/>"
+        ]
+      },
+      {
+        "name": "monotonic config.updatedAt never moves backwards",
+        "configChanges": {
+          "updatedAt": "2026-12-01T00:00:00Z"
+        },
+        "entries": [
+          {
+            "eventChanges": {},
+            "documentUrl": "https://pycon-davao.durianpy.org/events/pycon-2026.json",
+            "updatedAt": "2026-10-29T08:00:00Z"
+          }
+        ],
+        "expectedUpdatedAt": "2026-12-01T00:00:00Z",
+        "expectedEntryCount": 1,
+        "assertContains": [
+          "<updated>2026-12-01T00:00:00Z</updated>",
+          "<updated>2026-10-29T08:00:00Z</updated>"
+        ]
+      },
+      {
+        "name": "sorts entries by updatedAt descending then eventId ascending",
+        "entries": [
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#b",
+              "title": "Tie B"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/b.json",
+            "updatedAt": "2026-10-29T08:00:00Z"
+          },
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#c",
+              "title": "Newest"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/c.json",
+            "updatedAt": "2026-10-30T10:00:00Z"
+          },
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#a",
+              "title": "Tie A"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/a.json",
+            "updatedAt": "2026-10-29T08:00:00Z"
+          }
+        ],
+        "expectedUpdatedAt": "2026-10-30T10:00:00Z",
+        "expectedEntryCount": 3,
+        "expectedEntryOrder": [
+          "https://pycon-davao.durianpy.org/#c",
+          "https://pycon-davao.durianpy.org/#a",
+          "https://pycon-davao.durianpy.org/#b"
+        ]
+      },
+      {
+        "name": "cancelled event gets Cancelled prefix unless already present",
+        "entries": [
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#cancelled-1",
+              "title": "Workshop Day",
+              "status": "cancelled"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/cancelled-1.json",
+            "updatedAt": "2026-10-29T09:00:00Z"
+          },
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#cancelled-2",
+              "title": "Cancelled: Lightning Talks",
+              "status": "cancelled"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/cancelled-2.json",
+            "updatedAt": "2026-10-29T08:00:00Z"
+          }
+        ],
+        "expectedUpdatedAt": "2026-10-29T09:00:00Z",
+        "expectedEntryCount": 2,
+        "assertContains": [
+          "<title>Cancelled: Workshop Day</title>",
+          "<title>Cancelled: Lightning Talks</title>"
+        ],
+        "assertNotContains": [
+          "Cancelled: Cancelled:"
+        ]
+      },
+      {
+        "name": "emits relatedUrl when distinct from event.url and omits when equal",
+        "entries": [
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#with-related",
+              "url": "https://pycon-davao.durianpy.org/event-1"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/event-1.json",
+            "updatedAt": "2026-10-29T09:00:00Z",
+            "relatedUrl": "https://www.durianpy.org/posts/event-1"
+          },
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#same-related",
+              "url": "https://pycon-davao.durianpy.org/event-2"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/event-2.json",
+            "updatedAt": "2026-10-29T08:00:00Z",
+            "relatedUrl": "https://pycon-davao.durianpy.org/event-2"
+          }
+        ],
+        "expectedUpdatedAt": "2026-10-29T09:00:00Z",
+        "expectedEntryCount": 2,
+        "assertContains": [
+          "<link rel=\"related\" type=\"text/html\" href=\"https://www.durianpy.org/posts/event-1\"/>"
+        ],
+        "assertNotContains": [
+          "<link rel=\"related\" type=\"text/html\" href=\"https://pycon-davao.durianpy.org/event-2\"/>"
+        ]
+      },
+      {
+        "name": "escapes XML special characters and strips invalid XML 1.0 control characters",
+        "configChanges": {
+          "title": "Events & Meetups <Davao> \"2026\""
+        },
+        "entries": [
+          {
+            "eventChanges": {
+              "id": "https://pycon-davao.durianpy.org/#escape",
+              "title": "A & B <C> \"D\" 'E'\u0000\u0008"
+            },
+            "documentUrl": "https://pycon-davao.durianpy.org/events/escape.json",
+            "updatedAt": "2026-10-29T08:00:00Z",
+            "summary": "Safe <summary> & \"text\"\u0001"
+          }
+        ],
+        "expectedUpdatedAt": "2026-10-29T08:00:00Z",
+        "expectedEntryCount": 1,
+        "assertContains": [
+          "<title>Events &amp; Meetups &lt;Davao&gt; &quot;2026&quot;</title>",
+          "<title>A &amp; B &lt;C&gt; &quot;D&quot; &apos;E&apos;</title>",
+          "<summary type=\"text\">Safe &lt;summary&gt; &amp; &quot;text&quot;</summary>"
+        ],
+        "assertNotContains": [
+          "\u0000",
+          "\u0001",
+          "\u0008"
+        ]
+      }
+    ]
+  }
+}

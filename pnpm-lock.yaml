@@ -54,6 +54,28 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  packages/feeds:
+    dependencies:
+      '@openajang/core':
+        specifier: workspace:*
+        version: link:../core
+      '@openajang/resolver':
+        specifier: workspace:*
+        version: link:../resolver
+      '@rgrove/parse-xml':
+        specifier: ^5.1.0
+        version: 5.2.0
+      ipaddr.js:
+        specifier: ^2.5.0
+        version: 2.5.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.0.7
+        version: 24.0.7
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
   packages/resolver:
     dependencies:
       '@openajang/core':
@@ -980,6 +1002,10 @@ packages:
 
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
+
+  '@rgrove/parse-xml@5.2.0':
+    resolution: {integrity: sha512-UDu4Ha/ZAEI0O/Vw869KWwMM0gksSO6GY217cPO9MsEeAq9Nkj3ISB5gVZZimoUAy0NOPurf4zTMNJg4njEz2w==}
+    engines: {node: '>=22.12.0'}
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     resolution: {integrity: sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ==}
@@ -3785,6 +3811,8 @@ snapshots:
       supports-color: 10.2.2
 
   '@poppinss/exception@1.2.3': {}
+
+  '@rgrove/parse-xml@5.2.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     optional: true

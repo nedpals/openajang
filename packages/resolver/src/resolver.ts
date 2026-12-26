@@ -15,7 +15,9 @@ import type {
   RefreshProvenance,
   ResolverOptions,
   ResolvedEvent,
-  RetrievalProvenance
+  RetrievalProvenance,
+  SafeFetchOptions,
+  SafeFetchResult
 } from './types.js';
 import { discoverLinks, normalizeDiscoveryUrl } from './discovery.js';
 import { ResolverSecurityError, ResolverDiscoveryError } from './types.js';
@@ -38,16 +40,103 @@ interface FetchResult {
   conditionalSent: boolean;
 }
 
-function defaultTransport(options: ResolverOptions): Transport {
+interface FetchWithRedirectsOptions extends ResolverOptions {
+  requireHttps?: boolean;
+  accept?: string;
+  userAgent?: string;
+}
+
+function defaultTransport(options: Pick<ResolverOptions, 'dnsLookup'>): Transport {
   return createFetchTransport({ dnsLookup: options.dnsLookup });
 }
 
-function requestHeaders(): Record<string, string> {
+function requestHeaders(overrides?: { accept?: string; userAgent?: string }): Record<string, string> {
   return {
-    Accept: `${MEDIA_TYPE}, application/json;q=0.9, text/html;q=0.8`,
+    Accept: overrides?.accept ?? `${MEDIA_TYPE}, application/json;q=0.9, text/html;q=0.8`,
     'Accept-Encoding': 'gzip, deflate, br',
-    'User-Agent': 'OpenAjang-Resolver/0.1.0'
+    'User-Agent': overrides?.userAgent ?? 'OpenAjang-Resolver/0.1.0'
   };
+}
+
+function createTimeoutController(timeoutMs: number): {
+  signal: AbortSignal;
+  cleanup: () => void;
+} {
+  if (typeof AbortSignal.timeout === 'function') {
+    return { signal: AbortSignal.timeout(timeoutMs), cleanup: () => {} };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(
+      typeof DOMException === 'function'
+        ? new DOMException('The operation timed out.', 'TimeoutError')
+        : Object.assign(new Error('The operation timed out.'), { name: 'TimeoutError' })
+    );
+  }, timeoutMs);
+  if (typeof timer === 'object' && typeof timer.unref === 'function') {
+    timer.unref();
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => clearTimeout(timer)
+  };
+}
+
+function combineSignal(
+  timeoutMs: number,
+  callerSignal?: AbortSignal
+): { signal: AbortSignal; cleanup: () => void } {
+  const timeout = createTimeoutController(timeoutMs);
+  if (!callerSignal) return timeout;
+
+  if (typeof AbortSignal.any === 'function') {
+    return {
+      signal: AbortSignal.any([callerSignal, timeout.signal]),
+      cleanup: timeout.cleanup
+    };
+  }
+
+  const controller = new AbortController();
+  const forward = (source: AbortSignal) => {
+    if (!controller.signal.aborted) {
+      controller.abort(source.reason);
+    }
+  };
+  const onCallerAbort = () => forward(callerSignal);
+  const onTimeoutAbort = () => forward(timeout.signal);
+
+  if (callerSignal.aborted) {
+    forward(callerSignal);
+    timeout.cleanup();
+    return { signal: controller.signal, cleanup: () => {} };
+  }
+  if (timeout.signal.aborted) {
+    forward(timeout.signal);
+    timeout.cleanup();
+    return { signal: controller.signal, cleanup: () => {} };
+  }
+
+  callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  timeout.signal.addEventListener('abort', onTimeoutAbort, { once: true });
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      callerSignal.removeEventListener('abort', onCallerAbort);
+      timeout.signal.removeEventListener('abort', onTimeoutAbort);
+      timeout.cleanup();
+    }
+  };
+}
+
+function abortError(signal: AbortSignal, timeoutMs: number): unknown {
+  if (signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError') {
+    return timeoutError(timeoutMs);
+  }
+  if (signal.reason !== undefined) {
+    return signal.reason;
+  }
+  return timeoutError(timeoutMs);
 }
 
 const ENTITY_TAG_RE = /^(?:W\/)?"[\x21\x23-\x7E\x80-\xFF]*"$/;
@@ -81,7 +170,7 @@ function conditionalRequestHeaders(validators: HttpValidators): Record<string, s
   return headers;
 }
 
-function extractValidators(headers: Record<string, string>): HttpValidators {
+export function extractValidators(headers: Record<string, string>): HttpValidators {
   const validators: HttpValidators = {};
   const etag = extractEntityTag(headers['etag']);
   if (etag !== undefined) validators.etag = etag;
@@ -90,7 +179,7 @@ function extractValidators(headers: Record<string, string>): HttpValidators {
   return validators;
 }
 
-function mergeValidators(stored: HttpValidators, fresh: HttpValidators): HttpValidators {
+export function mergeValidators(stored: HttpValidators, fresh: HttpValidators): HttpValidators {
   return {
     ...(stored.etag !== undefined ? { etag: stored.etag } : {}),
     ...(stored.lastModified !== undefined ? { lastModified: stored.lastModified } : {}),
@@ -164,10 +253,10 @@ async function withAbort<T>(
   signal: AbortSignal,
   timeoutMs: number
 ): Promise<T> {
-  if (signal.aborted) throw timeoutError(timeoutMs);
+  if (signal.aborted) throw abortError(signal, timeoutMs);
 
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(timeoutError(timeoutMs));
+    const onAbort = () => reject(abortError(signal, timeoutMs));
     signal.addEventListener('abort', onAbort, { once: true });
     promise.then(
       (value) => {
@@ -189,7 +278,7 @@ async function withAbort<T>(
  */
 async function fetchWithRedirects(
   initialUrlString: string,
-  options: ResolverOptions,
+  options: FetchWithRedirectsOptions,
   maxBytes: number,
   transport: Transport,
   signal: AbortSignal,
@@ -198,13 +287,20 @@ async function fetchWithRedirects(
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const allowPrivate = options.allowPrivateIps ?? false;
-  const baseHeaders = requestHeaders();
+  const baseHeaders = requestHeaders({
+    accept: options.accept,
+    userAgent: options.userAgent
+  });
 
   let currentUrlString = initialUrlString;
   const redirectHistory: string[] = [];
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (signal.aborted) throw abortError(signal, timeoutMs);
     const validatedUrl = assertSafeUrl(currentUrlString, allowPrivate);
+    if (options.requireHttps && validatedUrl.protocol !== 'https:') {
+      throw new ResolverSecurityError(`HTTPS is required: ${validatedUrl.toString()}`);
+    }
     validatedUrl.hash = '';
     const requestedUrl = validatedUrl.toString();
     const headers = { ...baseHeaders };
@@ -270,6 +366,11 @@ async function fetchWithRedirects(
           `Security downgrade rejected: redirect from HTTPS to HTTP (${nextUrl.toString()})`
         );
       }
+      if (options.requireHttps && nextUrl.protocol !== 'https:') {
+        throw new ResolverSecurityError(
+          `HTTPS is required: redirect to non-HTTPS URL rejected (${nextUrl.toString()})`
+        );
+      }
 
       options.validateRedirect?.(validatedUrl, nextUrl);
 
@@ -304,8 +405,16 @@ function buildInitialFetch(
   maxBytes: number
 ): FetchResult {
   const allowPrivate = options.allowPrivateIps ?? false;
-  assertSafeUrl(urlString, allowPrivate);
+  const suppliedUrl = assertSafeUrl(urlString, allowPrivate);
   const validatedInitialUrl = assertSafeUrl(initial.url, allowPrivate);
+  if (options.requireHttps) {
+    if (suppliedUrl.protocol !== 'https:') {
+      throw new ResolverSecurityError(`HTTPS is required: ${suppliedUrl.toString()}`);
+    }
+    if (validatedInitialUrl.protocol !== 'https:') {
+      throw new ResolverSecurityError(`HTTPS is required: ${validatedInitialUrl.toString()}`);
+    }
+  }
   validatedInitialUrl.hash = '';
 
   if (utf8ByteLength(initial.text) > maxBytes) {
@@ -333,6 +442,40 @@ function buildInitialFetch(
 }
 
 /**
+ * Performs a safe HTTP(S) fetch with SSRF protection, redirect validation,
+ * optional HTTPS enforcement, byte limits, caller abort signal support, and
+ * hop-0-only conditional request headers.
+ */
+export async function fetchSafeResource(
+  urlString: string,
+  options: SafeFetchOptions = {}
+): Promise<SafeFetchResult> {
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const transport = options.transport ?? defaultTransport(options);
+  const { signal, cleanup } = combineSignal(timeoutMs, options.signal);
+  const storedValidators = normalizeValidators(options.validators);
+
+  try {
+    const result = await fetchWithRedirects(
+      urlString,
+      options,
+      maxBytes,
+      transport,
+      signal,
+      conditionalRequestHeaders(storedValidators)
+    );
+
+    return {
+      ...result,
+      validators: extractValidators(result.headers)
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+/**
  * Resolves an OpenAjang event from an Event URL or direct JSON URL:
  * - Checks SSRF and URL safety against non-public IPs and DNS rebinding
  * - If response is JSON, validates and returns with provenance and validators
@@ -347,8 +490,9 @@ export async function resolveOpenAjang(
   const maxHtmlBytes = options.maxHtmlBytes ?? DEFAULT_MAX_BYTES;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const getTransport = () => options.transport ?? defaultTransport(options);
-  const signal = AbortSignal.timeout(timeoutMs);
+  const { signal, cleanup } = combineSignal(timeoutMs, options.signal);
 
+  try {
   const firstFetch = options.initialResponse
     ? buildInitialFetch(urlString, options.initialResponse, options, Math.max(maxJsonBytes, maxHtmlBytes))
     : await fetchWithRedirects(
@@ -460,6 +604,9 @@ export async function resolveOpenAjang(
     relationshipWarnings,
     validationWarnings
   };
+  } finally {
+    cleanup();
+  }
 }
 
 function failureDetails(value: unknown): { errorName: string; message: string; diagnostics?: Diagnostic[] } {
@@ -531,7 +678,7 @@ export async function refreshOpenAjang(
   const maxJsonBytes = options.maxJsonBytes ?? DEFAULT_MAX_BYTES;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const transport = options.transport ?? defaultTransport(options);
-  const signal = AbortSignal.timeout(timeoutMs);
+  const { signal, cleanup } = combineSignal(timeoutMs, options.signal);
 
   const failed = (
     status: number | null,
@@ -644,5 +791,7 @@ export async function refreshOpenAjang(
   } catch (error) {
     const reason: RefreshFailureReason = error instanceof ResolverSecurityError ? 'security' : 'request-failed';
     return failed(null, reason, error, refreshProvenance(documentUrlString, storedValidators, null));
+  } finally {
+    cleanup();
   }
 }

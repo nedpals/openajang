@@ -44,6 +44,18 @@ export interface ResolverOptions {
   allowPrivateIps?: boolean;
 
   /**
+   * Whether to require HTTPS on initial URLs, discovered document URLs, and
+   * every redirect hop.
+   * Default: false.
+   */
+  requireHttps?: boolean;
+
+  /**
+   * Optional caller abort signal combined with `timeoutMs`.
+   */
+  signal?: AbortSignal;
+
+  /**
    * HTTP transport override. When omitted, a portable Fetch transport is used.
    * Node consumers should import `@openajang/resolver/node` or pass
    * `createNodeTransport()` to keep DNS pinning.
@@ -80,6 +92,31 @@ export interface ResolverOptions {
 export interface HttpValidators {
   etag?: string;
   lastModified?: string;
+}
+
+export interface SafeFetchOptions {
+  transport?: Transport;
+  dnsLookup?: DnsLookup;
+  allowPrivateIps?: boolean;
+  requireHttps?: boolean;
+  maxRedirects?: number;
+  timeoutMs?: number;
+  maxBytes?: number;
+  accept?: string;
+  userAgent?: string;
+  validators?: HttpValidators;
+  validateRedirect?: (from: URL, to: URL) => void;
+  signal?: AbortSignal;
+}
+
+export interface SafeFetchResult {
+  status: number;
+  headers: Record<string, string>;
+  text: string;
+  url: string;
+  redirectHistory: string[];
+  conditionalSent: boolean;
+  validators: HttpValidators;
 }
 
 export interface RefreshOptions extends ResolverOptions {
