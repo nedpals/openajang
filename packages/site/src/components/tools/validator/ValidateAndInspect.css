@@ -288,12 +288,7 @@
 .vi-actions button {
   font-size: 0.88rem;
   padding: 0.42rem 0.75rem;
-  border-bottom-width: 1px;
   box-shadow: none;
-}
-
-.vi-actions button:active {
-  transform: none;
 }
 
 .vi-actions button:disabled {
@@ -302,10 +297,10 @@
 }
 
 .vi-btn-flat {
-  background: var(--bg);
+  background: linear-gradient(var(--control-top), var(--control-bottom));
   color: var(--fg);
   border: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 2px solid var(--line);
   border-radius: 3px;
   padding: 0.25rem 0.6rem;
   font-size: 0.8rem;
@@ -320,7 +315,8 @@
 }
 
 .vi-btn-flat:active {
-  transform: none;
+  transform: translateY(1px);
+  border-bottom-width: 1px;
   background: var(--code);
 }
 

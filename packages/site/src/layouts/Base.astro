@@ -133,9 +133,6 @@ const shortCommitSha = commitSha?.slice(0, 7);
     --demo: #f6f4f0;
     --bad: #a32222;
     --good: #23633b;
-    --btn-bg: #2b2a47;
-    --btn-hover: #3b3a5c;
-    --btn-fg: #fff;
     --control-top: #faf9f6;
     --control-bottom: #e8e5df;
   }
@@ -154,9 +151,6 @@ const shortCommitSha = commitSha?.slice(0, 7);
       --demo: #302d38;
       --bad: #ffaaa3;
       --good: #a4ddb3;
-      --btn-bg: #ffae8f;
-      --btn-hover: #ffc3ab;
-      --btn-fg: #1d1c26;
       --control-top: #403c49;
       --control-bottom: #302d38;
     }
@@ -237,26 +231,30 @@ const shortCommitSha = commitSha?.slice(0, 7);
     display: inline-flex;
     align-items: center;
     gap: .4rem;
-    font: 500 .95rem/1.4 'Merriweather Sans', sans-serif;
-    background: var(--btn-bg);
-    color: var(--btn-fg);
-    border: 1px solid var(--btn-bg);
+    font: 400 .95rem/1.4 'Merriweather Sans', sans-serif;
+    background: linear-gradient(#444360, #2b2a47);
+    color: #fff;
+    border: 1px solid #25243e;
+    border-bottom: 4px solid #19182e;
     border-radius: 4px;
     padding: .45rem .8rem;
     cursor: pointer;
     text-decoration: none;
   }
-  button:hover, .button:hover { background: var(--btn-hover); border-color: var(--btn-hover); text-decoration: none; }
+  button:hover, .button:hover { background: #393853; border-color: #25243e; border-bottom-color: #19182e; text-decoration: none; }
   button:active, .button:active {
-    background: var(--btn-hover);
+    background: #25243e;
+    transform: translateY(2px);
+    border-bottom-width: 2px;
   }
   button.secondary,
   .button.secondary,
   button[data-variant='secondary'],
   .button[data-variant='secondary'] {
-    background: var(--bg);
+    background: linear-gradient(var(--control-top), var(--control-bottom));
     color: var(--fg);
     border: 1px solid var(--line);
+    border-bottom: 2px solid var(--line);
   }
   button.secondary:hover,
   .button.secondary:hover,
@@ -270,10 +268,12 @@ const shortCommitSha = commitSha?.slice(0, 7);
   button[data-variant='secondary']:active,
   .button[data-variant='secondary']:active {
     background: var(--code);
+    transform: translateY(1px);
+    border-bottom-width: 1px;
   }
   button:disabled { opacity: .55; cursor: not-allowed; }
-  button[type='submit'] { color: var(--btn-fg); -webkit-text-fill-color: var(--btn-fg); }
-  button[type='submit']:disabled { opacity: .65; }
+  button[type='submit'] { color: #fff; -webkit-text-fill-color: #fff; }
+  button[type='submit']:disabled { background: #393853; opacity: .65; }
   input, select, textarea {
     font: inherit;
     color: var(--fg);

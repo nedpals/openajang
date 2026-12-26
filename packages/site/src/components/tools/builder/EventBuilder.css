@@ -26,7 +26,7 @@
   vertical-align: -0.15em;
 }
 
-/* Buttons — crisp flat Open Handbook styling, zero shadows */
+/* Buttons — Open Handbook gradient and firm bottom edge, zero shadows */
 .eb-btn {
   display: inline-flex;
   align-items: center;
@@ -35,8 +35,9 @@
   font: 500 0.92rem/1.35 'Merriweather Sans', sans-serif;
   padding: 0.5rem 0.85rem;
   border-radius: var(--eb-radius-md);
-  border: 1px solid #2b2a47;
-  background: #2b2a47;
+  border: 1px solid #25243e;
+  border-bottom: 4px solid #19182e;
+  background: linear-gradient(#444360, #2b2a47);
   color: #fff;
   cursor: pointer;
   text-decoration: none;
@@ -45,21 +46,23 @@
 }
 
 .eb-btn:hover:not(:disabled) {
-  background: #3b3a5c;
-  border-color: #3b3a5c;
+  background: #393853;
+  border-color: #25243e;
+  border-bottom-color: #19182e;
   text-decoration: none;
 }
 
 .eb-btn:active:not(:disabled) {
-  background: #23223b;
-  transform: none;
-  border-bottom-width: 1px;
+  background: #25243e;
+  transform: translateY(2px);
+  border-bottom-width: 2px;
 }
 
 .eb-btn-secondary {
-  background: var(--bg);
+  background: linear-gradient(var(--control-top), var(--control-bottom));
   color: var(--fg);
   border: 1px solid var(--line);
+  border-bottom: 2px solid var(--line);
 }
 
 .eb-btn-secondary:hover:not(:disabled) {
@@ -69,19 +72,26 @@
 
 .eb-btn-secondary:active:not(:disabled) {
   background: var(--code);
-  transform: none;
+  transform: translateY(1px);
   border-bottom-width: 1px;
 }
 
 .eb-btn-danger {
-  background: var(--bg);
+  background: linear-gradient(var(--control-top), var(--control-bottom));
   color: var(--bad);
   border: 1px solid var(--bad);
+  border-bottom: 2px solid var(--bad);
 }
 
 .eb-btn-danger:hover:not(:disabled) {
   background: var(--code);
   border-color: var(--bad);
+}
+
+.eb-btn-danger:active:not(:disabled) {
+  background: var(--code);
+  transform: translateY(1px);
+  border-bottom-width: 1px;
 }
 
 .eb-btn-sm {
@@ -92,19 +102,6 @@
 .eb-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-@media (prefers-color-scheme: dark) {
-  .eb-btn:not(.eb-btn-secondary):not(.eb-btn-danger) {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #1d1c26;
-  }
-
-  .eb-btn:not(.eb-btn-secondary):not(.eb-btn-danger):hover:not(:disabled) {
-    background: #ffc3ab;
-    border-color: #ffc3ab;
-  }
 }
 
 /* Toolbar */
