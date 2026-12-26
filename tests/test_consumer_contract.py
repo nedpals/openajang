@@ -321,5 +321,71 @@ class ConsumerScenariosTest(unittest.TestCase):
         self.assertEqual(schema["offers"][0]["availability"], "https://schema.org/LimitedAvailability")
 
 
+class FeedLifecycleFixturesTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = FIXTURES / "feeds"
+        manifest = load_json(self.directory / "scenarios.json")
+        self.scenarios = {row["id"]: row for row in manifest["scenarios"]}
+
+    def test_required_feed_lifecycle_scenarios_present(self):
+        expected = {
+            "two-feeds-same-document",
+            "one-feed-retired-other-remains",
+            "feed-http-and-parse-failures",
+            "last-feed-retired-saved-event",
+            "permanent-redirect-vs-replacement-feed",
+            "bridge-to-native-verified-handoff",
+            "unverified-copycat-replacement-feed",
+        }
+        self.assertEqual(set(self.scenarios), expected)
+        for scenario_id, row in self.scenarios.items():
+            self.assertTrue(row.get("consumer_decision"), scenario_id)
+            self.assertTrue(row.get("consumer_policy_boundary"), scenario_id)
+            self.assertFalse(row["expected_event_cancelled"], scenario_id)
+            self.assertFalse(row["expected_saved_event_deleted"], scenario_id)
+
+    def test_all_event_fixtures_validate(self):
+        event_files = sorted(self.directory.glob("*.openajang.json"))
+        self.assertEqual(len(event_files), 4)
+        for path in event_files:
+            with self.subTest(fixture=path.name):
+                validate(load_doc(path))
+
+    def test_bridge_to_native_handoff_and_differing_id(self):
+        row = self.scenarios["bridge-to-native-verified-handoff"]
+        discovered = discover_openajang_url(row["event_page_html"], row["event_page_url"])
+        self.assertEqual(discovered, row["expected_discovered_json_url"])
+
+        bridge = load_doc(self.directory / row["old_event_fixture"])
+        native = load_doc(self.directory / row["new_event_fixture"])
+        different = load_doc(self.directory / row["different_id_event_fixture"])
+
+        self.assertEqual(event_id(bridge), event_id(native))
+        self.assertNotEqual(event_id(bridge), event_id(different))
+        self.assertEqual(
+            refresh_decision(200, bridge, native, source_continuity=True),
+            row["expected_same_id_refresh_decision"],
+        )
+        self.assertEqual(
+            refresh_decision(200, bridge, native, source_continuity=False),
+            "unverified-source-conflict",
+        )
+        self.assertEqual(
+            refresh_decision(200, bridge, different, source_continuity=True),
+            row["expected_different_id_refresh_decision"],
+        )
+
+    def test_unverified_copycat_feed_does_not_overwrite(self):
+        row = self.scenarios["unverified-copycat-replacement-feed"]
+        established = load_doc(self.directory / row["established_event_fixture"])
+        copycat = load_doc(self.directory / row["copycat_event_fixture"])
+        self.assertEqual(event_id(established), event_id(copycat))
+        self.assertNotEqual(established["registration"]["url"], copycat["registration"]["url"])
+        self.assertEqual(
+            refresh_decision(200, established, copycat, source_continuity=False),
+            row["expected_refresh_decision"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

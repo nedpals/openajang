@@ -1,0 +1,187 @@
+{
+  "description": "Worked multi-feed subscription lifecycle, failure, and bridge-to-native handoff scenarios for #75. These are decision-table fixtures with explicit consumer-policy boundaries, not evidence of live independent interoperability.",
+  "scenarios": [
+    {
+      "id": "two-feeds-same-document",
+      "title": "Two subscribed feeds discover the same event through the same established Document URL",
+      "feeds": [
+        {
+          "feed_fixture": "bridge-feed.atom",
+          "feed_url": "https://bridge.example.net/community/events.atom",
+          "feed_id": "https://bridge.example.net/feeds/community",
+          "role": "bridge-publisher"
+        },
+        {
+          "feed_fixture": "regional-directory.atom",
+          "feed_url": "https://dir.example.net/events.atom",
+          "feed_id": "https://dir.example.net/feeds/events",
+          "role": "directory"
+        }
+      ],
+      "event_fixture": "bridge-build-night.openajang.json",
+      "event_id": "https://community.example.org/events/build-night-2026",
+      "document_url": "https://bridge.example.net/docs/build-night-2026.openajang.json",
+      "expected_saved_event_count": 1,
+      "expected_feed_associations": 2,
+      "expected_event_cancelled": false,
+      "expected_saved_event_deleted": false,
+      "consumer_decision": "Store one saved event keyed by effective Event ID and retain both feed associations in separate feed provenance records.",
+      "consumer_policy_boundary": "Feed ordering and which discovery source is shown first in browse views remain implementation policy."
+    },
+    {
+      "id": "one-feed-retired-other-remains",
+      "title": "Feed A is unsubscribed or withdrawn while Feed B still discovers the event",
+      "retired_feed": {
+        "feed_fixture": "bridge-feed.atom",
+        "feed_url": "https://bridge.example.net/community/events.atom",
+        "reason": "explicit-unsubscribe"
+      },
+      "active_feed": {
+        "feed_fixture": "regional-directory.atom",
+        "feed_url": "https://dir.example.net/events.atom"
+      },
+      "event_fixture": "bridge-build-night.openajang.json",
+      "event_id": "https://community.example.org/events/build-night-2026",
+      "document_url": "https://bridge.example.net/docs/build-night-2026.openajang.json",
+      "expected_active_feed_associations": 1,
+      "expected_event_cancelled": false,
+      "expected_saved_event_deleted": false,
+      "consumer_decision": "Retire Feed A under local policy, keep Feed A history and Feed B active association, and do not cancel the event or delete unrelated sources.",
+      "consumer_policy_boundary": "Whether retired feed records are archived or soft-deleted stays implementation policy."
+    },
+    {
+      "id": "feed-http-and-parse-failures",
+      "title": "Feed returns 404, 410, 5xx/timeout, invalid XML, or an empty valid bounded feed",
+      "event_fixture": "bridge-build-night.openajang.json",
+      "event_id": "https://community.example.org/events/build-night-2026",
+      "document_url": "https://bridge.example.net/docs/build-night-2026.openajang.json",
+      "cases": [
+        {
+          "kind": "not_found",
+          "http_status": 404,
+          "expected_subscription_action": "record-unavailability-retry-slowly",
+          "expected_event_cancelled": false,
+          "expected_saved_event_deleted": false
+        },
+        {
+          "kind": "gone",
+          "http_status": 410,
+          "expected_subscription_action": "retire-subscription",
+          "expected_event_cancelled": false,
+          "expected_saved_event_deleted": false
+        },
+        {
+          "kind": "transient_server_error",
+          "http_status": 503,
+          "expected_subscription_action": "retry-with-backoff",
+          "expected_event_cancelled": false,
+          "expected_saved_event_deleted": false
+        },
+        {
+          "kind": "invalid_xml",
+          "http_status": 200,
+          "feed_fixture": "invalid-feed.atom",
+          "feed_url": "https://bridge.example.net/community/events.atom",
+          "expected_parse_error": true,
+          "expected_subscription_action": "record-parse-error-retry-with-backoff",
+          "expected_event_cancelled": false,
+          "expected_saved_event_deleted": false
+        },
+        {
+          "kind": "empty_valid_bounded_feed",
+          "http_status": 200,
+          "feed_fixture": "empty-feed.atom",
+          "feed_url": "https://bridge.example.net/community/events.atom",
+          "expected_parse_error": false,
+          "expected_entry_count": 0,
+          "expected_subscription_action": "keep-active-no-deletion",
+          "expected_event_cancelled": false,
+          "expected_saved_event_deleted": false
+        }
+      ],
+      "expected_event_cancelled": false,
+      "expected_saved_event_deleted": false,
+      "consumer_decision": "Distinguish transient failures, unavailability, explicit 410 feed retirement, and empty bounded feeds; none cancels events or deletes saved events.",
+      "consumer_policy_boundary": "Backoff schedules, 404 retirement thresholds, and operator alerts remain implementation policy."
+    },
+    {
+      "id": "last-feed-retired-saved-event",
+      "title": "Last discovery feed for a saved event is retired",
+      "retired_feed": {
+        "feed_fixture": "bridge-feed.atom",
+        "feed_url": "https://bridge.example.net/community/events.atom",
+        "http_status": 410
+      },
+      "event_fixture": "bridge-build-night.openajang.json",
+      "event_id": "https://community.example.org/events/build-night-2026",
+      "document_url": "https://bridge.example.net/docs/build-night-2026.openajang.json",
+      "expected_direct_document_refresh": true,
+      "expected_event_cancelled": false,
+      "expected_saved_event_deleted": false,
+      "consumer_decision": "Retire the feed subscription while continuing direct conditional refresh of the followed Document URL for saved events; never show a Cancelled banner.",
+      "consumer_policy_boundary": "Removing unsaved listings from a public directory browse view after feed retirement is local display policy, separate from retaining a user's saved event."
+    },
+    {
+      "id": "permanent-redirect-vs-replacement-feed",
+      "title": "Permanent feed URL redirect versus replacement feed and validator scoping",
+      "old_feed_url": "https://community.example.org/old-events.atom",
+      "redirect_status": 308,
+      "new_feed_url": "https://community.example.org/events.atom",
+      "feed_fixture": "native-feed.atom",
+      "event_fixture": "native-build-night.openajang.json",
+      "forward_conditional_validators_on_redirect": false,
+      "reuse_validators_on_replacement_feed": false,
+      "feed_redirect_authorizes_event_doc_switch": false,
+      "expected_event_cancelled": false,
+      "expected_saved_event_deleted": false,
+      "consumer_decision": "Treat 301/308 as moving the feed URL only, scope ETag and Last-Modified validators strictly to the URL that issued them, and keep event-level continuity checks for every linked document.",
+      "consumer_policy_boundary": "Whether a client automatically updates stored feed URLs after 301/308 or queues operator review stays implementation policy."
+    },
+    {
+      "id": "bridge-to-native-verified-handoff",
+      "title": "Organizer migrates from a bridge-managed feed to a verified native feed",
+      "old_feed": {
+        "feed_fixture": "bridge-feed.atom",
+        "feed_url": "https://bridge.example.net/community/events.atom"
+      },
+      "new_feed": {
+        "feed_fixture": "native-feed.atom",
+        "feed_url": "https://community.example.org/events.atom"
+      },
+      "event_page_url": "https://community.example.org/events/build-night-2026/",
+      "event_page_html": "<!doctype html><html><head><link rel=\"alternate\" type=\"application/atom+xml\" href=\"https://community.example.org/events.atom\"><link rel=\"alternate\" type=\"application/vnd.openajang+json\" href=\"https://community.example.org/events/build-night-2026.openajang.json\"></head><body>Event page</body></html>",
+      "old_event_fixture": "bridge-build-night.openajang.json",
+      "new_event_fixture": "native-build-night.openajang.json",
+      "different_id_event_fixture": "native-different-id.openajang.json",
+      "expected_discovered_json_url": "https://community.example.org/events/build-night-2026.openajang.json",
+      "expected_same_id_refresh_decision": "replace",
+      "expected_different_id_refresh_decision": "identity-conflict",
+      "expected_event_cancelled": false,
+      "expected_saved_event_deleted": false,
+      "consumer_decision": "Verify the native feed, allow temporary coexistence, switch the followed Document URL only for events with confirmed continuity and matching Event ID, keep differing Event IDs separate, and retire the bridge subscription while retaining provenance history.",
+      "consumer_policy_boundary": "Overlap duration and operator review workflow before retiring the bridge subscription remain implementation policy."
+    },
+    {
+      "id": "unverified-copycat-replacement-feed",
+      "title": "Unverified replacement feed copies feed ID and event ID without continuity",
+      "established_feed": {
+        "feed_fixture": "native-feed.atom",
+        "feed_url": "https://community.example.org/events.atom",
+        "feed_id": "https://community.example.org/feeds/events"
+      },
+      "copycat_feed": {
+        "feed_fixture": "copycat-feed.atom",
+        "feed_url": "https://mirror.example.org/events.atom",
+        "feed_id": "https://community.example.org/feeds/events"
+      },
+      "established_event_fixture": "native-build-night.openajang.json",
+      "copycat_event_fixture": "copycat-build-night.openajang.json",
+      "expected_refresh_decision": "unverified-source-conflict",
+      "expected_auto_transfer_trust": false,
+      "expected_event_cancelled": false,
+      "expected_saved_event_deleted": false,
+      "consumer_decision": "Do not transfer subscription trust or overwrite the followed Document URL or registration link; hold the copycat feed and document as unverified candidates or conflicts until documented verification.",
+      "consumer_policy_boundary": "How conflicts are queued, alerted, or resolved by moderators stays implementation policy."
+    }
+  ]
+}
