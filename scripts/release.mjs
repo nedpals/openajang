@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 
-const packages = ['core', 'resolver'];
+const packages = ['core', 'resolver', 'feeds'];
 const ref = process.env.GITHUB_REF ?? '';
 const match = /^refs\/tags\/sdk-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(ref);
 if (!match || (match[4] && match[4].split('.').some(part => /^\d+$/.test(part) && part.length > 1 && part.startsWith('0')))) {
@@ -30,6 +30,14 @@ if (process.argv[2] === 'validate') {
     if (manifest.name !== `@openajang/${name}` || manifest.version !== version) throw new Error(`Invalid tarball: ${tarball}`);
     if (name === 'resolver' && manifest.dependencies?.['@openajang/core'] !== version) {
       throw new Error('Resolver tarball must depend on the matching published core version');
+    }
+    if (name === 'feeds') {
+      if (manifest.dependencies?.['@openajang/core'] !== version) {
+        throw new Error('Feeds tarball must depend on the matching published core version');
+      }
+      if (manifest.dependencies?.['@openajang/resolver'] !== version) {
+        throw new Error('Feeds tarball must depend on the matching published resolver version');
+      }
     }
     return { tarball, manifest };
   });

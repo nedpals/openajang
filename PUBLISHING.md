@@ -120,15 +120,15 @@ Use repository tags or release archives to preserve historical source snapshots.
 ## Release the TypeScript packages
 
 The SDK is optional: OpenAjang publishers and consumers do not need an npm package.
-The two SDK packages use the same version, independently of the schema version.
-Update both package versions together, update the lockfile, and commit the changes.
+The three SDK packages (`@openajang/core`, `@openajang/resolver`, and `@openajang/feeds`) use the same version, independently of the schema version.
+Update all three package versions together, update the lockfile, and commit the changes.
 After checks pass, create a tag on that commit named `sdk-v<version>` (for example,
 `sdk-v0.1.0-rc.1`). Manually run **Release SDK** in GitHub Actions and select that tag.
 The tag must include the release workflow. Prereleases use npm's `next` tag; stable
 versions use `latest`.
 
 The workflow verifies the tag and versions, runs the TypeScript and Python checks,
-packs and smoke-tests both packages, and publishes core before resolver. The
+packs and smoke-tests all three packages, and publishes core, resolver, then feeds. The
 `Check` workflow runs the full Node suite and the generated-validator staleness
 check; the `Runtime matrix` workflow runs the Bun, Deno, Workers, and browser
 smoke jobs. A retry skips

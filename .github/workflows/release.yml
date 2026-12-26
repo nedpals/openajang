@@ -44,13 +44,14 @@ jobs:
           mkdir -p "$RELEASE_DIR"
           pnpm --filter @openajang/core pack --pack-destination "$RELEASE_DIR"
           pnpm --filter @openajang/resolver pack --pack-destination "$RELEASE_DIR"
+          pnpm --filter @openajang/feeds pack --pack-destination "$RELEASE_DIR"
       - name: Smoke test tarballs
         run: |
           version="${GITHUB_REF_NAME#sdk-v}"
           mkdir -p "$RUNNER_TEMP/sdk-smoke"
           cd "$RUNNER_TEMP/sdk-smoke"
           npm init -y >/dev/null
-          npm install --ignore-scripts "$RELEASE_DIR/openajang-core-$version.tgz" "$RELEASE_DIR/openajang-resolver-$version.tgz"
-          node --input-type=module -e "import { validateSafe } from '@openajang/core'; import { toSchemaOrg } from '@openajang/core/adapters'; import { resolveOpenAjang } from '@openajang/resolver'; if (validateSafe({}).valid || typeof toSchemaOrg !== 'function' || typeof resolveOpenAjang !== 'function') process.exit(1);"
-      - name: Publish core, then resolver
+          npm install --ignore-scripts "$RELEASE_DIR/openajang-core-$version.tgz" "$RELEASE_DIR/openajang-resolver-$version.tgz" "$RELEASE_DIR/openajang-feeds-$version.tgz"
+          node --input-type=module -e "import { validateSafe } from '@openajang/core'; import { toSchemaOrg } from '@openajang/core/adapters'; import { resolveOpenAjang } from '@openajang/resolver'; import { createNodeTransport as createResolverNodeTransport } from '@openajang/resolver/node'; import { createFetchTransport as createResolverFetchTransport } from '@openajang/resolver/fetch'; import { discoverAtomFeeds, fetchAtomFeed } from '@openajang/feeds'; import { parseAtomFeed, renderAtomFeed } from '@openajang/feeds/pure'; import { fetchAtomFeed as fetchAtomFeedNode, hydrateFeedEntries as hydrateNode, inspectUrl as inspectUrlNode, createNodeTransport } from '@openajang/feeds/node'; import { fetchAtomFeed as fetchAtomFeedFetch, hydrateFeedEntries as hydrateFetch, inspectUrl as inspectUrlFetch, createFetchTransport } from '@openajang/feeds/fetch'; if (validateSafe({}).valid || typeof toSchemaOrg !== 'function' || typeof resolveOpenAjang !== 'function' || typeof createResolverNodeTransport !== 'function' || typeof createResolverFetchTransport !== 'function' || typeof discoverAtomFeeds !== 'function' || typeof fetchAtomFeed !== 'function' || typeof parseAtomFeed !== 'function' || typeof renderAtomFeed !== 'function' || typeof fetchAtomFeedNode !== 'function' || typeof hydrateNode !== 'function' || typeof inspectUrlNode !== 'function' || typeof createNodeTransport !== 'function' || typeof fetchAtomFeedFetch !== 'function' || typeof hydrateFetch !== 'function' || typeof inspectUrlFetch !== 'function' || typeof createFetchTransport !== 'function') process.exit(1);"
+      - name: Publish core, resolver, then feeds
         run: node scripts/release.mjs publish
