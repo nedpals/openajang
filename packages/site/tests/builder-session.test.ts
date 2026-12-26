@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { eventId } from '@openajang/core';
 import {
@@ -62,16 +62,17 @@ function buildValidState(options: { site?: string; id?: string } = {}) {
   return state;
 }
 
-test('BUILDER_FIELD_NAMES matches every form field in builder.astro', () => {
-  const astro = readFileSync('packages/site/src/pages/builder.astro', 'utf8');
+test('BUILDER_FIELD_NAMES matches every form field in the EventBuilder island', () => {
+  const dir = 'packages/site/src/components/tools/builder';
+  const uiOnlyFields = new Set(['publishing_mode_choice']);
   const found = new Set<string>();
-  for (const match of astro.matchAll(/<(?:input|textarea|select)\b[^>]*\bname="([^"]+)"/g)) {
-    found.add(match[1]);
-  }
-  // Astro template loop in builder.astro creates opens_at and closes_at dynamically.
-  if (astro.includes('registration.${boundary}_at')) {
-    found.add('registration.opens_at');
-    found.add('registration.closes_at');
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.tsx'))) {
+    const source = readFileSync(`${dir}/${file}`, 'utf8');
+    for (const match of source.matchAll(/\b(?:name|hiddenName)="([^"]+)"/g)) {
+      if (!uiOnlyFields.has(match[1])) {
+        found.add(match[1]);
+      }
+    }
   }
   assert.deepEqual([...found].sort(), [...BUILDER_FIELD_NAMES].sort());
 });
