@@ -1,6 +1,6 @@
 # Conformance corpus
 
-The JSON files in `tests/conformance/` define shared test cases that both the TypeScript packages (`@openajang/core` and `@openajang/resolver`) and the Python package (`openajang`) run against.
+The JSON files in `tests/conformance/` define shared test cases that the TypeScript packages (`@openajang/core`, `@openajang/resolver`, and `@openajang/feeds`) and the Python package (`openajang`) run against.
 
 ## Suite files
 
@@ -11,6 +11,7 @@ The JSON files in `tests/conformance/` define shared test cases that both the Ty
 - `revisions.json` tests `compareEventRevisions` / `compare_event_revisions`. Each entry in `cases` pairs `previous` and `next` documents with the expected `sameId`, `changed`, `impact`, `changedFields`, and `staleUpdatedAt` values.
 - `adapters.json` covers `toSchemaOrg` / `to_schema_org`, `toJSCalendar` / `to_jscalendar`, `toICalendar` / `to_icalendar`, and the checked-in `exampleIcsFixtures`. It holds a `baseline` document and per-adapter arrays asserting output values, absent paths, line prefixes, decline behavior, and diagnostic text.
 - `discovery.json` covers offline URL normalization and HTML5 `<head>` link discovery (`normalizeDiscoveryUrl` / `normalize_discovery_url` and `discoverOpenAjangUrl` / `discover_openajang_url`). Its `normalizeUrl` and `discover` arrays verify accepted URLs, normalization, rejection of credentials and invalid schemes, error-message redaction (`forbidInError`), `<base>` and `<template>` handling, and ambiguity errors.
+- `feeds.json` covers Atom 1.0 feed parsing and deterministic rendering (`parseAtomFeed` and `renderAtomFeed`). Its `parseError`, `parse`, and `render` sections verify fail-closed XML security errors, scoped `xml:base`, strict `application/vnd.openajang+json` link matching, duplicate and ambiguous link/ID handling, all `EntryIdStatus` outcomes, `requireHttps` and `allowPrivateIps`, `maxEntries` truncation, `inferredRole`, sorting, monotonic `updatedAt`, XML escaping/control-char stripping, and round-trip parseability. It is run by `packages/feeds/tests/conformance.test.ts` and ready for future Python/Go implementations.
 
 Extension profiles also keep conformance fixtures at `extensions/*/fixtures.json`, which are checked alongside the core suite.
 
@@ -21,6 +22,7 @@ TypeScript:
 - `packages/core/tests/conformance.test.ts` runs `cases.json`, `diagnostics.json`, `consumer-validation.json`, `policy.json`, `revisions.json`, and `adapters.json`.
 - `packages/core/tests/extension-profiles.test.ts` runs `extensions/*/fixtures.json`.
 - `packages/resolver/tests/conformance.test.ts` runs `discovery.json`.
+- `packages/feeds/tests/conformance.test.ts` runs `feeds.json`.
 
 Run from the repository root:
 
