@@ -17,7 +17,9 @@
     "test:browser": "node scripts/browser-smoke.mjs",
     "generate:ics": "pnpm run build && node scripts/generate-ics.mjs",
     "site:dev": "pnpm --filter @openajang/site run dev",
-    "site:build": "pnpm --filter @openajang/site run build"
+    "site:build": "pnpm --filter @openajang/site run build",
+    "test:ui": "pnpm --filter @openajang/site run test:ui",
+    "test:site-e2e": "node scripts/site-e2e.mjs"
   },
   "devDependencies": {
     "@types/node": "24.0.7",
