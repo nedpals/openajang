@@ -191,7 +191,7 @@ Feeds are bounded. An entry can drop out of a feed before the event is cancelled
 
 </aside>
 
-Following and running directory feeds is covered in [Directory feeds](/docs/directory-feeds/).
+Following and running directory feeds, including feed withdrawal, replacement, and multi-feed retention, is covered in [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds).
 
 ## Rediscovery from the HTML Event URL
 

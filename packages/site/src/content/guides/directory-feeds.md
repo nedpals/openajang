@@ -131,6 +131,80 @@ RSS 2.0 is supported as an informative alternative. Use a stable `guid` with `is
 
 An organizer can publish its own feed, such as `/events.atom` on static hosting, with the same entry contract. Advertise it from pages you control with `<link rel="alternate" type="application/atom+xml" href="/events.atom" title="Events">`. An indexer polls it conditionally and validates each linked document. It still refreshes saved events at their source, because a bounded feed can drop entries. A cancellation is an entry update, and an unchanged rebuild must not advance `updated` ([§6 Publisher feeds](/feeds/#6-publisher-feeds)).
 
+## Subscription lifecycle: withdrawal, replacement, and multiple feeds
+
+An indexer or directory often subscribes to several independent feeds at once, including bridge-managed feeds for organizers who do not yet publish natively. Keep the lifecycle of a feed subscription separate from the lifecycle of the events it lists ([§7 Subscription lifecycle](/feeds/#7-subscription-lifecycle-informative)).
+
+### Five states to keep apart
+
+| Condition | What it means | What your app should do |
+| --- | --- | --- |
+| Feed-entry omission | The event is no longer inside the feed's current bounded window. | Keep any saved event and keep refreshing its Document URL directly. |
+| Whole-feed unavailability or withdrawal | The feed returns `404`, `410`, invalid XML, `5xx`, or times out, or an operator withdraws it. | Apply local retry, backoff, or feed-retirement policy. Keep source history and other feeds' associations intact. |
+| Explicit unsubscribe | An operator or user stops polling a feed. | Stop polling that feed and record the retirement. Do not treat existing saved events as cancelled. |
+| Event-document removal | The Document URL itself returns `410 Gone` (or `404` with no rediscovery replacement). | Apply your documented event-removal policy ([Store and refresh events](/docs/store-and-refresh-events/#removal-staleness-retry-and-manual-refresh)). |
+| Event cancellation | A valid `200 OK` event document sets `status: "cancelled"`. | Keep the listing reachable, show the Cancelled banner, and suppress registration and purchase actions. |
+
+An empty valid bounded feed is also not a deletion or cancellation signal. A publisher may simply have no recent updates inside its retention window.
+
+### Multiple feeds and retiring a subscription
+
+When two subscribed feeds discover the same event through the same established Document URL, store one saved event keyed by its effective Event ID and keep both feed associations in separate feed-provenance records. Membership in a second feed should never create a duplicate saved event.
+
+If Feed A is unsubscribed, administratively withdrawn, or becomes permanently unavailable while Feed B still discovers the event, mark or retire Feed A's subscription under your local policy and keep both Feed A's historical record and Feed B's active association. Do not delete unrelated sources or infer event cancellation.
+
+When Feed A was the last discovery association for an event, separate three decisions:
+
+- Whether an unsaved directory listing stays in your public browse index is local directory display policy.
+- A user's saved event remains stored and keeps refreshing its followed Document URL directly whenever that URL is still reachable.
+- Only a validated `status: "cancelled"` document from an established source establishes organizer cancellation.
+
+### Feed failures: `404`, `410`, invalid XML, and `5xx`
+
+Distinguish transient failures, unavailability, and explicit feed retirement when polling a feed URL:
+
+| Feed response | Interpretation | Local handling |
+| --- | --- | --- |
+| `5xx`, network error, or timeout | Transient upstream or transport failure. | Keep the subscription active, retry with backoff, and keep existing saved events and other feed associations untouched. |
+| Invalid XML or parse failure | Broken feed output at the feed endpoint. | Record the parse error, retry with backoff, and leave previously discovered event documents intact. |
+| `404 Not Found` | Feed is currently unavailable or moved without a redirect. | Record unavailability, retry on a slower schedule, and retire the subscription after your documented threshold. |
+| `410 Gone` | Explicit signal that this feed endpoint was retired. | Stop polling and retire the subscription under local policy. Continue direct refresh for saved events. |
+| Empty valid Atom feed | No entries currently in the bounded window. | Succeed normally; do not delete listings or cancel saved events. |
+
+### Permanent redirects versus replacement feeds
+
+A `301` or `308` redirect on a feed URL moves that feed to a new address. A replacement feed, such as an organizer launching a native `/events.atom` to replace a third-party bridge feed, is a different publisher relationship.
+
+- Scope conditional HTTP validators (`ETag` and `Last-Modified`) strictly to the feed URL that returned them. Do not forward old validators across redirects or reuse them on a replacement feed URL.
+- Neither a feed-level redirect nor a copied Atom feed `id` grants blanket authority to switch the followed Document URL of every linked event. Each event document still goes through [event-level continuity checks](/docs/store-and-refresh-events/#source-continuity-and-conflicts) ([spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh)).
+- If an unverified replacement feed copies an old feed `id` or copies event IDs without established continuity, do not transfer trust from the old subscription. Hold the competing feed or document claims as unverified candidates or conflicts until a documented verification decision.
+
+### Safe bridge-to-native handoff
+
+When an organizer moves from a bridge-managed feed to native OpenAjang publishing, migrate in stages instead of swapping subscriptions blindly:
+
+1. Verify the new native feed relationship (for example, via autodiscovery on the organizer's HTML site or your directory's review process).
+2. Subscribe to the native feed and validate its entries while keeping the bridge subscription recorded during the overlap window.
+3. Reconcile each event document under existing continuity rules. Where the native document keeps the same Event ID and confirms continuity (such as a redirect or updated HTML discovery link on the canonical Event URL), switch the followed Document URL and record the migration history. Where the native listing uses a different Event ID, keep both records distinct rather than silently merging them ([spec §5.1](/spec/#51-identity)).
+4. Retire the old bridge subscription once the handoff is complete, while keeping its provenance history on record.
+
+### Worked example: two feeds, a handoff, and a copycat
+
+Suppose an indexer tracks **Community Build Night** (`id: "https://community.example.org/events/build-night-2026"`). Keeping four records separate avoids overwriting the wrong source:
+
+| Record | Initial state (bridge + regional directory) | After verified native handoff | If an unverified copycat feed appears |
+| --- | --- | --- | --- |
+| Feed subscriptions | Bridge feed `https://bridge.example.net/community/events.atom` (`active`) and regional directory `https://dir.example.net/events.atom` (`active`). | Native feed `https://community.example.org/events.atom` (`active`), regional directory (`active`), bridge feed (`retired`). | Copycat feed `https://mirror.example.org/events.atom` reuses the old feed `id` (`quarantined / unverified`). |
+| Event ID | `https://community.example.org/events/build-night-2026` | Unchanged. | Same Event ID claimed by copycat entry. |
+| Followed document binding | `https://bridge.example.net/docs/build-night-2026.openajang.json` | Switched to `https://community.example.org/events/build-night-2026.openajang.json` after HTML discovery on the canonical Event URL confirmed the native document. | Remains bound to `https://community.example.org/events/build-night-2026.openajang.json`. Copycat document URL is not adopted. |
+| Source and verification history | Bridge document (`unverified` against organizer host); discovered via bridge and regional directory feeds. | `source-linked` via canonical HTML page; bridge history retained; bridge feed retirement recorded separately from event status. | Conflict logged with copycat feed URL and altered document URL; no silent overwrite of registration or ticket links. |
+
+Reproducible decision-table fixtures for these multi-feed, failure, handoff, and copycat cases live in `tests/fixtures/feeds/`.
+
+### Consumer policy boundary
+
+OpenAjang sets the safety invariants above; operational policy stays with your application. Feed retention windows, retry intervals, when to stop polling a `404` feed, whether unsaved listings drop from browse pages after an unsubscribe, and how review queues resolve conflicts all stay implementation-specific. A bounded discovery feed cannot prove complete directory inventory, event deletion, event cancellation, or organizer authority.
+
 ## Before you ship
 
 Verify these behaviors before publishing a directory or publisher feed:
