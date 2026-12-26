@@ -112,6 +112,11 @@ async function assertModeControlActive(locator, modeLabel) {
   assert(isActive, `Mode control "${modeLabel}" did not become active after click`);
 }
 
+async function checkSingleH1(page, label) {
+  const count = await page.locator('h1').count();
+  assert(count === 1, `Expected exactly 1 <h1> on ${label}, found ${count}`);
+}
+
 await assertDistBuilt();
 
 const { unzipSync } = requireFromSite('fflate');
@@ -177,6 +182,7 @@ try {
   await page.getByRole('button', { name: /load bundled example/i }).click();
   const demoResult = page.locator('#event-result');
   await demoResult.getByText(/PyCon/).first().waitFor({ state: 'visible', timeout: 10000 });
+  await checkSingleH1(page, '/ (with bundled example loaded)');
 
   const inspectLink = demoResult.getByRole('link', { name: /inspect in validator/i });
   const inspectHref = await inspectLink.getAttribute('href');
@@ -219,7 +225,7 @@ try {
     .first()
     .waitFor({ state: 'visible', timeout: 15000 });
 
-  // 3. Validate & Inspect tabs, modes, and Builder handoff
+  // 3. Validate & Inspect tabs, modes, consumer preview simulator, diagnostics locate, and Builder handoff
   for (const tabName of ['Diagnostics', 'Consumer preview', 'Conversions']) {
     const tab = page.getByRole('tab', { name: new RegExp(tabName, 'i') });
     await tab.click();
@@ -228,6 +234,32 @@ try {
       `Validator tab "${tabName}" did not become selected`,
     );
   }
+  await checkSingleH1(page, '/validator/ (with example loaded)');
+
+  // Consumer preview freshness + custom clock simulator
+  await page.getByRole('tab', { name: /consumer preview/i }).click();
+  await checkSingleH1(page, '/validator/ (Consumer preview tab)');
+  const policyRegion = page.getByRole('region', { name: /display policy readout/i });
+  const customClockRadio = page.getByRole('radio', { name: /^custom$/i });
+  await customClockRadio.click();
+  assert(await customClockRadio.isChecked(), 'Simulated clock radio "Custom" did not become checked');
+  const clockInput = page.getByLabel(/custom date and time/i);
+  await clockInput.waitFor({ state: 'visible' });
+  await clockInput.fill('2026-09-01T10:00');
+  await policyRegion.getByText('upcoming', { exact: true }).waitFor({ state: 'visible' });
+  const staleRadio = page.getByRole('radio', { name: /^stale$/i });
+  await staleRadio.click();
+  assert(await staleRadio.isChecked(), 'Freshness radio "Stale" did not become checked');
+  await page.getByRole('region', { name: /rendered event preview/i }).getByText(/stale/i).waitFor({ state: 'visible' });
+  const allowActiveText = await policyRegion
+    .locator('div', { has: page.locator('dt', { hasText: 'allowActivePrompts' }) })
+    .locator('dd')
+    .textContent();
+  assert(allowActiveText?.trim() === 'false', `Expected allowActivePrompts to be "false" when stale, got ${JSON.stringify(allowActiveText)}`);
+  await clockInput.fill('2027-03-10T10:00');
+  await policyRegion.getByText('ended', { exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('radio', { name: /^fresh$/i }).click();
+  await page.getByRole('radio', { name: /^now$/i }).click();
 
   const resilientControl = page
     .getByRole('button', { name: /resilient\s*\(consumer\)/i })
@@ -262,9 +294,78 @@ try {
     { timeout: 15000 },
   );
 
-  // 4. Event Builder: required fields, preview, autosave reload, JSON + ZIP downloads
+  // 3b. Validator Diagnostics click-to-locate
+  await page.goto(`${baseUrl}/validator/`);
+  const invalidJson = JSON.stringify(
+    {
+      openajang: '0.1',
+      type: 'event',
+      url: 'https://example.org/events/locate-test',
+      title: 'Locate Test',
+      status: 'scheduled',
+      starts_at: '2027-06-15',
+      organizer: { name: 'Test Org' },
+      location: { type: 'physical', physical: { name: 'Hall' } },
+      tickets: [{ id: 't1', name: 'General', price: { amount: '10.00', currency: 'usd' } }],
+      updated_at: '2027-01-01T00:00:00Z',
+    },
+    null,
+    2,
+  );
+  const validatorTextarea = page.getByLabel('Event JSON');
+  await validatorTextarea.fill(invalidJson);
+  await page.getByRole('button', { name: /^validate$/i }).click();
+  const locateBtn = page.getByRole('button', { name: /\/tickets\/0\/price\/currency/ });
+  await locateBtn.waitFor({ state: 'visible', timeout: 10000 });
+  await locateBtn.click();
+  const selectedText = await validatorTextarea.evaluate((el) =>
+    el instanceof HTMLTextAreaElement ? el.value.slice(el.selectionStart, el.selectionEnd) : '',
+  );
+  assert(selectedText === '"usd"', `Expected click-to-locate selection '"usd"', got ${JSON.stringify(selectedText)}`);
+
+  // 3c. Examples -> Builder deep link (?example=)
+  await page.goto(`${baseUrl}/examples/`);
+  const firstBuilderLink = page.getByRole('link', { name: /open in builder/i }).first();
+  const builderDeepLinkHref = await firstBuilderLink.getAttribute('href');
+  assert(
+    builderDeepLinkHref && builderDeepLinkHref.startsWith('/builder/?example='),
+    `Expected example link to start with /builder/?example=, got ${builderDeepLinkHref}`,
+  );
+  const builderExampleFile = new URL(builderDeepLinkHref, baseUrl).searchParams.get('example');
+  const expectedBuilderExampleTitle = JSON.parse(
+    await readFile(path.join(repo, 'examples', builderExampleFile), 'utf8'),
+  ).title;
+  await Promise.all([
+    page.waitForURL((url) => url.pathname === '/builder/' && url.searchParams.has('example')),
+    firstBuilderLink.click(),
+  ]);
+  const deepLinkedTitleInput = page.getByLabel(/event title/i);
+  await deepLinkedTitleInput.waitFor({ state: 'visible', timeout: 15000 });
+  const deepLinkedHandle = await deepLinkedTitleInput.elementHandle();
+  await page.waitForFunction(
+    ([el, expected]) => el instanceof HTMLInputElement && el.value === expected,
+    [deepLinkedHandle, expectedBuilderExampleTitle],
+    { timeout: 15000 },
+  );
+
+  // 4. Event Builder: required fields, publishing mode, preview/JSON tabs, undo banner, autosave reload, JSON + ZIP downloads
   await page.evaluate(() => localStorage.clear());
+  let sawConfirmDialog = false;
+  page.on('dialog', async (dialog) => {
+    sawConfirmDialog = true;
+    await dialog.dismiss();
+  });
   await page.goto(`${baseUrl}/builder/`);
+  await checkSingleH1(page, '/builder/ (fresh)');
+
+  // Publishing mode toggle: zip-kit <-> existing-page
+  const zipModeRadio = page.getByRole('radio', { name: /ready-made event webpage/i });
+  await zipModeRadio.click();
+  assert(await zipModeRadio.isChecked(), 'Publishing mode zip-kit radio did not become checked');
+  await page.getByLabel(/site base url/i).waitFor({ state: 'visible' });
+  const existingModeRadio = page.getByRole('radio', { name: /already have an event webpage/i });
+  await existingModeRadio.click();
+  assert(await existingModeRadio.isChecked(), 'Publishing mode existing-page radio did not become checked');
 
   const testTitle = 'Local E2E Test Meetup';
   await page.getByLabel(/event title/i).fill(testTitle);
@@ -278,6 +379,23 @@ try {
     .getByText(testTitle)
     .first()
     .waitFor({ state: 'visible', timeout: 10000 });
+  await checkSingleH1(page, '/builder/ (with live Event preview)');
+
+  // JSON tab check
+  await page.getByRole('tab', { name: /^json$/i }).click();
+  const generatedJsonVal = await page.getByLabel(/generated event json/i).inputValue();
+  assert(JSON.parse(generatedJsonVal).title === testTitle, 'JSON tab did not reflect current event title');
+  await page.getByRole('tab', { name: /event preview/i }).click();
+
+  // Undo banner check (zero window.confirm)
+  await page.locator('details.eb-panel summary', { hasText: 'Tickets' }).click();
+  await page.getByRole('button', { name: /add ticket/i }).click();
+  await page.getByLabel(/ticket name/i).fill('E2E Pass');
+  await page.getByRole('button', { name: /remove ticket/i }).click();
+  await page.getByText(/removed ticket "e2e pass"/i).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: /^undo$/i }).click();
+  assert((await page.getByLabel(/ticket name/i).inputValue()) === 'E2E Pass', 'Undo did not restore removed ticket');
+  assert(!sawConfirmDialog, 'Builder triggered unexpected browser confirm/alert dialog');
 
   await page.reload();
   const restoredTitleInput = page.getByLabel(/event title/i);
@@ -344,6 +462,7 @@ try {
       for (const route of routes) {
         await page.goto(`${baseUrl}${route}`);
         await page.waitForLoadState('networkidle');
+        await checkSingleH1(page, `${route} (${viewport.name} ${viewport.width}px, ${colorScheme})`);
         await checkNoHorizontalOverflow(page, `${route} (${viewport.name} ${viewport.width}px, ${colorScheme})`);
       }
     }
