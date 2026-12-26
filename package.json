@@ -15,6 +15,8 @@
     "test:deno": "deno run --allow-read scripts/runtime-smoke.mjs",
     "test:worker": "node scripts/worker-smoke.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
+    "test:interop": "pnpm run build && node tests/interop/runner/run.mjs --adapters ts,python,go",
+    "test:interop:live": "pnpm run build && node scripts/interop-live-check.mjs",
     "generate:ics": "pnpm run build && node scripts/generate-ics.mjs",
     "site:dev": "pnpm --filter @openajang/site run dev",
     "site:build": "pnpm --filter @openajang/site run build",
