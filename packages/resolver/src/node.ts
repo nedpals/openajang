@@ -1,13 +1,18 @@
 import { createNodeTransport } from './transport-node.js';
 import {
   resolveOpenAjang as resolvePortable,
-  refreshOpenAjang as refreshPortable
+  refreshOpenAjang as refreshPortable,
+  fetchSafeResource as fetchSafeResourcePortable,
+  extractValidators,
+  mergeValidators
 } from './resolver.js';
 import type {
   RefreshOptions,
   RefreshOutcome,
   ResolverOptions,
-  ResolvedEvent
+  ResolvedEvent,
+  SafeFetchOptions,
+  SafeFetchResult
 } from './types.js';
 
 export type {
@@ -16,6 +21,8 @@ export type {
   ResolvedEvent,
   RetrievalProvenance,
   HttpValidators,
+  SafeFetchOptions,
+  SafeFetchResult,
   RefreshOptions,
   RefreshProvenance,
   RefreshFailureReason,
@@ -34,8 +41,13 @@ export {
 
 export {
   discoverOpenAjangUrl,
+  extractHtmlHeadLinks,
   normalizeDiscoveryUrl
 } from './discovery.js';
+export type { HtmlHeadLink } from './discovery.js';
+
+export { extractValidators, mergeValidators };
+export { assertSafeUrl } from './security.js';
 
 export { createNodeTransport } from './transport-node.js';
 export type { NodeTransportOptions } from './transport-node.js';
@@ -61,6 +73,16 @@ export function refreshOpenAjang(
   options: RefreshOptions = {}
 ): Promise<RefreshOutcome> {
   return refreshPortable(documentUrlString, {
+    ...options,
+    transport: options.transport ?? createNodeTransport({ dnsLookup: options.dnsLookup })
+  });
+}
+
+export function fetchSafeResource(
+  urlString: string,
+  options: SafeFetchOptions = {}
+): Promise<SafeFetchResult> {
+  return fetchSafeResourcePortable(urlString, {
     ...options,
     transport: options.transport ?? createNodeTransport({ dnsLookup: options.dnsLookup })
   });

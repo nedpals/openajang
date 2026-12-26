@@ -120,6 +120,92 @@ function resolveDiscoveryReference(href: string, finalHtmlUrl: string): string {
   return resolved;
 }
 
+export interface HtmlHeadLink {
+  readonly rel: readonly string[];
+  readonly href: string;
+  readonly type?: string;
+  readonly title?: string;
+  readonly hreflang?: string;
+}
+
+function readLinkAttributes(element: Parse5Element): Map<string, string> {
+  const attributes = new Map<string, string>();
+  for (const attr of defaultTreeAdapter.getAttrList(element)) {
+    attributes.set(attr.name.toLowerCase(), attr.value);
+  }
+  return attributes;
+}
+
+function parseHtmlHead(html: string, finalHtmlUrl: string, maxHtmlBytes: number): Parse5Element | null {
+  if (typeof maxHtmlBytes !== 'number' || Number.isNaN(maxHtmlBytes) || maxHtmlBytes < 0) {
+    throw new ResolverDiscoveryError('maxHtmlBytes must be a non-negative number');
+  }
+
+  const byteLen = utf8ByteLength(html);
+  if (byteLen > maxHtmlBytes) {
+    throw new ResolverDiscoveryError(
+      `HTML discovery input (${byteLen} bytes) exceeds limit (${maxHtmlBytes} bytes)`
+    );
+  }
+
+  const finalUrlIssue = inspectRawHttpUrl(finalHtmlUrl);
+  if (finalUrlIssue) discoveryUrlError(finalHtmlUrl, finalUrlIssue);
+
+  const document = parse(html);
+  return findHtmlHead(document);
+}
+
+/**
+ * Extracts and normalizes `<link>` elements from the HTML `<head>` using the
+ * same parse5 head semantics and URL validation rules as OpenAjang discovery:
+ * - Ignores `<base>` elements and resolves against `finalHtmlUrl`
+ * - Ignores inert `<template>` content and non-HTML namespaces
+ * - Enforces `maxHtmlBytes` and validates `finalHtmlUrl`
+ * - Skips individual links whose `href` fails `ResolverDiscoveryError`
+ */
+export function extractHtmlHeadLinks(
+  html: string,
+  finalHtmlUrl: string,
+  maxHtmlBytes = 1048576
+): HtmlHeadLink[] {
+  const head = parseHtmlHead(html, finalHtmlUrl, maxHtmlBytes);
+  if (!head) return [];
+
+  const links: HtmlHeadLink[] = [];
+  for (const child of defaultTreeAdapter.getChildNodes(head)) {
+    if (!defaultTreeAdapter.isElementNode(child)) continue;
+    if (defaultTreeAdapter.getNamespaceURI(child) !== HTML_NAMESPACE) continue;
+    if (defaultTreeAdapter.getTagName(child).toLowerCase() !== 'link') continue;
+
+    const attributes = readLinkAttributes(child);
+    const rawHref = attributes.get('href');
+    if (!rawHref) continue;
+
+    let href: string;
+    try {
+      href = normalizeDiscoveryUrl(resolveDiscoveryReference(rawHref, finalHtmlUrl));
+    } catch (error) {
+      if (error instanceof ResolverDiscoveryError) continue;
+      throw error;
+    }
+
+    const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const type = (attributes.get('type') ?? '').split(';')[0].trim().toLowerCase();
+    const title = (attributes.get('title') ?? '').trim();
+    const hreflang = (attributes.get('hreflang') ?? '').trim();
+
+    links.push({
+      rel,
+      href,
+      ...(type ? { type } : {}),
+      ...(title ? { title } : {}),
+      ...(hreflang ? { hreflang } : {})
+    });
+  }
+
+  return links;
+}
+
 /**
  * Discovers the OpenAjang document URL from HTML contents per SPEC section 8.2:
  * - Standards-compliant HTML5 parsing via parse5
@@ -141,18 +227,7 @@ export function discoverOpenAjangUrl(
 }
 
 export function discoverLinks(html: string, finalHtmlUrl: string, maxHtmlBytes = 1048576): { documentUrl: string | null; canonicalUrl: string | null } {
-  const byteLen = utf8ByteLength(html);
-  if (byteLen > maxHtmlBytes) {
-    throw new ResolverDiscoveryError(
-      `HTML discovery input (${byteLen} bytes) exceeds limit (${maxHtmlBytes} bytes)`
-    );
-  }
-
-  const finalUrlIssue = inspectRawHttpUrl(finalHtmlUrl);
-  if (finalUrlIssue) discoveryUrlError(finalHtmlUrl, finalUrlIssue);
-
-  const document = parse(html);
-  const head = findHtmlHead(document);
+  const head = parseHtmlHead(html, finalHtmlUrl, maxHtmlBytes);
   const candidates = new Set<string>();
   const canonicals = new Set<string>();
 
@@ -162,10 +237,7 @@ export function discoverLinks(html: string, finalHtmlUrl: string, maxHtmlBytes =
       if (defaultTreeAdapter.getNamespaceURI(child) !== HTML_NAMESPACE) continue;
       if (defaultTreeAdapter.getTagName(child).toLowerCase() !== 'link') continue;
 
-      const attributes = new Map<string, string>();
-      for (const attr of defaultTreeAdapter.getAttrList(child)) {
-        attributes.set(attr.name.toLowerCase(), attr.value);
-      }
+      const attributes = readLinkAttributes(child);
       const href = attributes.get('href');
       if (!href) continue;
 
