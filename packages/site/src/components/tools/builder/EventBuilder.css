@@ -181,15 +181,15 @@
 }
 
 .eb-banner-info {
-  border-left: 3px solid var(--accent);
+  border-color: var(--accent);
 }
 
 .eb-banner-good {
-  border-left: 3px solid var(--good);
+  border-color: var(--good);
 }
 
 .eb-banner-warn {
-  border-left: 3px solid var(--bad);
+  border-color: var(--bad);
 }
 
 .eb-inline-confirm {
@@ -726,13 +726,13 @@
   overflow-y: auto;
 }
 
-.eb-preview-card h1 {
+.eb-preview-card h3 {
   font-size: 1.25rem;
   margin: 0 0 0.5rem;
   color: var(--heading);
 }
 
-.eb-preview-card h2 {
+.eb-preview-card h4 {
   font-size: 1rem;
   margin: 0.9rem 0 0.4rem;
   color: var(--heading);

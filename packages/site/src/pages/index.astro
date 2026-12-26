@@ -420,7 +420,7 @@ import Icon from '../components/Icon.astro';
   .fetch-row { display: flex; gap: .5rem; }
   .fetch-row input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
   .demo-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .65rem; }
-  .demo-actions button { background: linear-gradient(var(--control-top), var(--control-bottom)); color: var(--fg); border-color: var(--line); font-size: .85rem; }
+  .demo-actions button { background: var(--bg); color: var(--fg); border-color: var(--line); font-size: .85rem; }
   .demo-actions button:hover { background: var(--code); border-color: var(--muted); }
   .hint { color: var(--muted); font-size: .85rem; margin: 1rem 0 .75rem; }
   #event-result { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: .75rem; overflow-wrap: anywhere; }
@@ -464,9 +464,9 @@ import Icon from '../components/Icon.astro';
   .feedback h2 { color: #fff; }
   .feedback a { color: #ffae8f; }
   .feedback p { max-width: 50ch; margin-bottom: 0; }
-  .feedback .feedback-action { color: #2b2a47; background: linear-gradient(#fff, #eeeaf0); border-color: #fff; font-weight: 500; justify-self: start; }
-  .feedback .feedback-action:hover { background: #eeeaf0; }
-  .feedback .feedback-action:active { background: #dddce8; }
+  .feedback .feedback-action { color: #2b2a47; background: #fff; border-color: #fff; font-weight: 500; justify-self: start; }
+  .feedback .feedback-action:hover { background: #eeeaf0; border-color: #eeeaf0; }
+  .feedback .feedback-action:active { background: #dddce8; border-color: #dddce8; }
   li { margin-bottom: .5rem; }
   @media (max-width: 780px) {
     .feedback-main { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
