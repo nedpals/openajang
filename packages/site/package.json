@@ -17,7 +17,6 @@
     "@lucide/astro": "^1.63.0",
     "@openajang/core": "workspace:*",
     "astro": "^7.5.3",
-    "buffer": "^6.0.3",
     "fflate": "^0.8.3",
     "mermaid": "^12.2.0"
   },

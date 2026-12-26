@@ -3,7 +3,6 @@ import { decodeDraft, encodeDraft, DRAFT_LIMIT } from './draft';
 import { normalizeDiagnostics } from './diagnostics';
 import { schemaOrgForPage } from './schema-org';
 import { resolveTemporal, type TemporalControl } from './temporal';
-import { Buffer } from 'buffer';
 import { eventFilename, normalizeFilename } from './filename';
 import {
   chosenPublisherFilename,
@@ -21,7 +20,6 @@ import {
 } from '@openajang/core';
 import { strToU8, zipSync } from 'fflate';
 
-globalThis.Buffer = Buffer;
 const banner = document.querySelector<HTMLElement>('.test-banner');
 if (banner) new ResizeObserver(() => document.documentElement.style.setProperty('--builder-banner-height', `${banner.offsetHeight}px`)).observe(banner);
 type RecordObject = Record<string, any>;

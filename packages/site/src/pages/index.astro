@@ -112,8 +112,6 @@ import Icon from '../components/Icon.astro';
   </div>
 </Base>
 <script>
-  import { Buffer } from 'buffer';
-  globalThis.Buffer = Buffer;
   import { parseJsonStrict, validateSafe } from '@openajang/core';
   const form = document.querySelector('#fetch-form') as HTMLFormElement;
   const input = document.querySelector('#event-url') as HTMLInputElement;

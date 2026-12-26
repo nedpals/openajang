@@ -1,5 +1,4 @@
 import { normalizeDiagnostics } from './diagnostics';
-import { Buffer } from 'buffer';
 import {
   eventId,
   OpenAjangValidationError,
@@ -7,8 +6,6 @@ import {
   validateSafe,
   type OpenAjangEvent,
 } from '@openajang/core';
-
-globalThis.Buffer = Buffer;
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_DIAGNOSTICS = 100;
