@@ -13,7 +13,7 @@ The example feeds in the repository, `examples/directory.atom` and `examples/dir
 
 ## Following a feed
 
-A feed entry points at a publisher-hosted event document. Your app fetches the feed with ordinary HTTP, including conditional requests, and may show the entry summaries right away. An OpenAjang-aware app then resolves each entry's typed JSON link and validates the document it gets back ([§2 Refresh, identity, and source provenance](/feeds/#2-refresh-identity-and-source-provenance)).
+A feed entry points at a publisher-hosted event document. Your app fetches the feed with ordinary HTTP, including conditional requests, and may show the entry summaries right away. An OpenAjang-aware app then resolves each entry's typed JSON link and validates the document it gets back ([§2 Refresh, identity, and source provenance](/feeds/#2-refresh-identity-and-source-provenance)). TypeScript apps can use `fetchAtomFeed` and `hydrateFeedEntries` from `@openajang/feeds` to handle conditional polling, hardened XML parsing, and entry-ID verification ([SDKs and tools](/docs/sdks-and-tools/#openajangfeeds)).
 
 Apply the same network safety checks to links taken from a feed as you would to any other fetched URL. Relative links in a feed follow Atom and XML Base rules, which differ from the restricted HTML discovery rules in the core spec. Do not execute XML external entities or fetch external DTDs ([§1 Feed contract](/feeds/#1-feed-contract), [spec §10](/spec/#10-security-and-operational-requirements)). The resolver side of this is covered in [Resolve and import a URL](/docs/resolve-and-import-a-url/).
 
@@ -45,7 +45,7 @@ When a directory or converter publishes the document because the organizer does 
 
 ## Running a feed
 
-A directory claiming this profile must follow RFC 4287 and [FEEDS.md](/feeds/), offering Atom for interoperable subscriptions (RSS or another interface may be offered alongside it). No new XML vocabulary or JSON wrapper is introduced.
+A directory claiming this profile must follow RFC 4287 and [FEEDS.md](/feeds/), offering Atom for interoperable subscriptions (RSS or another interface may be offered alongside it). No new XML vocabulary or JSON wrapper is introduced. In TypeScript, `selectFeedEntries` and `renderAtomFeed` from `@openajang/feeds/pure` produce deterministic UTF-8 Atom 1.0 feeds ([SDKs and tools](/docs/sdks-and-tools/#openajangfeeds)).
 
 ### The feed itself
 

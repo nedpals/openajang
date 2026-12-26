@@ -16,13 +16,13 @@ You do not need a specialized library to publish or read OpenAjang events. Any s
 
 ## TypeScript packages
 
-`@openajang/core` and `@openajang/resolver` are release candidates published for testing and feedback. Their APIs and validation behavior may change before `0.1.0`. Both packages run in Node.js 22 and newer, Deno, Bun, Cloudflare Workers, and browsers. Release candidates are published under the `next` tag.
+`@openajang/core`, `@openajang/resolver`, and `@openajang/feeds` are release candidates published for testing and feedback. Their APIs and validation behavior may change before `0.1.0`. All three packages run in Node.js 22 and newer, Deno, Bun, Cloudflare Workers, and browsers. Release candidates are published under the `next` tag.
 
 ```sh
-npm install @openajang/core@next @openajang/resolver@next
+npm install @openajang/core@next @openajang/resolver@next @openajang/feeds@next
 ```
 
-The two packages share a version number, and that number is separate from the schema version (see [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) for the release process).
+The three packages share a version number, and that number is separate from the schema version (see [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) for the release process).
 
 ### @openajang/core
 
@@ -126,6 +126,41 @@ const result = await refreshOpenAjang(saved.provenance.documentUrl, {
 - Browser clients need the remote host to allow cross-origin reads, and browsers cannot follow redirects with `redirect: 'manual'`. A redirect in a browser context returns an error, so use a server-side resolver for arbitrary URLs.
 - Additional security testing is planned for network retrieval. Treat `@openajang/resolver` as a starting point and test your own deployment's network isolation.
 
+### @openajang/feeds
+
+[`@openajang/feeds`](https://github.com/nedpals/openajang/tree/master/packages/feeds) implements Atom 1.0 feed production, hardened XML parsing, HTML feed autodiscovery, conditional polling, and entry hydration on top of `@openajang/core` and `@openajang/resolver`.
+
+Entry points:
+
+- `@openajang/feeds` uses the Node transport in Node and the portable Fetch transport elsewhere.
+- `@openajang/feeds/pure` exports only pure producer, parser, summary, and type APIs with zero imports from `@openajang/resolver` or `node:*`.
+- `@openajang/feeds/node` always uses the Node transport with DNS pinning and socket-destination checks.
+- `@openajang/feeds/fetch` always uses the portable Fetch transport.
+
+```ts
+import { fetchAtomFeed, hydrateFeedEntries } from '@openajang/feeds';
+
+const poll = await fetchAtomFeed('https://community.example.org/events.atom', {
+  validators: savedFeed.validators
+});
+
+if (poll.status === 'modified') {
+  const results = await hydrateFeedEntries(poll.feed);
+  // Each item resolves to outcome: 'resolved', 'id_mismatch', 'unusable', or 'error'.
+}
+```
+
+What the package provides:
+
+- `selectFeedEntries`, `renderAtomFeed`, and `formatEventSummary` validate, deduplicate, sort, cap, and render deterministic UTF-8 Atom 1.0 XML.
+- `parseAtomFeed` and `looksLikeAtomXml` parse Atom XML offline and reject `DOCTYPE`/`ENTITY` declarations, unknown entities, non-UTF-8 declarations, and excessive nesting or namespaces with `FeedParseError`.
+- `discoverAtomFeeds(html, baseUrl)` extracts deduplicated `application/atom+xml` alternate links from HTML5 `<head>` markup.
+- `fetchAtomFeed` polls with `If-None-Match` and `If-Modified-Since` and returns `{ status: 'modified', feed, validators, redirectChain }` or `{ status: 'not_modified', validators, redirectChain }`.
+- `hydrateFeedEntries` resolves usable entries with bounded concurrency and verifies `eventId(resolved.event) === entry.id` before returning `outcome: 'resolved'`.
+- `inspectUrl` classifies a URL in one safe fetch as `event`, `feed`, or `unsupported`.
+
+`@openajang/feeds` does not store subscriptions, enforce retention windows, or decide retirement and cross-source conflict policies. See [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds) for subscription lifecycle guidance.
+
 ## Browser validator
 
 The [validator](/validator/) takes pasted JSON, a local file or one of the example fixtures. It runs in your browser and does not upload the document. It accepts up to 1 MiB.
@@ -212,6 +247,7 @@ These limits apply to the SDK and to anyone checking documents with other tools:
 - TypeScript and Python share a conformance suite covering validation, diagnostics, consumer validation, policy, revisions, adapters, and offline discovery (`tests/conformance/`). IDNA UTS #46 host normalization remains a documented nonblocking 0.1 difference between Python and TypeScript; see [tests/conformance/README.md](https://github.com/nedpals/openajang/blob/master/tests/conformance/README.md#stable-01-url-limitations).
 - `openajang.discovery` in Python is offline only. For network fetching, use `@openajang/resolver` or a hardened HTTP client.
 - `@openajang/resolver` provides retrieval and conditional refresh helpers, not event storage or source-continuity decisions; it is not a storing consumer.
+- `@openajang/feeds` provides Atom feed production, hardened parsing, conditional polling, and entry hydration, not subscription storage or feed retirement policies.
 
 ## Next
 
