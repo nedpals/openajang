@@ -1,6 +1,6 @@
 {
   "name": "@openajang/feeds",
-  "version": "0.1.0-rc.6",
+  "version": "0.1.0-rc.7",
   "description": "OpenAjang Atom 1.0 feed producer, hardened parser, HTML feed autodiscovery, and conditional polling client",
   "type": "module",
   "main": "./dist/index.js",
