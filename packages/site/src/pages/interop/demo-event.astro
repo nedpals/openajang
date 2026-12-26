@@ -1,0 +1,186 @@
+---
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import Base from '../../layouts/Base.astro';
+
+const fixturePath = resolve(process.cwd(), 'static/interop/demo-event.openajang.json');
+const event = JSON.parse(readFileSync(fixturePath, 'utf8'));
+const address = event.location?.physical?.address;
+const addressLine = [
+  address?.street,
+  [address?.locality, address?.region, address?.postal_code].filter(Boolean).join(', '),
+  address?.country
+].filter(Boolean).join(', ');
+const freeTicket = event.tickets?.[0];
+---
+<Base
+  title={event.title}
+  description={event.summary}
+>
+  <link
+    slot="head"
+    rel="alternate"
+    type="application/vnd.openajang+json"
+    href="/interop/demo-event.openajang.json"
+  />
+
+  <article class="demo-event">
+    <p class="eyebrow">OpenAjang 0.1 Interoperability Fixture</p>
+    <h1>{event.title}</h1>
+    <p class="summary">{event.summary}</p>
+
+    <aside class="notice" aria-label="Synthetic fixture notice">
+      <h2>Synthetic test fixture</h2>
+      <p>
+        This page and its linked JSON document are synthetic test fixtures published by the
+        OpenAjang project for 0.1 interoperability testing. They do not represent a real event,
+        real venue, or third-party organizer.
+      </p>
+      <p>
+        Valid OpenAjang JSON combined with source-linked HTML <code>rel="alternate"</code>
+        discovery only establishes a link between this page and the JSON document. It does not
+        establish third-party organizer verification or endorsement.
+      </p>
+    </aside>
+
+    <section class="facts" aria-labelledby="event-details-heading">
+      <h2 id="event-details-heading">Event details</h2>
+      <dl>
+        <div>
+          <dt>Status</dt>
+          <dd>{event.status}</dd>
+        </div>
+        <div>
+          <dt>Starts</dt>
+          <dd><time datetime={event.starts_at}>{event.starts_at}</time> ({event.time_zone})</dd>
+        </div>
+        <div>
+          <dt>Ends</dt>
+          <dd><time datetime={event.ends_at}>{event.ends_at}</time> ({event.time_zone})</dd>
+        </div>
+        <div>
+          <dt>Organizer</dt>
+          <dd><a href={event.organizer.url}>{event.organizer.name}</a></dd>
+        </div>
+        <div>
+          <dt>Publisher</dt>
+          <dd><a href={event.publisher.url}>{event.publisher.name}</a></dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd>
+            <strong>{event.location.physical.name}</strong><br />
+            {addressLine}<br />
+            <span class="muted">{event.location.physical.instructions}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Canonical ID / URL</dt>
+          <dd><code>{event.id}</code></dd>
+        </div>
+        <div>
+          <dt>Updated</dt>
+          <dd><time datetime={event.updated_at}>{event.updated_at}</time></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="about-heading">
+      <h2 id="about-heading">About this fixture</h2>
+      <p>{event.description}</p>
+      <p class="tags">
+        {event.tags.map((tag: string) => <span class="tag">{tag}</span>)}
+      </p>
+    </section>
+
+    <section id="register" aria-labelledby="register-heading">
+      <h2 id="register-heading">Registration and tickets</h2>
+      <p>
+        Registration status: <strong>{event.registration.status}</strong> (required:{' '}
+        {event.registration.required ? 'yes' : 'no'}).
+      </p>
+      <p>{event.registration.instructions}</p>
+      {freeTicket && (
+        <div class="ticket">
+          <h3>{freeTicket.name}</h3>
+          <p>{freeTicket.description}</p>
+          <p>
+            Price: <strong>{freeTicket.price.amount} {freeTicket.price.currency}</strong> ·
+            Availability: <strong>{freeTicket.availability}</strong>
+          </p>
+        </div>
+      )}
+    </section>
+
+    <section aria-labelledby="machine-readable-heading">
+      <h2 id="machine-readable-heading">Machine-readable representation</h2>
+      <p>
+        This page advertises its OpenAjang 0.1 document in the HTML <code>&lt;head&gt;</code> using:
+      </p>
+      <pre><code>&lt;link rel="alternate" type="application/vnd.openajang+json" href="/interop/demo-event.openajang.json"&gt;</code></pre>
+      <p class="actions">
+        <a class="button" href="/interop/demo-event.openajang.json">View OpenAjang JSON</a>
+        <a class="button secondary" href="/validator/">Open validator</a>
+      </p>
+    </section>
+  </article>
+</Base>
+
+<style>
+  .demo-event { max-width: 72ch; }
+  .eyebrow {
+    margin: 0 0 .25rem;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .summary { font-size: 1.1rem; color: var(--muted); }
+  .notice {
+    margin: 1.5rem 0;
+    padding: 1rem 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: 4px;
+  }
+  .notice h2 { font-size: 1.05rem; margin-bottom: .4rem; }
+  .notice p:last-child { margin-bottom: 0; }
+  section { margin: 2rem 0; }
+  dl {
+    margin: 0;
+    border-top: 1px solid var(--line);
+  }
+  dl > div {
+    display: grid;
+    grid-template-columns: minmax(9rem, 12rem) 1fr;
+    gap: .5rem 1rem;
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dt { font-weight: 600; color: var(--heading); }
+  dd { margin: 0; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .tag {
+    display: inline-block;
+    padding: .15rem .55rem;
+    background: var(--code);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: .85rem;
+  }
+  .ticket {
+    padding: 1rem 1.25rem;
+    background: var(--demo);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .ticket h3 { margin: 0 0 .35rem; }
+  .ticket p:last-child { margin-bottom: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+  @media (max-width: 600px) {
+    dl > div { grid-template-columns: 1fr; gap: .15rem; }
+  }
+</style>

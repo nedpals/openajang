@@ -39,3 +39,27 @@ jobs:
           uv pip install --python /tmp/openajang-py-smoke/bin/python /tmp/openajang-py-dist/*.whl
           /tmp/openajang-py-smoke/bin/openajang validate examples/*.openajang.json
           /tmp/openajang-py-smoke/bin/python -c "import openajang; from openajang.adapters import to_schema_org, to_jscalendar, to_icalendar; from openajang.discovery import discover_openajang_url; assert not openajang.validate_safe({}).valid"
+
+  interop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@11.9.0
+      - run: pnpm install --frozen-lockfile
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv --project packages/python sync --frozen
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tests/interop/consumers/go/go.mod
+          cache-dependency-path: tests/interop/consumers/go/go.sum
+      - run: pnpm run build
+      - run: node --test tests/interop/consumers/ts/consumer.test.mjs
+      - run: uv --project packages/python run pytest tests/interop/consumers/python/test_consumer.py
+      - run: go test ./...
+        working-directory: tests/interop/consumers/go
+      - run: node tests/interop/runner/run.mjs --adapters ts,python,go

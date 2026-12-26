@@ -1,35 +1,36 @@
 # Validation and scenario report
 
-**Run date:** 22 December 2026.
+**Run date:** 26 December 2026.
 
-**Baseline:** `origin/master` at `cb699f8` plus URL host parity updates for issue `#43`.
+**Baseline:** `origin/master` at `8d381e3` plus end-to-end interoperability suite, static discoverable fixture, browser CORS checks, and DNS-rebinding tests for issue `#44`.
 
-**Result:** 473 Python pytest cases (with 319 subtests, via `uv --project packages/python run pytest`) and 530 TypeScript tests (`pnpm test`) passed locally. Both implementations agree on all 366 cases across the 7 files in the [shared conformance suite](tests/conformance/README.md) (`cases.json`: 172 cases including 25 raw JSON inputs and 147 property-change cases, `diagnostics.json`: 6, `consumer-validation.json`: 19, `policy.json`: 66, `revisions.json`: 6, `adapters.json`: 40 plus all 8 example iCalendar fixtures, and `discovery.json`: 57) as well as the extension profile fixtures under `extensions/*/fixtures.json`. All eight event fixtures pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
+**Result:** 487 Python pytest cases (including 10 Python interop consumer tests, via `uv --project packages/python run pytest`), 664 TypeScript tests (`pnpm test`), 6 clean-room Go test suites (`go test ./...`), and **38/38 multi-origin HTTP interoperability scenarios across all three independent consumer implementations (`ts`, `python`, clean-room `go`) with 0 discrepancies** passed locally. Both core SDK implementations agree on all shared conformance suites under [tests/conformance/](tests/conformance/README.md) as well as the extension profile fixtures under `extensions/*/fixtures.json`. All eight event fixtures plus the synthetic static site interop fixture pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
 
-## SDK and publisher checks
+## SDK, interoperability, and publisher checks
 
 | Check | Result |
 | --- | --- |
 | `pnpm run typecheck`, `pnpm run check:validator` | Passed |
-| `pnpm test` (root TypeScript suite) | 530 passed (`@openajang/core`: 389, `@openajang/resolver`: 101, `@openajang/site`: 40) |
-| `pnpm --filter @openajang/core test` | 389 passed |
-| `pnpm --filter @openajang/resolver test` | 101 passed |
+| `pnpm test` (root TypeScript suite) | 664 passed (`@openajang/core`, `@openajang/resolver` including `dns-rebinding.test.ts`, `@openajang/feeds`, `@openajang/site`) |
+| `pnpm run test:interop` (3-adapter multi-origin HTTP matrix) | **38/38 passed** across `ts`, `python`, and clean-room `go` (0 cross-adapter discrepancies) |
+| `node --test tests/interop/consumers/ts/consumer.test.mjs` | 4 passed |
 | `uv --project packages/python run python packages/python/scripts/sync_schema.py --check` | Passed |
-| `uv --project packages/python run pytest` | 473 passed, 319 subtests passed |
-| Python wheel build and isolated virtualenv smoke test (`openajang` `0.1.0rc5`) | Passed |
-| `pnpm run build:runtime` | Passed (CI) |
-| Runtime matrix (`worker`, `browser`, `bun`, `deno`) | Passed (CI run `50953199563`) |
-| Chromium same-origin credential isolation | Passed against a controlled HTTP endpoint |
-| Site typecheck, build, and documentation checks (`check:docs`) | Passed (23 pages built, 0 errors) |
+| `uv --project packages/python run pytest` | 487 passed (includes 10 Python interop consumer tests) |
+| `(cd tests/interop/consumers/go && go test ./...)` | Passed (6 suites, 30 validator subtests) |
+| `pnpm run build:runtime` | Passed |
+| `pnpm run test:browser` (Chromium smoke + cookie isolation + cross-origin CORS/discovery/redirect) | Passed (13 runtime checks, same-origin cookie isolation, cross-origin CORS allowed/blocked/opaque-redirect) |
+| Runtime matrix (`worker`, `browser`, `bun`, `deno`) | Verified via `.github/workflows/runtimes.yml` (`browser` re-verified locally) |
+| Site typecheck, build, and documentation checks (`check:docs`) | Passed (24 pages built, `check:docs` ok: 25 HTML pages, 14 guides, 7 JSON samples) |
+| `pnpm run test:interop:live` (live `https://openajang.nedpals.xyz`) | 2 passed (`schema`, `example-event` with `304`), 1 `pending-deploy` (`/interop/demo-event/` activates on merge) |
 | `node --test scripts/release.test.mjs` | 3 passed |
 
-Controlled HTTP tests exercise first imports, ETag and Last-Modified revalidation, `304`, changed and invalid `200` responses, `404`, `410`, server errors, and redirects. They check that representation validators stay with the original request URL and that provenance reports the actual fetched URL. Resolver tests also cover private destinations, DNS checks, TLS, timeouts, and response limits. Fetch adapters depend on runtime egress controls for protections equivalent to Node DNS pinning.
+Controlled multi-origin HTTP interoperability tests ([tests/interop/README.md](tests/interop/README.md)) exercise direct JSON and HTML discovery, ETag and Last-Modified conditional revalidation (`304`), unchanged rebuild suppression, same-ID venue updates, non-advancing `updated_at` warnings, lifecycle transitions (date-only, postponed, rescheduled, cancelled with stale registration URL, past), invalid `200` (including duplicate keys), `404` followed by HTML rediscovery (including page moves), intentional `410` (removal distinct from cancellation), `503`, slow-stream timeouts, optional Atom feed ingestion and entry disappearance, duplicate/mismatched HTML links, implicit `<head>` and inert `<template>`, cross-origin linked JSON, redirect conditional-header stripping, changed effective ID conflicts, and competing unverified same-ID origin quarantine. Adversarial resolver tests (`packages/resolver/tests/dns-rebinding.test.ts` plus Group 6 of the interop suite) cover loopback/private/link-local blocking, DNS pinning and rebinding rejection, connected-socket destination checks, hop-2 redirect-to-private-IP blocking, URL credential rejection, wire and gzip decompression bomb caps, streaming timeouts, and cookie isolation. Fetch adapters depend on runtime egress controls for protections equivalent to Node/Python/Go DNS pinning.
 
 ## Outputs
 
 | Result | Count |
 | --- | ---: |
-| Event fixtures validated | 8 |
+| Event fixtures validated | 8 (+ 1 synthetic site interop fixture) |
 | Schema.org JSON-LD outputs generated | 8 |
 | JSCalendar outputs generated | 3 |
 | JSCalendar conversions explicitly declined for unpublished clock times | 5 |
@@ -47,20 +48,27 @@ Per-example conversion losses are recorded in `generated/conversion-diagnostics.
 
 | Scenario | Expected outcome | Evidence |
 | --- | --- | --- |
-| Organizer provides one minimal event and a registration link | Valid document; Register action for explicit open state | Minimal spec example validation and registration-policy test |
-| Venue changes | Same effective identity can replace stored representation | Refresh matrix |
-| Cancellation with old registration URL still present | Preserve cancellation; suppress registration encouragement | Action-policy, static publisher, and converter lifecycle tests |
-| Postponement retains old time | Old start not exported as confirmed calendar attendance | JSCalendar conversion explicitly declined; OG description labels postponed date unconfirmed |
+| Organizer provides one minimal event and a registration link | Valid document; Register action for explicit open state | Minimal spec example validation, registration-policy test, interop `1.1`–`1.3` |
+| Venue changes | Same effective identity with verified source continuity replaces stored representation | Refresh matrix, interop `2.3` (TS, Python, Go) |
+| Unchanged rebuild or `304` | Keep stored event; emit no false change notification | Interop `2.1`–`2.2` (TS, Python, Go) |
+| Content changed without advancing `updated_at` | Replace stored event with `non-advancing-updated-at` publisher warning | Interop `2.4` (TS, Python, Go; reconciles `#25`) |
+| Cancellation with old registration URL still present | Preserve cancellation; suppress registration encouragement | Action-policy, converter lifecycle, interop `3.4` (TS, Python, Go) |
+| Postponement retains old time | Old start not exported as confirmed calendar attendance; registration suppressed | JSCalendar declined, OG description, interop `3.2` (TS, Python, Go) |
+| Date-only unknown-hours & past events | Preserve date-only precision; suppress registration once past | Interop `3.1`, `3.5`–`3.6`, representability tests |
 | Date-only event moved to a timed date | Preserve literal earlier date in mixed-precision history | Rescheduling precision test |
 | Earlier timestamp uses a different offset but same current instant | Reject as current start in history | Instant-comparison test |
 | Registration open, waitlist, unknown, not-yet-open, closed | Distinct conservative actions; no false open assertion | Registration-policy and output tests |
 | Stale or deadline-contradicting registration state | Downgrade active prompts to cautious view with warning | `eventActionPolicy` and resolver refresh tests |
-| Organizer publishes a new edition at an old homepage | New ID cannot overwrite saved event as a revision | Identity-conflict refresh test; new-edition guidance |
-| Unrelated source copies an Event ID | Matching ID alone cannot authorize overwrite | Unverified-source conflict test |
-| Publisher returns invalid data or a server error | Retain last valid event; back off on failure | Refresh-decision matrix |
-| Discovered JSON file disappears | Rediscover original HTML before removal policy | Controlled resolver refresh and consumer decision fixtures |
-| Two different discovery links | Reject ambiguity | HTML discovery tests |
-| Duplicate links, ignored base element, cross-origin alternate | Deterministic discovery under the core rules | HTML discovery tests, including implicit heads and inert templates |
+| Organizer publishes a new edition at an old homepage | New ID cannot overwrite saved event as a revision | Identity-conflict refresh test, interop `5.7` (TS, Python, Go) |
+| Unrelated source copies an Event ID (with altered registration URL) | Matching ID alone cannot authorize overwrite; quarantine conflict with provenance | Unverified-source conflict test, interop `5.8` (TS, Python, Go; reconciles `#6`) |
+| Publisher returns invalid data, `503`, or timeout | Retain last valid event and validators; mark stale; back off on failure | Refresh-decision matrix, interop `4.1`–`4.4` (TS, Python, Go; reconciles `#9`) |
+| Discovered JSON file returns `404` or HTML page moves | Rediscover original HTML (following move redirects) before removal policy | Controlled resolver refresh, interop `4.5`, `5.6` (TS, Python, Go) |
+| Document returns `410 Gone` | Apply removal policy; never show as event cancellation | Interop `4.6` (TS, Python, Go) |
+| Saved event disappears from optional Atom feed | Retain saved event, do not cancel, continue direct refresh | `@openajang/feeds` lifecycle fixtures, interop `4.7` (TS, Python, Go) |
+| Two different discovery links | Reject ambiguity (`ambiguous-links`) | HTML discovery tests, interop `5.1` (TS, Python, Go) |
+| Duplicate links, ignored base element, cross-origin alternate, mismatched `event.url` | Deterministic discovery, explicit relationship warning on mismatch, both origins retained | HTML discovery tests, interop `5.2`–`5.4` (TS, Python, Go) |
+| Browser CORS constraints & redirects vs server-side resolution | Cross-origin CORS-allowed JSON/HTML works cookie-free; missing CORS fails; cross-origin redirects return opaque-redirect error advising server-side resolution | `scripts/browser-smoke.mjs` (Chromium) |
+| Adversarial SSRF, DNS rebinding, credentials, decompression bomb | Block loopback/private/metadata IPs, pin DNS, verify socket destination, reject credentials & hop-2 private redirects, cap wire & decompressed bytes | `packages/resolver/tests/dns-rebinding.test.ts`, interop `6.1`–`6.10` (TS, Python, Go) |
 | Free, paid, mixed, and unknown ticket prices | Preserve published tiers; no fabricated zero or lowest-price aggregate | `classifyPricing`, price, and generated-output tests |
 | Timezone offset changes across a timed event | Preserve UTC instants and correct elapsed duration | DST-transition conversion test |
 | Invalid or overly precise time values | Reject invalid core values (>6 fractional digits); decline adapter precision loss | Invalid-date, microsecond-cap, and adapter-precision tests |
@@ -72,6 +80,14 @@ Per-example conversion losses are recorded in `generated/conversion-diagnostics.
 The schema itself passes `Draft202012Validator.check_schema`. Actual validation uses the bundled custom format checker rather than annotation-only format handling. Negative tests cover required fields, `"openajang": "0.1"` version enforcement, optional `$schema`, wrong types or status, blank text, invalid real calendar dates, missing or unknown offsets, leap-second exclusion, more than 6 fractional timestamp digits, invalid timezones, language tags, country codes, currency codes, mixed start/end precision, invalid end ordering, duplicate JSON names, non-JSON constants, Unicode surrogates, duplicate ticket IDs, Unicode-casefold duplicate tags, venue placeholders, location-mode contradictions, virtual status/URL/instructions rules, negative or ambiguous price syntax, registration and sales window ordering, unsupported schedule data, malformed extension names, URL credentials, unsafe link schemes, and bounded HTML discovery input.
 
 ## Revisions
+
+### End-to-end interoperability suite, clean-room Go consumer, and browser CORS evidence (issue `#44`)
+
+- Defined the language-agnostic Storing Consumer Adapter seam ([tests/interop/ADAPTER-PROTOCOL.md](tests/interop/ADAPTER-PROTOCOL.md)) and multi-origin HTTP scenario runner ([tests/interop/runner/](tests/interop/runner/run.mjs)) covering 38 end-to-end scenarios across discovery, conditional refresh, lifecycle transitions, failures/removal, optional Atom feeds, provenance/conflicts, and adversarial security.
+- Implemented three independent consumer stacks over real HTTP: TypeScript (`@openajang/core` + `@openajang/resolver/node` + `@openajang/feeds/node`), Python (`openajang` + stdlib hardened HTTP client), and clean-room Go (`golang.org/x/net/html` + `santhosh-tekuri/jsonschema/v6` loading `schema/0.1/event.json` with zero OpenAjang SDK code). All three passed 38/38 scenarios with 0 discrepancies.
+- Recorded clean-room interoperability findings in [tests/interop/README.md](tests/interop/README.md), including RE2 incompatibility with ECMA-262 `\uXXXX` escapes in `schema/0.1/event.json` (`/$defs/text/pattern`) requiring regex translation in RE2-based validators.
+- Added a static discoverable HTML event fixture (`packages/site/src/pages/interop/demo-event.astro` + `packages/site/static/interop/demo-event.openajang.json`), an opt-in live-URL verifier (`scripts/interop-live-check.mjs`), DNS-rebinding/hop-2-redirect adversarial tests (`packages/resolver/tests/dns-rebinding.test.ts`), and Chromium cross-origin CORS/discovery/opaque-redirect checks (`scripts/browser-smoke.mjs`).
+- Wired the 3-adapter interop suite into `.github/workflows/check.yml` (`interop` job).
 
 ### Python package and shared conformance parity (PR #67, PR #68, and issue `#43`)
 
@@ -101,10 +117,14 @@ The schema itself passes `Draft202012Validator.check_schema`. Actual validation 
 
 ## Evidence limits
 
-On 22 December 2026, `https://openajang.nedpals.xyz/schema/0.1/event.json` returned `HTTP/2 200` with `content-type: application/json; charset=utf-8`, `access-control-allow-origin: *`, and `last-modified: Tue, 22 Dec 2026 02:22:41 GMT`. The served SHA-256 was `26a4faf5ac5d6b27170430dd7221b637a02af6a1aa336dd254872a0465db9452`, matching local `schema/0.1/event.json` byte for byte.
+On 26 December 2026 (`pnpm run test:interop:live`), live checks against `https://openajang.nedpals.xyz` verified:
 
-No live third-party organizer sites or registration forms were checked. The HTTP and browser tests use controlled endpoints. Social preview rendering across external chat and social clients is not certified. Independent third-party consumer interoperability remains tracked under issues `#44` and `#45`. Production network isolation, real cross-origin hosting, notification delivery, and human authoring usability remain unverified.
+- `https://openajang.nedpals.xyz/schema/0.1/event.json`: `HTTP/2 200`, `content-type: application/json; charset=utf-8`, `access-control-allow-origin: *`, `etag: W/"6b2f6893-2e4c"`, `last-modified: Sat, 26 Dec 2026 07:11:15 GMT`, conditional `If-None-Match` → `HTTP 304`, and SHA-256 `26a4faf5ac5d6b27170430dd7221b637a02af6a1aa336dd254872a0465db9452` matching local `schema/0.1/event.json` byte for byte.
+- `https://openajang.nedpals.xyz/examples/pycon-davao-2026.openajang.json`: `HTTP/2 200`, `content-type: application/json; charset=utf-8`, `access-control-allow-origin: *`, valid OpenAjang `0.1`, and conditional `refreshOpenAjang` → `HTTP 304 unchanged`.
+- `https://openajang.nedpals.xyz/interop/demo-event/`: built and verified locally in `packages/site/dist/` (single canonical link, single `application/vnd.openajang+json` alternate link, matching `event.url`), currently `pending-deploy` (`404` on live GitHub Pages until merged and deployed; re-verify post-deploy with `node scripts/interop-live-check.mjs --strict-fixture`).
 
-The Python discovery helper uses html5lib with inert-template preprocessing. Atom is checked for generated XML, required profile fields, and link/ID consistency rather than every RFC constraint via an independent Atom validator. Schema.org and JSCalendar outputs are checked against selected mappings and semantic-loss cases rather than independently certified against every target constraint or consumer implementation.
+**Distinction between validity, source authority, and organizer identity:** Document validation proves only OpenAjang `0.1` structural/procedural conformance. HTML discovery with a matching `event.url` records a `source-linked` host relationship, not third-party organizer identity or authorization. A direct JSON import with zero warnings remains `unverified-direct`.
 
-Examples remain illustrative snapshots. Local validator agreement and controlled retrieval checks do not establish independent certification. Before a production service claims conformance, add production network-isolation and independent-consumer tests. Run the commands in README to reproduce the local checks.
+**Transport-dependent SSRF limits:** The Node (`@openajang/resolver/node`), Python (`tests/interop/consumers/python/http_client.py`), and Go (`tests/interop/consumers/go/http_client.go`) transports validate DNS answers, pin dialed IPs, and check actual connected peer addresses. Portable Fetch/browser transports (`@openajang/resolver/fetch`) enforce `credentials: 'omit'` and raw URL/redirect validation, but cannot inspect peer socket IPs or pin DNS; production Fetch runtimes must rely on platform egress controls and server-side resolution for redirects and non-CORS origins.
+
+**Remaining external limits:** All three consumer implementations (`ts`, `python`, clean-room `go`) are genuinely independent codebases with zero shared runtime code, but all three are first-party implementations authored in this repository rather than external third-party organizations. No live third-party organizer sites or external registration forms were checked; social preview rendering across external clients and human authoring usability (`#45`) remain separate from this report. Before a production service claims conformance, pair these checks with production network-isolation testing and external consumer/publisher interoperability runs.

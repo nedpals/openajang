@@ -285,7 +285,7 @@ function convertElement(
     if (rawIssue === 'credentials') {
       throw new FeedParseError(
         'ERR_INVALID_XML_BASE',
-        `Invalid xml:base "${xmlBase}": URL credentials are forbidden.`,
+        'Invalid xml:base: URL credentials are forbidden.',
       );
     }
     if (rawIssue === 'scheme') {
@@ -314,7 +314,7 @@ function convertElement(
         throw new FeedParseError(
           'ERR_INVALID_XML_BASE',
           resolvedIssue === 'credentials'
-            ? `Invalid xml:base "${xmlBase}": URL credentials are forbidden.`
+            ? 'Invalid xml:base: URL credentials are forbidden.'
             : `Invalid xml:base "${xmlBase}".`,
         );
       }
