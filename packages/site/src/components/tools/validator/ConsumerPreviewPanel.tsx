@@ -1,6 +1,16 @@
 import type { OpenAjangEvent } from '@openajang/core';
 import type { Freshness } from '@openajang/core/adapters';
 import type { ConsumerPreview } from '../../../lib/inspection-engine.ts';
+import { demoteEventHeadings } from '../../../scripts/event-html.ts';
+
+function safeHttpUrl(value: string): string | null {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
 
 interface ConsumerPreviewPanelProps {
   event: OpenAjangEvent | undefined;
@@ -177,14 +187,21 @@ export default function ConsumerPreviewPanel({
           <div>
             <dt>action</dt>
             <dd>
-              {policy.action ? (
-                <span className="vi-action-value">
-                  <strong>{policy.action.label}</strong>{' '}
-                  <a href={policy.action.url} rel="noopener noreferrer">
-                    {policy.action.url}
-                  </a>
-                </span>
-              ) : (
+              {policy.action ? (() => {
+                const actionHref = safeHttpUrl(policy.action.url);
+                return (
+                  <span className="vi-action-value">
+                    <strong>{policy.action.label}</strong>{' '}
+                    {actionHref ? (
+                      <a href={actionHref} rel="noopener noreferrer">
+                        {policy.action.url}
+                      </a>
+                    ) : (
+                      <span className="vi-mono">{policy.action.url}</span>
+                    )}
+                  </span>
+                );
+              })() : (
                 <span className="vi-muted-text">Suppressed: {reason}</span>
               )}
               {policy.action && policy.cautious && (
@@ -201,7 +218,7 @@ export default function ConsumerPreviewPanel({
         </h3>
         <article
           className="vi-event-card"
-          dangerouslySetInnerHTML={{ __html: preview.html }}
+          dangerouslySetInnerHTML={{ __html: demoteEventHeadings(preview.html) }}
         />
       </section>
     </div>

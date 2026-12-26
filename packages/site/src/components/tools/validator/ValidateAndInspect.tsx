@@ -4,8 +4,8 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type FormEvent,
   type KeyboardEvent,
+  type SyntheticEvent,
 } from 'react';
 import type { Freshness } from '@openajang/core/adapters';
 import {
@@ -97,7 +97,14 @@ export default function ValidateAndInspect({
 
   const [freshness, setFreshness] = useState<Freshness>('fresh');
   const [clockMode, setClockMode] = useState<'now' | 'custom'>('now');
-  const [customClock, setCustomClock] = useState(() => toLocalDateTimeInput(new Date()));
+  const [customClock, setCustomClock] = useState('');
+
+  const handleClockModeChange = (nextMode: 'now' | 'custom') => {
+    setClockMode(nextMode);
+    if (nextMode === 'custom' && !customClock) {
+      setCustomClock(toLocalDateTimeInput(new Date()));
+    }
+  };
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -107,10 +114,13 @@ export default function ValidateAndInspect({
     preview: null,
     conversions: null,
   });
+  const sourceTabRefs = useRef<Record<InputSource, HTMLButtonElement | null>>({
+    json: null,
+    url: null,
+  });
   const loadRevisionRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
   const copyTimerRef = useRef<number | null>(null);
-  const hasBootstrappedRef = useRef(false);
 
   const cancelPendingLoad = () => {
     loadRevisionRef.current += 1;
@@ -289,8 +299,6 @@ export default function ValidateAndInspect({
   };
 
   useEffect(() => {
-    if (hasBootstrappedRef.current) return;
-    hasBootstrappedRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const exampleParam = params.get('example');
     const urlParam = params.get('url');
@@ -325,7 +333,7 @@ export default function ValidateAndInspect({
   const bytes = useMemo(() => formatBytes(rawText), [rawText]);
   const isValid = result.state === 'valid' && Boolean(result.event);
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     cancelPendingLoad();
     setFileError(null);
@@ -337,7 +345,7 @@ export default function ValidateAndInspect({
     runInspection(rawText, mode, { moveFocus: true, switchTabIfInvalid: true });
   };
 
-  const handleUrlSubmit = (event: FormEvent) => {
+  const handleUrlSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     void loadRemoteUrl(urlInput);
   };
@@ -478,6 +486,28 @@ export default function ValidateAndInspect({
     }
   };
 
+  const handleSourceTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const order: InputSource[] = ['json', 'url'];
+    const currentIndex = order.indexOf(inputSource);
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % order.length;
+    if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + order.length) % order.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = order.length - 1;
+    const nextSource = order[nextIndex];
+    setInputSource(nextSource);
+    sourceTabRefs.current[nextSource]?.focus();
+  };
+
   const handleResultTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     currentIndex: number,
@@ -505,24 +535,34 @@ export default function ValidateAndInspect({
         <div className="vi-source-bar">
           <div className="vi-segmented" role="tablist" aria-label="Input source">
             <button
+              ref={(el) => {
+                sourceTabRefs.current.json = el;
+              }}
               type="button"
               role="tab"
               id="vi-source-tab-json"
               aria-selected={inputSource === 'json'}
               aria-controls="vi-source-panel-json"
+              tabIndex={inputSource === 'json' ? 0 : -1}
               className={inputSource === 'json' ? 'is-active' : undefined}
               onClick={() => setInputSource('json')}
+              onKeyDown={handleSourceTabKeyDown}
             >
               JSON
             </button>
             <button
+              ref={(el) => {
+                sourceTabRefs.current.url = el;
+              }}
               type="button"
               role="tab"
               id="vi-source-tab-url"
               aria-selected={inputSource === 'url'}
               aria-controls="vi-source-panel-url"
+              tabIndex={inputSource === 'url' ? 0 : -1}
               className={inputSource === 'url' ? 'is-active' : undefined}
               onClick={() => setInputSource('url')}
+              onKeyDown={handleSourceTabKeyDown}
             >
               Load from URL
             </button>
@@ -613,6 +653,8 @@ export default function ValidateAndInspect({
                 type="url"
                 placeholder="https://example.org/events/meetup.openajang.json"
                 value={urlInput}
+                aria-invalid={urlError ? 'true' : undefined}
+                aria-describedby={urlError ? 'validator-url-hint validator-url-error' : 'validator-url-hint'}
                 onChange={(e) => setUrlInput(e.target.value)}
                 autoComplete="off"
                 spellCheck={false}
@@ -621,7 +663,7 @@ export default function ValidateAndInspect({
                 {busy ? 'Loading...' : 'Load URL'}
               </button>
             </div>
-            <p className="vi-hint">
+            <p id="validator-url-hint" className="vi-hint">
               Fetches the URL directly from your browser with no credentials.
             </p>
           </form>
@@ -640,7 +682,7 @@ export default function ValidateAndInspect({
           )}
 
           {urlError && (
-            <div className="vi-url-error" role="alert">
+            <div id="validator-url-error" className="vi-url-error" role="alert">
               <p><strong>{urlError.message}</strong></p>
               {urlError.kind === 'cors-blocked' && (
                 <p className="vi-hint">
@@ -819,7 +861,7 @@ export default function ValidateAndInspect({
             clockMode={clockMode}
             customClock={customClock}
             onFreshnessChange={setFreshness}
-            onClockModeChange={setClockMode}
+            onClockModeChange={handleClockModeChange}
             onCustomClockChange={setCustomClock}
           />
         </div>
