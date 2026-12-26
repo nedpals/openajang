@@ -123,6 +123,27 @@ The document has a `registration` object with a required `required` boolean and 
 
 The spec permits **Register**, **Join waitlist**, and **View registration**; it does not require exact button wording. `not_yet_open` and `closed` are different states, so keep them distinct instead of merging them into one "unavailable" label.
 
+When `opens_at` or `closes_at` is present, render it as an independent instant (in the viewer's time zone or with its published offset) beside the published registration state, without silently reinterpreting it through the event's `time_zone`:
+
+```jsonc
+{
+  "registration": {
+    "required": true,
+    "status": "not_yet_open",
+    "opens_at": "2026-10-01T09:00:00+08:00",
+    "closes_at": "2026-11-10T23:59:00+08:00",
+    "url": "https://example.org/events/build-night-2026/register"
+  }
+}
+```
+
+```html
+<p>Registration opens <time datetime="2026-10-01T09:00:00+08:00">1 October 2026, 09:00 (UTC+08:00)</time>.</p>
+<p>Closes <time datetime="2026-11-10T23:59:00+08:00">10 November 2026, 23:59 (UTC+08:00)</time>.</p>
+```
+
+If `now` passes `opens_at` while `status` still says `not_yet_open`, or passes `closes_at` while `status` still says `open`, step 4 applies: keep the published deadline visible and downgrade the link to a cautious **View registration** notice instead of guessing the current status.
+
 With `@openajang/core`, call `eventActionPolicy(event, { now, freshness })` for live decisions. Set `freshness` to `fresh` after a successful refresh, `stale` while showing the last valid copy after a failed one, or `unknown` before a verified refresh. The returned object exposes `action`, `displayState` (`open`, `waitlist`, `view`, `not_yet_open`, `closed`, `suppressed` or `none`), `allowActivePrompts`, and `cautious`.
 
 - When `cautious` is `true` (stale or unknown freshness, or deadlines that contradict `status`), `allowActivePrompts` is `false` and `action` downgrades to `View registration` when a URL is present. Show the link with a freshness or conflict notice so users can check the authoritative page without seeing a live-availability claim.
@@ -146,14 +167,17 @@ The document lists admission options. Each has an `id` and `name`, and may have 
       "id": "member",
       "name": "Member",
       "description": "For Example Community members. Bring your member card.",
-      "price": { "amount": "0", "currency": "PHP" },
+      "price": { "amount": "0.00", "currency": "PHP" },
       "availability": "available"
     },
     {
       "id": "standard",
       "name": "Standard",
       "price": { "amount": "750.00", "currency": "PHP" },
-      "availability": "limited"
+      "availability": "limited",
+      "sales_start": "2026-10-01T09:00:00+08:00",
+      "sales_end": "2026-11-13T18:00:00+08:00",
+      "url": "https://tickets.example.org/build-night-2026/standard"
     },
     {
       "id": "workshop",
@@ -172,7 +196,27 @@ Show every option with its name, description, price and availability:
 | Standard | PHP 750.00 | Limited |
 | Workshop add-on | Price not published | Not published |
 
-An amount of `"0"` explicitly means free admission for that option. An omitted price means the price is unknown. Omitted availability means unknown. Keep amounts as decimal strings and use decimal arithmetic if you format or compare them, not binary floating point. Sold out is a ticket state, not an event state ([Spec §5.2](/spec/#52-status)), so a `sold_out` ticket gets the label, not the whole event.
+Any decimal zero (`"0"`, `"0.0"`, `"0.00"`, matching `^0(\.0+)?$`) means free admission for that individual option. Render it as `Free` rather than `0.00 PHP`. An omitted price means the price is unknown, and omitted availability means unknown. Keep amounts as decimal strings and use decimal arithmetic if you format or compare them, not binary floating point. Sold out is a ticket state, not an event state ([Spec §5.2](/spec/#52-status)), so a `sold_out` ticket gets the label, not the whole event.
+
+### Per-ticket links and sales windows
+
+`eventActionPolicy(event, { now, freshness })` evaluates `event.registration` only. Apply these rules in order to each ticket's `url`, `availability`, and `sales_start`/`sales_end` instants, stopping at the first matching row:
+
+| Step | Condition | Consumer display |
+| --- | --- | --- |
+| 1 | `eventActionPolicy().displayState === 'suppressed'` (`cancelled`, `postponed`, `completed`, or past). | Suppress purchase buttons on every `tickets[].url`. Keep tier names, descriptions, and prices visible for reference. |
+| 2 | Ticket `availability` is `sold_out` or `unavailable`, or `now` is before `sales_start`. | Show that status (plus `sales_start` when present) with no buy button. |
+| 3 | `freshness` is `stale` or `unknown`, or `availability` (`available` or `limited`) contradicts an elapsed `sales_end` (or an invalid window where `sales_end <= sales_start`). | Downgrade `tickets[].url` to a cautious neutral link such as **View ticket details** with a freshness or deadline notice instead of an active buy button. |
+| 4 | Otherwise (fresh and consistent). | Show the ticket action link beside the tier's price, availability, and sales window. |
+
+Render `sales_start` and `sales_end` as independent instants without reinterpreting them through the event's `time_zone`:
+
+```html
+<p>Standard: PHP 750.00 (Limited)</p>
+<p>Sales end <time datetime="2026-11-13T18:00:00+08:00">13 November 2026, 18:00 (UTC+08:00)</time>.</p>
+```
+
+Do not infer `sold_out` or `unavailable` from an elapsed `sales_end`. If the deadline has passed while `availability` still says `available` or `limited`, downgrade the button to a neutral source link and show the published deadline.
 
 There is no `is_free` boolean. Classify event-level pricing strictly from `tickets` into four states (implemented by `classifyPricing(event)` in `@openajang/core/adapters`, returning `free`, `paid`, `mixed`, or `unpublished`):
 
@@ -214,6 +258,8 @@ Show that the venue is to be announced, with whatever area is known: "Venue to b
 
 Show a named venue with `"status": "tentative"` as tentative, for example "Example Hall (tentative)". An omitted physical status means confirmed.
 
+When a named physical venue includes `location.physical.url`, link to it only if the URL uses `http:` or `https:` ([Spec §10](/spec/#10-security-and-operational-requirements)). Keep venue URLs separate from `to_be_announced` states, and do not show a venue link in place of an unannounced venue name.
+
 What not to do:
 
 - Do not put a placeholder such as "TBA" or "Venue TBD" in the venue name slot. Publishers are forbidden from writing placeholders into `name`, and your UI should not add one back.
@@ -233,6 +279,20 @@ What not to do:
 ```
 
 Do not merge `co_organizers` into one indistinguishable string when your layout can label them, and do not invent roles such as "sponsor" or "venue host" that the document does not state.
+
+### Publisher
+
+`publisher` identifies who published or hosts the OpenAjang document, such as a directory, converter, or event platform ([Spec §6.1](/spec/#61-party-objects)). Show it separately from `organizer` and `co_organizers`, for example "Published by Example Directory". Treating `publisher` as a co-host or as endorsement overstates what the document claims.
+
+### Contact links
+
+Party objects (`organizer`, `co_organizers`, `publisher`, and ticket `seller`) may carry public `url`, `email`, and `phone` fields ([Spec §6.1](/spec/#61-party-objects)). Validate schemes before turning them into links:
+
+- Allow only `http:` or `https:` for `url`.
+- Render `email` as a `mailto:` link using the validated mailbox address, escaped for HTML.
+- Render `phone` as plain text or a sanitized `tel:` link while keeping the published string visible so readers can see the number before dialling.
+
+Never copy an arbitrary field value straight into an `href` without checking its scheme ([Spec §10](/spec/#10-security-and-operational-requirements)).
 
 ## Hybrid and virtual events
 
@@ -266,6 +326,70 @@ What not to do:
 
 - Do not say "In person and online, every day". A hybrid listing says that both modes exist somewhere in the event, not on every date ([Spec §1.1](/spec/#11-occurrence-boundaries-and-conservative-interpretation)). The limits are in the text fields, so show them.
 - Do not label a physical event as online because its description mentions recordings. A recording alone does not make an event virtual or hybrid ([Spec §6.2](/spec/#62-location)).
+
+## Event images
+
+`image` carries a required `url` and optional `alt`, `width`, and `height` ([Spec §6.3](/spec/#63-other-fields)):
+
+```jsonc
+{
+  "image": {
+    "url": "https://events.example.org/posters/build-night-2026.jpg",
+    "alt": "Poster for Community Build Night, 14 November 2026 in Davao City",
+    "width": 1200,
+    "height": 630
+  }
+}
+```
+
+Use `width` and `height` to reserve aspect ratio and avoid layout shift, and pass `image.alt` into the `alt` attribute when present. If `alt` is omitted, use `alt=""` when the image is purely decorative beside the title, or label it with the event title when the image stands alone.
+
+Treat remote image URLs as untrusted. Allow only `http:` or `https:` schemes and fetch images under your app's own privacy and security policy, such as proxying, stripping referrers, verifying image media types, and capping download size ([Spec §6.3](/spec/#63-other-fields), [Spec §10](/spec/#10-security-and-operational-requirements)).
+
+When `image` is omitted or unreachable offline, fall back to a typographic or date-based card. Do not invent venue or stock photography that the organizer never supplied.
+
+## Recurring series
+
+`series` groups related event editions with a required absolute URI `id` and optional `title` and `url` ([Spec §6.3](/spec/#63-other-fields)):
+
+```jsonc
+{
+  "series": {
+    "id": "urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "title": "Davao Build Nights",
+    "url": "https://events.example.org/series/davao-build-nights"
+  }
+}
+```
+
+Display `series.title` (or a neutral series badge when only `id` is provided) to show that the event belongs to a recurring series. Link only `series.url`, checked for `http:` or `https:`. Never turn `series.id` into a clickable link, because `id` may use a non-HTTP URI scheme such as `urn:uuid:`.
+
+`series` is a grouping reference only. Do not generate future dates from it, infer shared tickets across editions, or treat a matching `series.id` as proof of organizer identity.
+
+## Cross-posted event links
+
+`same_as` lists other URLs that the publisher asserts describe the same event, such as listings on Luma, Meetup, Eventyay, or social platforms ([Spec §6.3](/spec/#63-other-fields)):
+
+```jsonc
+{
+  "same_as": [
+    "https://luma.example.net/build-night-2026",
+    "https://meetup.example.net/davao-builders/events/12345"
+  ]
+}
+```
+
+Render them as secondary "Also listed on" links, visually separate from the canonical `url` and the retrieved `documentUrl`. Allow only `http:` or `https:` URLs.
+
+`same_as` entries are duplicate hints from the document publisher. Do not treat them as authoritative sources, automatically follow them to overwrite a saved event, or present them as verified official mirrors.
+
+## Document language
+
+`language` holds a BCP-47 language tag (such as `en`, `fil`, or `en-PH`) describing the language of the document's text fields ([Spec §6.3](/spec/#63-other-fields)).
+
+Use it on the rendered container's HTML `lang` attribute (for example `<article lang="fil">`) so screen readers, hyphenation, and typography handle the text accurately.
+
+`language` identifies the language of the listing text. It does not assert the spoken or presentation language of the event itself. An English listing can announce a session taught in Tagalog or Cebuano; spoken languages belong in `description` or an extension.
 
 ## Show how fresh the data is
 
@@ -323,7 +447,7 @@ The sections above describe individual fields. These combinations are where an a
 | `rescheduled` with `previous_starts_at` | A replacement time is confirmed and earlier starts are retained in publisher order. | Show the new dates and earlier starts as written. Actions follow registration state and freshness. Do not re-sort the history or show a reschedule alert for a precision refinement. |
 | Past date-only event still marked `scheduled` | Publisher status is scheduled; the dates are past; exact hours were never published. | Classify as past from the dates using event-zone context where available and be conservative near day boundaries. Do not present it as upcoming or relabel the publisher status as completed. Hide or downgrade action buttons as recommended above. |
 | Stale source after a failed refresh | The app holds the last valid document; the latest refresh failed or was invalid. | Keep showing the last valid version with its retrieval time and a visible stale indicator. Suppress or downgrade time-sensitive claims until refresh succeeds. Offer manual refresh. |
-| Stale ticket information or an elapsed deadline | Availability is current only as of `updated_at`; a deadline or sales window may have passed. | Show the as-of timestamp, refresh before prominent availability or purchase claims, and do not guarantee live inventory. If an open claim contradicts an elapsed deadline after refresh, drop the actionable button and show a source link with the published deadline. |
+| Stale ticket information or an elapsed deadline | Availability is current only as of `updated_at`; a deadline or sales window may have passed. | Show the as-of timestamp, refresh before prominent availability or purchase claims, and do not guarantee live inventory. If an open or available claim contradicts an elapsed deadline (`closes_at` or `sales_end`) after refresh, drop the actionable button and show a cautious source or ticket-details link with the published deadline. |
 
 Across these rows, lifecycle and past-event handling take precedence over registration and ticket fields. Avoid encouraging attendance, registration or purchase for cancelled, postponed or completed events, or for events your app has classified as past. Registration links and forms remain authoritative at submission time.
 

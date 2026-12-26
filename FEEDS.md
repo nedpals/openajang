@@ -175,6 +175,34 @@ Comparing the two shows a new event, a venue change, and a cancellation. Each
 keeps its entry `id` and Event ID, and only the changed entries advance `updated`.
 The `example.org` URLs are illustrative.
 
+## 7. Subscription lifecycle (informative)
+
+The lifecycle of a registered feed subscription is separate from the lifecycle
+of the events it lists. An indexer or directory managing multiple feeds keeps
+each feed subscription distinct from event identity, followed document bindings,
+and source provenance.
+
+- Feed-entry omission, whole-feed unavailability (`404`, `5xx`, timeout, or
+  invalid XML), feed retirement (`410`), explicit unsubscribe, event-document
+  removal (`410`), and event cancellation (`status: "cancelled"`) are distinct
+  conditions. None of the feed conditions establishes that an event was
+  cancelled or authorizes deleting unrelated sources or user-saved events.
+- An empty valid bounded feed is likewise not a deletion or cancellation signal.
+- A permanent HTTP redirect (`301` or `308`) moves an existing feed URL, whereas
+  a replacement feed (for example, moving from a bridge-managed feed to a
+  publisher's native feed) requires separate verification. Neither a feed-level
+  redirect nor a copied Atom feed `id` grants blanket authority to switch the
+  followed Document URL of linked events; event-level continuity rules in
+  `SPEC.md` §§5.1 and 8.3 still apply.
+- Conditional HTTP validators (`ETag`, `Last-Modified`) belong to the feed URL
+  that issued them and are not carried across redirects or onto a replacement
+  feed URL.
+
+Retention windows, retry backoff, unsubscribe cleanup, and directory browse
+visibility are implementation policy. Worked multi-feed and bridge-to-native
+handoff examples live in `packages/site/src/content/guides/directory-feeds.md`,
+and decision-table fixtures live in `tests/fixtures/feeds/`.
+
 ## References
 
 - Atom: https://www.rfc-editor.org/rfc/rfc4287
