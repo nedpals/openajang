@@ -64,6 +64,7 @@ const shortCommitSha = commitSha?.slice(0, 7);
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" href="/fonts/MerriweatherSans.ttf" as="font" type="font/ttf" crossorigin />
+    <slot name="head" />
     <title>{title}</title>
   </head>
   <body data-workbench={workbench}>

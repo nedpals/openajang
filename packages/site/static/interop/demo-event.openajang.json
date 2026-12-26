@@ -1,0 +1,67 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
+  "type": "event",
+  "id": "https://openajang.nedpals.xyz/interop/demo-event/",
+  "url": "https://openajang.nedpals.xyz/interop/demo-event/",
+  "title": "OpenAjang 0.1 Interoperability Demo Event (Synthetic Fixture)",
+  "summary": "A synthetic public event fixture published by the OpenAjang project for 0.1 discovery, validation, and refresh interoperability checks.",
+  "description": "This document is a synthetic test fixture maintained by the OpenAjang project. It does not represent a real event, real venue, or third-party organizer endorsement. Consumers should use it to verify HTML rel=\"alternate\" discovery, OpenAjang 0.1 schema validation, source-linked URL checks, and conditional HTTP refresh behavior.",
+  "language": "en",
+  "status": "scheduled",
+  "starts_at": "2027-06-15T10:00:00Z",
+  "ends_at": "2027-06-15T16:00:00Z",
+  "time_zone": "UTC",
+  "organizer": {
+    "name": "OpenAjang Project (Synthetic Test Fixture)",
+    "url": "https://openajang.nedpals.xyz/"
+  },
+  "publisher": {
+    "name": "OpenAjang Project",
+    "url": "https://openajang.nedpals.xyz/"
+  },
+  "location": {
+    "type": "physical",
+    "physical": {
+      "status": "confirmed",
+      "name": "Example Civic Hall (Synthetic Venue)",
+      "address": {
+        "street": "100 Example Avenue",
+        "locality": "Example City",
+        "region": "Example Region",
+        "postal_code": "00000",
+        "country": "US"
+      },
+      "instructions": "Synthetic address used only for OpenAjang 0.1 interoperability testing."
+    }
+  },
+  "registration": {
+    "required": true,
+    "url": "https://openajang.nedpals.xyz/interop/demo-event/#register",
+    "status": "open",
+    "instructions": "Synthetic fixture only. No real registration or attendance is offered."
+  },
+  "tickets": [
+    {
+      "id": "fixture-free",
+      "name": "Synthetic Free Admission",
+      "description": "Zero-cost test tier for OpenAjang 0.1 interoperability verification.",
+      "url": "https://openajang.nedpals.xyz/interop/demo-event/#register",
+      "price": {
+        "amount": "0",
+        "currency": "USD"
+      },
+      "availability": "available",
+      "seller": {
+        "name": "OpenAjang Project (Synthetic Test Fixture)",
+        "url": "https://openajang.nedpals.xyz/"
+      }
+    }
+  ],
+  "tags": [
+    "interoperability",
+    "test-fixture",
+    "openajang-0.1"
+  ],
+  "updated_at": "2026-12-26T15:00:00Z"
+}
