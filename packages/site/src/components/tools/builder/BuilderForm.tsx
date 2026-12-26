@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   type BuilderState,
   type BuilderView,
@@ -80,14 +80,16 @@ export function BuilderForm({
   onRemoveHistory,
   onBlurField,
 }: BuilderFormProps) {
-  const timeZones = useMemo<string[]>(() => {
+  const [timeZones, setTimeZones] = useState<string[]>([]);
+
+  useEffect(() => {
     try {
       const intlAny = Intl as typeof Intl & {
         supportedValuesOf?: (key: string) => string[];
       };
-      return intlAny.supportedValuesOf?.('timeZone') ?? [];
+      setTimeZones(intlAny.supportedValuesOf?.('timeZone') ?? []);
     } catch {
-      return [];
+      setTimeZones([]);
     }
   }, []);
 
@@ -454,6 +456,7 @@ export function BuilderForm({
               type="url"
               value={state.values['organizer.url'] ?? ''}
               aria-invalid={errorFor('organizer.url') ? 'true' : undefined}
+              aria-describedby={fieldDescribedBy('organizer.url')}
               onChange={(e) => onFieldChange('organizer.url', e.target.value)}
               onBlur={() => onBlurField('organizer.url')}
             />
@@ -518,10 +521,15 @@ export function BuilderForm({
                     required
                     value={String(party.name ?? '')}
                     aria-invalid={nameErr ? 'true' : undefined}
+                    aria-describedby={nameErr ? `co-organizer-${index}-name-error` : undefined}
                     onChange={(e) => onUpdateCoOrganizer(index, 'name', e.target.value)}
                     onBlur={() => onBlurField(`co_organizers.${index}.name`)}
                   />
-                  {nameErr ? <span className="eb-field-error">{nameErr}</span> : null}
+                  {nameErr ? (
+                    <span id={`co-organizer-${index}-name-error`} className="eb-field-error">
+                      {nameErr}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="eb-field">
                   <label className="eb-label" htmlFor={`co-organizer-${index}-url`}>
@@ -1294,10 +1302,15 @@ export function BuilderForm({
                     required
                     value={getTicketField(ticket, 'name')}
                     aria-invalid={nameErr ? 'true' : undefined}
+                    aria-describedby={nameErr ? `ticket-${index}-name-error` : undefined}
                     onChange={(e) => onUpdateTicket(index, 'name', e.target.value)}
                     onBlur={() => onBlurField(`tickets.${index}.name`)}
                   />
-                  {nameErr ? <span className="eb-field-error">{nameErr}</span> : null}
+                  {nameErr ? (
+                    <span id={`ticket-${index}-name-error`} className="eb-field-error">
+                      {nameErr}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="eb-row" style={{ marginTop: '0.85rem' }}>
                   <div className="eb-field">
@@ -1312,10 +1325,15 @@ export function BuilderForm({
                       placeholder="e.g. 25.00"
                       value={getTicketField(ticket, 'price.amount')}
                       aria-invalid={priceErr ? 'true' : undefined}
+                      aria-describedby={priceErr ? `ticket-${index}-price-amount-error` : undefined}
                       onChange={(e) => onUpdateTicket(index, 'price.amount', e.target.value)}
                       onBlur={() => onBlurField(`tickets.${index}.price.amount`)}
                     />
-                    {priceErr ? <span className="eb-field-error">{priceErr}</span> : null}
+                    {priceErr ? (
+                      <span id={`ticket-${index}-price-amount-error`} className="eb-field-error">
+                        {priceErr}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="eb-field">
                     <label className="eb-label" htmlFor={`ticket-${index}-price-currency`}>
@@ -1329,10 +1347,15 @@ export function BuilderForm({
                       placeholder="e.g. USD"
                       value={getTicketField(ticket, 'price.currency')}
                       aria-invalid={currencyErr ? 'true' : undefined}
+                      aria-describedby={currencyErr ? `ticket-${index}-price-currency-error` : undefined}
                       onChange={(e) => onUpdateTicket(index, 'price.currency', e.target.value)}
                       onBlur={() => onBlurField(`tickets.${index}.price.currency`)}
                     />
-                    {currencyErr ? <span className="eb-field-error">{currencyErr}</span> : null}
+                    {currencyErr ? (
+                      <span id={`ticket-${index}-price-currency-error`} className="eb-field-error">
+                        {currencyErr}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
                 <div className="eb-row" style={{ marginTop: '0.85rem' }}>
@@ -1457,7 +1480,7 @@ export function BuilderForm({
                     className="eb-btn eb-btn-secondary eb-btn-sm"
                     onClick={() => onResolvePendingFilename('keep')}
                   >
-                    Keep original filename
+                    Keep original file name
                   </button>
                 ) : null}
                 <button
@@ -1465,7 +1488,7 @@ export function BuilderForm({
                   className="eb-btn eb-btn-sm"
                   onClick={() => onResolvePendingFilename('normalize')}
                 >
-                  Use suggested filename
+                  Use suggested file name
                 </button>
               </div>
             </div>

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { BuilderView, PublishingMode } from '../../../lib/builder-session';
+import { demoteEventHeadings } from '../../../scripts/event-html.ts';
 import {
   focusTargetElement,
   formatByteSize,
@@ -38,6 +39,19 @@ export function OutputPane({
   const [copiedJson, setCopiedJson] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [nextStepsOpen, setNextStepsOpen] = useState(false);
+  const jsonCopyTimerRef = useRef<number | null>(null);
+  const snippetCopyTimerRef = useRef<number | null>(null);
+  const tabRefs = useRef<Record<PreviewTab, HTMLButtonElement | null>>({
+    preview: null,
+    json: null,
+  });
+
+  useEffect(() => {
+    return () => {
+      if (jsonCopyTimerRef.current !== null) window.clearTimeout(jsonCopyTimerRef.current);
+      if (snippetCopyTimerRef.current !== null) window.clearTimeout(snippetCopyTimerRef.current);
+    };
+  }, []);
 
   const missing = view.validation.missingRequired;
   const errors = view.validation.errors;
@@ -49,14 +63,44 @@ export function OutputPane({
     !showValidationErrors &&
     missing.length > 0;
 
-  const copyText = async (text: string, onDone: (ok: boolean) => void) => {
+  const copyText = async (
+    text: string,
+    onDone: (ok: boolean) => void,
+    timerRef: React.RefObject<number | null>,
+  ) => {
     try {
       await navigator.clipboard.writeText(text);
       onDone(true);
-      setTimeout(() => onDone(false), 1800);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        onDone(false);
+      }, 1800);
     } catch {
       onDone(false);
     }
+  };
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const order: PreviewTab[] = ['preview', 'json'];
+    const currentIndex = order.indexOf(activeTab);
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % order.length;
+    if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + order.length) % order.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = order.length - 1;
+    const nextTab = order[nextIndex];
+    onTabChange(nextTab);
+    tabRefs.current[nextTab]?.focus();
   };
 
   const handleJump = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
@@ -157,24 +201,34 @@ export function OutputPane({
       {/* Tabbed preview */}
       <div className="eb-tablist" role="tablist" aria-label="Output preview">
         <button
+          ref={(el) => {
+            tabRefs.current.preview = el;
+          }}
           id="eb-tab-preview"
           type="button"
           role="tab"
           className="eb-tab"
           aria-selected={activeTab === 'preview'}
           aria-controls="eb-panel-preview"
+          tabIndex={activeTab === 'preview' ? 0 : -1}
           onClick={() => onTabChange('preview')}
+          onKeyDown={handleTabKeyDown}
         >
           Event preview
         </button>
         <button
+          ref={(el) => {
+            tabRefs.current.json = el;
+          }}
           id="eb-tab-json"
           type="button"
           role="tab"
           className="eb-tab"
           aria-selected={activeTab === 'json'}
           aria-controls="eb-panel-json"
+          tabIndex={activeTab === 'json' ? 0 : -1}
           onClick={() => onTabChange('json')}
+          onKeyDown={handleTabKeyDown}
         >
           JSON
         </button>
@@ -189,7 +243,7 @@ export function OutputPane({
         >
           <div
             className="eb-preview-card"
-            dangerouslySetInnerHTML={{ __html: view.previewHtml }}
+            dangerouslySetInnerHTML={{ __html: demoteEventHeadings(view.previewHtml) }}
           />
         </div>
       ) : (
@@ -206,7 +260,7 @@ export function OutputPane({
             <button
               type="button"
               className="eb-btn eb-btn-secondary eb-btn-sm"
-              onClick={() => copyText(view.json, setCopiedJson)}
+              onClick={() => copyText(view.json, setCopiedJson, jsonCopyTimerRef)}
             >
               {copiedJson ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
               {copiedJson ? 'Copied' : 'Copy JSON'}
@@ -315,7 +369,7 @@ export function OutputPane({
             <button
               type="button"
               className="eb-btn eb-btn-secondary eb-btn-sm"
-              onClick={() => copyText(view.discoveryLinkSnippet, setCopiedSnippet)}
+              onClick={() => copyText(view.discoveryLinkSnippet, setCopiedSnippet, snippetCopyTimerRef)}
             >
               {copiedSnippet ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
               {copiedSnippet ? 'Copied' : 'Copy link tag'}

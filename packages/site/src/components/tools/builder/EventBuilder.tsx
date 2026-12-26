@@ -58,18 +58,29 @@ function detectBrowserZone(): string {
   }
 }
 
+const SSR_PLACEHOLDER_ID = 'urn:uuid:00000000-0000-0000-0000-000000000000';
+const SSR_PLACEHOLDER_NOW = '1970-01-01T00:00:00.000Z';
+
 export function EventBuilder({ examples = [] }: EventBuilderProps) {
   const draftStore = useMemo(() => new LocalStorageDraftStore(), []);
-  const detectedZone = useMemo(() => detectBrowserZone(), []);
+  const [detectedZone, setDetectedZone] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const autosaveReadyRef = useRef(false);
   const hasUserChangeRef = useRef(false);
   const pendingSaveRef = useRef<BuilderState | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const importRevisionRef = useRef(0);
+  const importAbortRef = useRef<AbortController | null>(null);
 
   const [state, setState] = useState<BuilderState>(() =>
-    createInitialState({ detectedZone }),
+    createInitialState({
+      id: SSR_PLACEHOLDER_ID,
+      now: SSR_PLACEHOLDER_NOW,
+      detectedZone: '',
+    }),
   );
+  const latestStateRef = useRef<BuilderState>(state);
+  latestStateRef.current = state;
   const [selectedExample, setSelectedExample] = useState('');
   const [activeTab, setActiveTab] = useState<PreviewTab>('preview');
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -107,7 +118,14 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
     setState((prev) => updater(prev));
   };
 
+  const cancelPendingImport = () => {
+    importRevisionRef.current += 1;
+    importAbortRef.current?.abort();
+    importAbortRef.current = null;
+  };
+
   const resetToFresh = (message = 'Started a new event.') => {
+    cancelPendingImport();
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -119,7 +137,7 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
     const next = createInitialState({
       site: params.get('site') ?? undefined,
       organizer: params.get('organizer') ?? undefined,
-      detectedZone,
+      detectedZone: detectedZone || detectBrowserZone(),
     });
     setState(next);
     setSelectedExample('');
@@ -135,7 +153,7 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
   };
 
   const applyImport = (text: string, fileName: string, sourceLabel?: string) => {
-    const result = importJsonText(text, fileName, state);
+    const result = importJsonText(text, fileName, latestStateRef.current);
     if (!result.ok) {
       showStatus(result.error, 'warn');
       return;
@@ -161,6 +179,8 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
   useEffect(() => {
     let cancelled = false;
     const params = new URLSearchParams(window.location.search);
+    const browserZone = detectBrowserZone();
+    setDetectedZone(browserZone);
 
     const hydrate = async () => {
       // 1. Validator handoff
@@ -190,27 +210,39 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
       }
 
       // 2. ?example=<file>
-      const exampleParam = params.get('example');
-      if (exampleParam) {
+      const exampleParam = params.get('example')?.trim();
+      if (exampleParam && /^[a-z0-9._-]+\.json$/i.test(exampleParam)) {
+        const controller = new AbortController();
+        importAbortRef.current = controller;
+        const revision = ++importRevisionRef.current;
         try {
-          const response = await fetch(`/examples/${encodeURIComponent(exampleParam)}`);
+          const response = await fetch(`/examples/${encodeURIComponent(exampleParam)}`, {
+            signal: controller.signal,
+          });
           if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
           }
           const text = await response.text();
-          if (cancelled) return;
+          if (cancelled || revision !== importRevisionRef.current) return;
           const result = importJsonText(text, exampleParam);
           if (result.ok) {
             setState(result.state);
             setSelectedExample(exampleParam);
-            hasUserChangeRef.current = true;
             showStatus(`Loaded example ${exampleParam}.`, 'good');
           } else {
             showStatus(result.error, 'warn');
           }
-        } catch {
-          if (!cancelled) {
+        } catch (error) {
+          if (
+            !cancelled &&
+            revision === importRevisionRef.current &&
+            !(error instanceof Error && error.name === 'AbortError')
+          ) {
             showStatus(`Could not load example "${exampleParam}".`, 'warn');
+          }
+        } finally {
+          if (revision === importRevisionRef.current) {
+            importAbortRef.current = null;
           }
         }
         if (!cancelled) {
@@ -234,9 +266,7 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
       const site = params.get('site') ?? undefined;
       const organizer = params.get('organizer') ?? undefined;
       if (!cancelled) {
-        if (site || organizer) {
-          setState(createInitialState({ site, organizer, detectedZone }));
-        }
+        setState(createInitialState({ site, organizer, detectedZone: browserZone }));
         autosaveReadyRef.current = true;
       }
     };
@@ -245,7 +275,7 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
     return () => {
       cancelled = true;
     };
-  }, [draftStore, detectedZone]);
+  }, [draftStore]);
 
   // Debounced autosave to LocalStorageDraftStore, flushed on unmount
   useEffect(() => {
@@ -264,7 +294,7 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
   }, [state, draftStore]);
 
   useEffect(() => {
-    return () => {
+    const flushAutosave = () => {
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -273,6 +303,17 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
         saveAutosave(draftStore, pendingSaveRef.current);
         pendingSaveRef.current = null;
       }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushAutosave();
+    };
+    window.addEventListener('pagehide', flushAutosave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushAutosave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      cancelPendingImport();
+      flushAutosave();
     };
   }, [draftStore]);
 
@@ -292,6 +333,33 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
     }
   };
 
+  const fetchExampleAndImport = async (file: string, title: string) => {
+    cancelPendingImport();
+    const controller = new AbortController();
+    importAbortRef.current = controller;
+    const revision = importRevisionRef.current;
+    try {
+      const response = await fetch(`/examples/${encodeURIComponent(file)}`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const text = await response.text();
+      if (revision !== importRevisionRef.current) return;
+      applyImport(text, file, `Loaded example ${title}.`);
+    } catch (error) {
+      if (
+        revision === importRevisionRef.current &&
+        !(error instanceof Error && error.name === 'AbortError')
+      ) {
+        showStatus(`Could not load example "${file}".`, 'warn');
+      }
+    } finally {
+      if (revision === importRevisionRef.current) {
+        importAbortRef.current = null;
+      }
+    }
+  };
+
   const handleExampleSelect = async (file: string) => {
     setSelectedExample(file);
     if (!file) return;
@@ -304,20 +372,14 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
       });
       return;
     }
-    try {
-      const response = await fetch(`/examples/${encodeURIComponent(file)}`);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const text = await response.text();
-      applyImport(text, file, `Loaded example ${match?.title ?? file}.`);
-    } catch {
-      showStatus(`Could not load example "${file}".`, 'warn');
-    }
+    await fetchExampleAndImport(file, match?.title ?? file);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    cancelPendingImport();
     try {
       const buffer = await file.arrayBuffer();
       const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
@@ -347,18 +409,12 @@ export function EventBuilder({ examples = [] }: EventBuilderProps) {
       return;
     }
     if (action.type === 'import-file') {
+      cancelPendingImport();
       applyImport(action.text, action.fileName);
       return;
     }
     if (action.type === 'load-example') {
-      try {
-        const response = await fetch(`/examples/${encodeURIComponent(action.file)}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const text = await response.text();
-        applyImport(text, action.file, `Loaded example ${action.title}.`);
-      } catch {
-        showStatus(`Could not load example "${action.file}".`, 'warn');
-      }
+      await fetchExampleAndImport(action.file, action.title);
     }
   };
 
