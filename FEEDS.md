@@ -62,10 +62,13 @@ The event document, not the summary, supplies structured attendance and registra
 A third-party feed's link or a copied ID does not prove organizer authority.
 Retain directory provenance separately from source provenance. When a directory
 or converter publishes the OpenAjang JSON on behalf of an organizer who does not
-yet host one, keep that publishing source distinct from the organizer's site. If
-a document link is not established by the Event URL, report its authority as
-unverified according to consumer policy. A conflicting source MUST NOT silently
-overwrite a known event.
+yet host one, keep that publishing source distinct from the organizer's site.
+When an entry links to a JSON document hosted on a different origin from its
+HTTP(S) `id`, treat entry-ID authority as unverified rather than origin-matched,
+and warn if the retrieved document's `url` disagrees with the entry's `text/html`
+Event URL. If a document link is not established by the Event URL, report its
+authority as unverified according to consumer policy. A conflicting source MUST
+NOT silently overwrite a known event.
 
 A directory MUST refresh a source according to its own documented freshness policy
 before claiming a new source change. A consumer SHOULD refresh saved events directly
@@ -116,10 +119,12 @@ event exists or that an event changed. The event documents stay the authority fo
 dates, location, registration, and status.
 
 A publisher feed and a directory feed share the entry contract in section 1 and
-differ in role. A publisher feed lists one publisher's events, and a document
+differ in role. A publisher feed lists one publisher's own events, and a document
 reached through it is as authoritative as that publisher's own site establishes.
-A directory feed aggregates many publishers and carries directory provenance
-(section 2). A consumer SHOULD record which kind of feed it learned an event from.
+A directory feed aggregates events from third-party organizers and carries
+directory provenance (section 2), even when the directory hosts all converted
+JSON documents on its own origin. A consumer SHOULD record which kind of feed it
+learned an event from.
 
 ### 6.1 Discovery
 

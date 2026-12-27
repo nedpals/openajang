@@ -86,6 +86,8 @@ The `-unstable` keys below exist for the included [examples](/examples/) and are
 
 A recording alone does not make an event virtual or hybrid ([spec §6.2](/spec/#62-location)), which is why `openajang:broadcast-unstable` leaves the core `location` physical.
 
+An additional worked candidate, `openajang:provenance-unstable`, explores optional self-asserted derivation provenance for converted, editorially corrected, or merged listings; see [`experimental-extensions.md`](https://github.com/nedpals/openajang/blob/master/experimental-extensions.md) and its [candidate profile](https://github.com/nedpals/openajang/blob/master/extensions/openajang-provenance-unstable/PROFILE.md).
+
 ## For publishers
 
 1. Draft the required fields, `description`, and any registration or venue `instructions` before adding extensions.

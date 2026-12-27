@@ -395,10 +395,10 @@ Use it on the rendered container's HTML `lang` attribute (for example `<article 
 
 The document carries `updated_at`, the instant of the publisher's last material change. Your app separately knows when it last retrieved the document. Ticket availability is current only as of `updated_at` and is never an inventory guarantee ([Spec §7.2](/spec/#72-tickets)). The registration link stays authoritative at submission time, and a form can close without the JSON changing ([Spec §7.1](/spec/#71-registration)).
 
-Wherever someone decides to attend or buy, show how fresh the information is ([§10](/spec/#10-security-and-operational-requirements)) and refresh before time-sensitive claims ([§7.1](/spec/#71-registration)). Keep the two clocks apart:
+Wherever someone decides to attend or buy, show how fresh the information is ([§10](/spec/#10-security-and-operational-requirements)) and refresh before time-sensitive claims ([§7.1](/spec/#71-registration)). Keep the two clocks apart, and avoid claiming the organizer edited the listing unless organizer authorship is independently established (a directory or converter maintains `updated_at` when hosting a converted or curated document):
 
 ```html
-<p>Organizer last updated this listing on 29 October 2026.</p>
+<p>Listing updated on 29 October 2026.</p>
 <p>Checked 2 hours ago.</p>
 ```
 
@@ -468,7 +468,9 @@ Keep the three trust labels visually distinct in your UI (see [source relationsh
 - Say **"Source-linked"** when the event page links to the document or continuity is confirmed, without implying the organizer was verified.
 - Show **"Organizer verified"** only when directory policy independently verified the publisher, and state what was checked.
 
-Keep valid direct unverified imports visible, bound to the source the user followed, and never silently replace them with a same-ID document from another origin ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts)). `@openajang/resolver` separates `documentUrl` from `declaredEventUrl` in its provenance object to support this display.
+Keep valid direct unverified imports visible, bound to the source the user followed, and never silently replace them with a same-ID document from another origin ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts)). `@openajang/resolver` separates `documentUrl` from `declaredEventUrl` in its provenance object and exposes `sourceRelationship` (`"source-linked"` vs `"unverified"`) to support this display.
+
+For converted, editorially corrected, or merged directory listings, show the serving host (and optional core `publisher.name`) as the publisher of the listing, keep the relationship to the declared Event URL visibly unverified when there is no link-back, and label `updated_at` as a listing update rather than an organizer update. If the document includes the optional experimental `openajang:provenance-unstable` extension, treat its disclosed `method`, `sources`, and `conflicted_fields` as self-asserted context from the serving publisher—never as organizer verification.
 
 What not to do:
 

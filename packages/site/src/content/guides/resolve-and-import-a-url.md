@@ -171,8 +171,36 @@ Two documents with the same effective Event ID from different sources are not au
 | Unauthorized same-ID copy with an altered registration URL | No continuity from the previously followed source; the copy only reuses the Event ID. | Unverified; the copy does not inherit authority. | Do not overwrite the established registration URL or event. Retain the previous representation and provenance, quarantine the competing claim, and require continuity from the previous source before switching. |
 | Host or path migration with demonstrable continuity | A redirect or changed representation controlled by the previous source confirms the new location while preserving the Event ID. | Still directory policy; continuity is not organizer verification. | Accept the replacement after checking the same ID and continuity. Record redirect and verification history and keep old provenance. |
 | Directory or publisher feed listing | A feed entry links to the document, but the feed itself grants no authority over the document. | Feed listing establishes neither relationship authority nor organizer identity. | Store feed provenance separately, resolve the linked document under its own rules, and bind the saved event to the followed document source. |
+| Directory-hosted converted, edited, or merged listing (direct JSON fetch) | No link-back from the organizer's Event URL; the consumer retrieved JSON directly from the directory host (`sourceRelationship: "unverified"`). | Unverified; serving host, `publisher`, and any self-declared provenance extension do not prove organizer identity. | Accept visibly as unverified, attribute the serving directory host, display `updated_at` as a listing update (not an organizer update), bind refreshes to the directory's Document URL, and keep the core reading truthful even if extensions are stripped. |
 
 All retrieval and verification still treat every source as untrusted and apply the security rules below.
+
+### Converted, editorially corrected, and merged documents (end-to-end walkthrough)
+
+When an organizer does not yet host an OpenAjang document, a conversion service or directory often converts an existing public event page (for example, `https://organizer.example.org/events/autumn-meetup-2026`), reviews or edits it, and publishes JSON at its own URL (`https://directory.example.net/events/autumn-meetup-2026.openajang.json`). Tracing what survives across hops clarifies what belongs in core 0.1 versus directory-private metadata versus optional extensions:
+
+| Hop | Actors and URLs | What survives in core 0.1 + HTTP | What stays private or requires optional disclosure |
+| --- | --- | --- | --- |
+| 1. Conversion service | Organizer page `organizer.example.org/...` (no `<link rel="alternate">`) → converter output | `id`/`url` (`organizer.example.org/...`), `organizer`, serving `publisher`, and converter-maintained `updated_at` ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). | Raw HTML snapshots, parser selectors, extraction confidence, internal crawl/retrieval clocks, and upstream extraction URL if distinct from `url`. |
+| 2. Editorial review or conflict merge | Directory fixes a room name or encounters a secondary listing with a conflicting start time | Revised core fields, conservative core reading with plain-text caveats in `description`/`status_note`, directory as `publisher`, and advancing `updated_at`. | Private editor names/emails, moderation queues, raw competing field values, and which specific fields were edited vs. extracted. |
+| 3. Directory publication | Direct JSON at `directory.example.net/...json` (and optional directory Atom feed) | Pure OpenAjang 0.1 JSON, HTTP `ETag`/`Last-Modified`, and separate Atom feed `entry.updated` / feed `author`. | Directory's internal verification notes and source-relationship audit trail stay in application metadata, never as trust badges inside the event JSON. |
+| 4. Independent downstream consumer | Fetches `directory.example.net/...json` directly (or via directory feed) | Unforgeable `documentUrl` (`directory.example.net`), `declaredEventUrl` (`organizer.example.org`), `viaDiscovery: false`, `sourceRelationship: "unverified"`, `publisher`, and `updated_at`. | Without an optional extension, the consumer cannot distinguish an automated conversion from an editorial correction or merged record—though it already has everything needed to avoid claiming organizer authorship. |
+
+**Core 0.1 field rules for converted and republished documents:**
+
+- **`publisher`:** Identifies the party serving the retrieved JSON document. When a directory republishes or edits a converted document, `publisher` names that directory rather than an upstream converter or the organizer.
+- **`same_as`:** Remains strictly duplicate-listing hints; do not repurpose `same_as` as an unlabelled extraction-source pointer.
+- **`updated_at`:** Tracks the serving publisher's last material change to the JSON representation. Preserve it across unchanged re-fetches and display it as `"Listing updated …"` rather than `"Organizer last updated …"` unless organizer authorship is established.
+
+**Optional cooperative disclosure (`openajang:provenance-unstable`):**
+
+Core 0.1 does not add mandatory or optional core provenance fields. Cooperative directories that want downstream consumers to distinguish `"converted"`, `"editorial"`, and `"merged"` listings—or cite public upstream URLs, `upstream_modified_at`, and `conflicted_fields` (field names only)—can experiment with the worked candidate extension profile in `extensions/openajang-provenance-unstable/PROFILE.md`.
+
+- **Privacy:** Keep private editor identities, moderation notes, raw scrape traces, and tokened/internal URLs out of published JSON.
+- **Stability (#25):** Never place volatile `retrieved_at` clocks inside the event JSON; mutating bytes on unchanged re-fetches breaks `ETag` caching and `updated_at` discipline.
+- **Compatibility and trust (#6):** Core validity and truthful caveats in `description`/`status_note` must hold when extensions are stripped. An in-document provenance extension is always a self-assertion by the serving publisher, never proof of source linkage or organizer identity.
+
+Reproducible decision-table fixtures for converted, editorially corrected, and merged listings live in `tests/fixtures/trust/`.
 
 ## Report relationship warnings
 
@@ -181,7 +209,7 @@ After retrieving a document, compare its declared `url` with the page you starte
 - Discovery started from HTML: `url` should equal the final HTML URL or an unambiguous head canonical link under the comparison rules above. If it does not, report a relationship warning rather than presenting the event as endorsed by that page.
 - Direct JSON: `url` is the human page the document declares and need not equal the Document URL. Cross-origin JSON is allowed when explicitly linked, and a direct document's claim to another site establishes no authority over that site.
 
-A warning is recorded or displayed; it does not have to fail the import. Source linkage and relationship warnings are separate metadata: the warning records a mismatch, while source linkage requires the relationship evidence above ([§8.2](/spec/#82-html-discovery)).
+A warning is recorded or displayed; it does not have to fail the import. Source linkage and relationship warnings are separate metadata: the warning records a mismatch, while source linkage requires the relationship evidence above ([§8.2](/spec/#82-html-discovery)). Conservatively, `@openajang/resolver` sets `sourceRelationship: "unverified"` whenever `relationshipWarnings` is nonempty so callers do not display an unconfirmed mismatch as source-linked.
 
 ## Security requirements for a network-facing resolver
 
