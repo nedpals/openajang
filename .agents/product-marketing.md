@@ -1,6 +1,6 @@
 # Product marketing context
 
-**Document version:** v2
+**Document version:** v3
 **Last updated:** 2026-12-27
 
 ## Product overview
@@ -75,7 +75,8 @@ OpenAjang serves two primary audiences across different pages on the site, plus 
 
 ## Competitive landscape
 
-- **Direct:** None as a hosted product; closest open-format peers are Schema.org Event, iCalendar (RFC 5545), and JSCalendar (RFC 8984). Those specs are more general and do not define a single small URL-import contract with direct registration fields and incomplete-announcement states.
+- **Open JSON peers (checked December 27, 2026):** Open Evnt's 0.2 draft supports multilingual fields, partial dates down to year precision, and multiple occurrences at one venue. OpenTechEvents 0.6.0 defines event documents and JSON feeds for tech communities, with shared admission for multi-part events and fields for proposals, speakers, and recordings. [Open Evnt event spec](https://github.com/openevnt/evnt/blob/main/docs/spec/open-evnt-event.md) · [OpenTechEvents 0.6 spec](https://github.com/OpenTechEvents/opentechevents-spec/blob/main/spec/v0.6/README.md)
+- **Adjacent formats:** Schema.org Event serves web markup and search, while iCalendar (RFC 5545) and JSCalendar (RFC 8984) serve calendaring. The OpenAjang conversion guide explains which details carry across and where exports lose information. [Conversion guide](../CONVERSIONS.md)
 - **Secondary:** Hosted event platforms (Eventbrite, Luma, Facebook Events). They solve ticketing and discovery inside their own walled gardens, requiring organizers to move listings or maintain duplicates.
 - **Indirect:** Manual cross-posting across chat groups, social feeds, and static HTML pages. Free and familiar, but updates drift out of sync quickly.
 
@@ -198,5 +199,6 @@ The site uses a split register matched to each tool's reader.
 
 *Newest first. One line per revision: what changed and why.*
 
+- v3 (2026-12-27) adds Open Evnt and OpenTechEvents to the competitive landscape based on the December spec review.
 - v2 (2026-12-27): Added converter/bridge maintainers, added the copycat and lookalike-domain objection, refreshed proof points from `TEST-REPORT.md` (`0.1.0-rc.8` TS, `0.1.0rc5` Python, `42/42` 3-adapter HTTP interop, live HTTPS, Validator Compare tab), and logged three active positioning/docs learnings.
 - v1 (2026-12-26): Initial context documenting OpenAjang positioning, tool-level audience split, anti-personas, and split brand voice.
