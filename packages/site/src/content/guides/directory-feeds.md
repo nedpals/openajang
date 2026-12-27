@@ -192,6 +192,8 @@ When an organizer moves from a bridge-managed feed to native OpenAjang publishin
 3. Reconcile each event document under existing continuity rules. Where the native document keeps the same Event ID and confirms continuity (such as a redirect or updated HTML discovery link on the canonical Event URL), switch the followed Document URL and record the migration history. Where the native listing uses a different Event ID, keep both records distinct rather than silently merging them ([spec §5.1](/spec/#51-identity)).
 4. Retire the old bridge subscription once the handoff is complete, while keeping its provenance history on record.
 
+When the native document carries a different effective Event ID, publish a new Atom `<entry>` using the native ID. Reusing the old entry's `id` with a link to the new-ID JSON triggers an `id_mismatch` profile error. Avoid leaving detached converted entries frozen at `scheduled` in the feed while the native event cancels or moves; see [Reconciling converted and native identities](/docs/store-and-refresh-events/#reconciling-converted-and-native-identities) for survivor republication, `410 Gone` retirement, and bounded overlap guidance.
+
 ### Worked example: two feeds, a handoff, and a copycat
 
 Suppose an indexer tracks **Community Build Night** (`id: "https://community.example.org/events/build-night-2026"`). Keeping four records separate avoids overwriting the wrong source:

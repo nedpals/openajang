@@ -470,7 +470,7 @@ Keep the three trust labels visually distinct in your UI (see [source relationsh
 
 Keep valid direct unverified imports visible, bound to the source the user followed, and never silently replace them with a same-ID document from another origin ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts)). `@openajang/resolver` separates `documentUrl` from `declaredEventUrl` in its provenance object and exposes `sourceRelationship` (`"source-linked"` vs `"unverified"`) to support this display.
 
-For converted, editorially corrected, or merged directory listings, show the serving host (and optional core `publisher.name`) as the publisher of the listing, keep the relationship to the declared Event URL visibly unverified when there is no link-back, and label `updated_at` as a listing update rather than an organizer update. If the document includes the optional experimental `openajang:provenance-unstable` extension, treat its disclosed `method`, `sources`, and `conflicted_fields` as self-asserted context from the serving publisher—never as organizer verification.
+For converted, editorially corrected, or merged directory listings, show the serving host (and optional core `publisher.name`) as the publisher of the listing, keep the relationship to the declared Event URL visibly unverified when there is no link-back, and label `updated_at` as a listing update rather than an organizer update. If the document includes the optional experimental `openajang:provenance-unstable` extension, treat its disclosed `method`, `sources`, and `conflicted_fields` as self-asserted context from the serving publisher, never as organizer verification.
 
 What not to do:
 
