@@ -4,6 +4,10 @@ import {
   buildAtomFeedXml,
   buildCancelledEvent,
   buildCompetingOriginCEvent,
+  buildConvertedAutumnInitial,
+  buildConvertedAutumnSurvivor,
+  buildConvertedAutumnSurvivorCancelled,
+  buildConvertedAutumnSurvivorRollback,
   buildCrossOriginEvent,
   buildDateOnlyEvent,
   buildDifferentIdEvent,
@@ -13,6 +17,8 @@ import {
   buildImplicitHeadEvent,
   buildInvalidPayloads,
   buildMismatchedUrlEvent,
+  buildNativeAutumnCancelled,
+  buildNativeAutumnEvent,
   buildPastDateOnlyEvent,
   buildPastTimedEvent,
   buildPostponedEvent,
@@ -138,7 +144,9 @@ export async function startInteropServers() {
     removableMode: 'v1',
     redirectSourceMode: 'v1',
     feedSnapshot: 1,
-    f1Mode: 'v1'
+    f1Mode: 'v1',
+    convertedMode: 'initial',
+    nativeAutumnMode: 'no-link'
   };
 
   /** @type {Array<{ origin: string, method: string, path: string, url: string, headers: Record<string, string | string[] | undefined>, timestamp: string }>} */
@@ -348,6 +356,46 @@ export async function startInteropServers() {
       return;
     }
 
+    // Organizer autumn meetup page & native JSON (Issue #26 reconciliation)
+    if (pathname === '/events/autumn-meetup') {
+      const headExtra =
+        state.nativeAutumnMode === 'no-link'
+          ? ''
+          : `<link rel="alternate" type="application/vnd.openajang+json" href="/events/autumn-meetup.openajang.json">`;
+      sendHtml(
+        res,
+        htmlPage({
+          title: 'Autumn Civic Meetup 2027',
+          headExtra,
+          body: '<p>Evening gathering for local organizers and open-standards maintainers.</p>'
+        }),
+        {
+          etag: state.nativeAutumnMode === 'no-link' ? '"html-autumn-nolink"' : '"html-autumn-native"'
+        }
+      );
+      return;
+    }
+
+    if (pathname === '/events/autumn-meetup.openajang.json') {
+      if (state.nativeAutumnMode === 'no-link') {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+      }
+      if (state.nativeAutumnMode === 'cancelled') {
+        sendJson(req, res, buildNativeAutumnCancelled(origins), {
+          etag: '"native-autumn-cancelled"',
+          lastModified: 'Thu, 24 Dec 2026 09:00:00 GMT'
+        });
+        return;
+      }
+      sendJson(req, res, buildNativeAutumnEvent(origins), {
+        etag: '"native-autumn-v1"',
+        lastModified: 'Fri, 18 Dec 2026 09:00:00 GMT'
+      });
+      return;
+    }
+
     // Lifecycle fixtures (HTML + JSON)
     const lifecycleRoutes = [
       ['/events/date-only', buildDateOnlyEvent, '"date-only-v1"'],
@@ -517,6 +565,50 @@ export async function startInteropServers() {
     const pathname = parsed.pathname;
     const origins = { originA, originB, originC };
 
+    if (pathname === '/events/converted-autumn.openajang.json') {
+      switch (state.convertedMode) {
+        case 'survivor':
+          sendJson(req, res, buildConvertedAutumnSurvivor(origins), {
+            etag: '"converted-autumn-v2"',
+            lastModified: 'Tue, 22 Dec 2026 10:00:00 GMT'
+          });
+          return;
+        case 'survivor-rollback':
+          sendJson(req, res, buildConvertedAutumnSurvivorRollback(origins), {
+            etag: '"converted-autumn-rollback"',
+            lastModified: 'Wed, 23 Dec 2026 10:00:00 GMT'
+          });
+          return;
+        case 'swap-native-id':
+          sendJson(req, res, buildNativeAutumnEvent(origins), {
+            etag: '"converted-autumn-swap-native"',
+            lastModified: 'Fri, 18 Dec 2026 09:00:00 GMT'
+          });
+          return;
+        case 'redirect-to-native':
+          res.writeHead(301, { Location: `${originA}/events/autumn-meetup.openajang.json` });
+          res.end();
+          return;
+        case 'gone':
+          res.writeHead(410, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Gone');
+          return;
+        case 'survivor-cancelled':
+          sendJson(req, res, buildConvertedAutumnSurvivorCancelled(origins), {
+            etag: '"converted-autumn-cancelled"',
+            lastModified: 'Wed, 23 Dec 2026 12:00:00 GMT'
+          });
+          return;
+        case 'initial':
+        default:
+          sendJson(req, res, buildConvertedAutumnInitial(origins), {
+            etag: '"converted-autumn-v1"',
+            lastModified: 'Sun, 20 Dec 2026 12:00:00 GMT'
+          });
+          return;
+      }
+    }
+
     if (pathname === '/events/cross-origin.openajang.json') {
       sendJson(req, res, buildCrossOriginEvent(origins), {
         etag: '"cross-origin-v1"',
@@ -636,12 +728,20 @@ export async function startInteropServers() {
     setF1Mode(mode) {
       state.f1Mode = mode;
     },
+    setConvertedMode(mode) {
+      state.convertedMode = mode;
+    },
+    setNativeAutumnMode(mode) {
+      state.nativeAutumnMode = mode;
+    },
     reset() {
       state.summitMode = 'v1';
       state.removableMode = 'v1';
       state.redirectSourceMode = 'v1';
       state.feedSnapshot = 1;
       state.f1Mode = 'v1';
+      state.convertedMode = 'initial';
+      state.nativeAutumnMode = 'no-link';
       requests.length = 0;
     },
     clearRequests() {

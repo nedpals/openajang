@@ -853,6 +853,190 @@
   overflow-wrap: anywhere;
 }
 
+.vi-summary-wide {
+  grid-column: 1 / -1;
+}
+
+.vi-inline-tag {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  vertical-align: middle;
+}
+
+.vi-inline-tag--bad {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.vi-inline-tag--warn {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.vi-summary-note {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.vi-detail-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.vi-detail-list li {
+  overflow-wrap: anywhere;
+}
+
+.vi-source-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.vi-field-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.vi-field-list code {
+  font-size: 0.78rem;
+}
+
+.vi-provenance-ignored {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.vi-compare-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.vi-compare-textarea {
+  display: block;
+  width: 100%;
+  min-height: 11rem;
+  resize: vertical;
+  font: 400 0.82rem/1.55 ui-monospace, monospace;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  padding: 0.75rem;
+  tab-size: 2;
+  box-shadow: none;
+}
+
+.vi-compare-output {
+  margin-top: 1rem;
+}
+
+.vi-compare-banner {
+  margin: 0 0 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--fg);
+}
+
+.vi-compare-banner[data-state='changed'] {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.vi-compare-banner[data-state='warning'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.vi-compare-banner[data-state='mismatch'],
+.vi-compare-banner[data-state='invalid'],
+.vi-compare-banner[data-state='error'] {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.vi-compare-message {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.vi-compare-guidance {
+  margin: 0.3rem 0 0;
+  font-size: 0.84rem;
+  color: var(--fg);
+}
+
+.vi-compare-grid > div[data-highlight='mismatch'] {
+  border-color: var(--bad);
+}
+
+.vi-compare-grid > div[data-highlight='warning'] {
+  border-color: var(--accent);
+}
+
+.vi-compare-grid > div[data-highlight='changed'] {
+  border-color: var(--muted);
+}
+
+.vi-compare-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.vi-compare-pair > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vi-compare-role {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 0.1rem;
+}
+
+.vi-compare-diag-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.84rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.vi-compare-diag-list li {
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
   .vi-source-bar {
     flex-direction: column;
@@ -866,6 +1050,10 @@
   .vi-stages > div + div {
     border-left: 0;
     border-top: 1px solid var(--line);
+  }
+
+  .vi-compare-pair {
+    grid-template-columns: 1fr;
   }
 
   .vi-overflow-hint {

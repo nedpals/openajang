@@ -42,7 +42,9 @@ postponed, or completed events. Omit offline registration actions without a URL.
 
 Report omitted registration-required/state semantics, publisher provenance,
 `updated_at`, unannounced/tentative venue certainty, unsupported series relationships,
-and unknown extensions. Do not invent a Schema.org Event `dateModified` property
+and unknown extensions. Distinct effective Event IDs export as separate Schema.org
+`@id` records, so a converted listing and a different-ID native document remain
+distinct items in downstream consumers. Do not invent a Schema.org Event `dateModified` property
 or imply generated markup guarantees search eligibility. When `co_organizers` is
 present, emit `organizer` as `[organizer, ...co_organizers]` and report that
 Schema.org does not distinguish the primary host from co-hosts. A TBA physical
@@ -96,7 +98,10 @@ are adapter conventions; generic clients may show them as ordinary links. Retain
 closed/cancelled states in descriptive text without an active registration link.
 Ticket links/descriptions do not preserve structured price, registration
 requirements, eligibility, component coverage, or inventory semantics. Emit
-diagnostics for these losses. Fractional instants are represented without rounding
+diagnostics for these losses. Because `uid` derives from the effective Event ID,
+a converted listing and a different-ID native document export as separate
+JSCalendar objects, and `publisher`, `same_as`, and `extensions` are omitted;
+keep directory-reconciled caveats in `description` or `status_note`. Fractional instants are represented without rounding
 in UTC start and duration strings at the core's full precision of up to six
 fractional digits.
 
@@ -134,7 +139,10 @@ a diagnostic.
 a reschedule as an update. Event IDs are URIs and are not rewritten or case-folded.
 Two publishers cannot collide unless they reuse an ID. If an event's URL changes
 and it has no explicit `id`, its effective ID changes and clients will see a new
-event. Publishers who expect to move should set `id` from the start.
+event. Publishers who expect to move should set `id` from the start. For the same
+reason, a converted record and a later native record with a different effective
+Event ID export as two separate `UID` entries (just as they produce separate
+Schema.org `@id` and JSCalendar `uid` values).
 
 ### Dates
 
@@ -182,7 +190,9 @@ property is written, so the file is a calendar entry and not an invitation.
 Virtual attendance is text in the description. When `virtual.url` is absent, omit
 the URL line and retain `platform`, `instructions`, and `status`. Any published
 URL may be an information page rather than a direct join link. Publisher, series,
-`same_as`, image, language, and extensions are omitted with diagnostics.
+`same_as`, image, language, and extensions are omitted with diagnostics. Put any
+caveats needed by directory-reconciled calendar readers in descriptive text
+(`description` or `status_note`).
 
 ### Example
 

@@ -49,6 +49,55 @@ The evidence that supports a migration is listed in [Migrations and continuity e
 
 Feed discovery is separate provenance. A directory or publisher feed entry can point at a document, but the feed does not authenticate it or grant authority over its Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). Store the feed URL, entry ID, entry `updated` and retrieval time in their own fields.
 
+## Reconciling converted and native identities
+
+OpenAjang 0.1 core invariants hold without change in this workflow. There is no schema or core-contract change for cross-ID handoff: linking, migrating, and retiring across two distinct effective Event IDs stays application and directory policy.
+
+The common case starts when a directory or an internal converter bridge converts an existing event page and assigns a generated effective Event ID (such as a `urn:uuid:` value). Later, the organizer publishes a native OpenAjang document for that same page with a different effective Event ID (for example, the canonical event URL). Because the two documents carry different effective Event IDs, a storing consumer cannot treat the native document as a revision of the converted record.
+
+### Record an explicit cross-ID link
+
+Store the link between both records in internal application metadata, outside the OpenAjang event JSON. Never merge the two documents silently or transfer authority solely because their URLs, titles, or IDs look alike. Keep both Event IDs, both Document URLs and origins, the observed verification basis (such as HTML `source-linked` discovery), and the time the decision was recorded:
+
+```jsonc
+{
+  "priorEventId": "urn:uuid:2f7d6c4e-8b3a-4c1f-9a2e-6d5b8c7a1042",
+  "priorDocumentUrl": "https://directory.example.net/events/autumn-meetup-2026.openajang.json",
+  "priorOrigin": "https://directory.example.net",
+  "successorEventId": "https://organizer.example.org/events/autumn-meetup-2026",
+  "successorDocumentUrl": "https://organizer.example.org/events/autumn-meetup-2026.openajang.json",
+  "successorOrigin": "https://organizer.example.org",
+  "verificationBasis": "html-source-linked",
+  "decidedAt": "2026-10-18T11:30:00Z"
+}
+```
+
+### Choose one lifecycle path for the older converted ID
+
+Once the native document is known, pick one of three paths for the older converted ID so downstream consumers following it are never left with a frozen `scheduled` ghost.
+
+1. Keep serving a directory-owned survivor revision under the old converted ID. The directory remains the `publisher` and continues to own `updated_at`, advancing it monotonically on material changes. Never copy an earlier upstream `updated_at` back onto the survivor, because rolling `updated_at` backward breaks consumer freshness checks. Propagate critical lifecycle changes such as cancellation or rescheduling so apps still bound to the old ID learn about them. An optional `openajang:provenance-unstable` block with `method: "merged"` can cite both public upstream URLs, while core `description` or `status_note` carries plain-text caveats that stay truthful if extensions are stripped.
+2. Retire the old converted ID explicitly with `410 Gone` and link or publish the native listing separately. Drop the old converted entry from the directory feed and return `410 Gone` at the old converted Document URL. Downstream consumers bound to the old ID record `removed` with `cancelled: false`, keeping removal separate from event cancellation and avoiding a silent ID swap.
+3. Run a bounded overlap window. Keep both entries visibly distinct during a documented transition period with plain-text guidance in `status_note` pointing readers toward the organizer's native listing. Refresh the older record throughout the overlap window so it never detaches into an unrefreshed `scheduled` copy while the native event cancels or moves.
+
+### Mirroring versus linking native documents
+
+If a directory or converter bridge re-hosts a copy of a native document on its own origin and sets or rewrites `updated_at`, it is publishing a directory representation. Set `publisher` to the directory or bridge name instead of leaving the organizer's `publisher` on a re-timestamped mirror. To preserve the organizer's `source-linked` authority and native `updated_at`, point feed entries directly at the organizer's Document URL.
+
+### What breaks when IDs are swapped in place
+
+Replacing a converted Document URL with a different-ID native document, or returning a `301` redirect to it, makes storing consumers hit an identity conflict and keep the older representation. In Atom feeds, reusing an existing `<entry>` with a JSON link whose document carries a different effective Event ID produces an `id_mismatch` profile error. Publishing a different-ID native listing requires a new `<entry>` carrying the native ID.
+
+### Explicit ID switches in storing consumers
+
+Personal apps and other internal storing consumers do not need a full merge interface. When a user explicitly switches from a saved converted ID to a different native ID, store and follow the new effective Event ID under its own primary key, then archive, hide, or remove the old record separately. Never overwrite `event` inside the old ID's key slot, because every subsequent refresh would trigger an identity conflict again.
+
+### Limits of `same_as` and derived exports
+
+`same_as` accepts only HTTP(S) URLs, so `urn:uuid:` identifiers cannot appear there. Even when both IDs are HTTP(S) URLs, `same_as` stays a duplicate-listing hint and provides no proof of identity or authority.
+
+Schema.org `@id`, JSCalendar `uid`, and iCalendar `UID` all derive from the effective Event ID, so converted and native documents export as two separate records in downstream tools. Because calendar exports omit `publisher`, `same_as`, and `extensions` with diagnostics, put any caveats that matter for directory-reconciled records in plain descriptive text (`description` or `status_note`).
+
 ## Refresh outcomes
 
 Refresh a saved event by requesting its Document URL again. [Spec §8.3](/spec/#83-redirects-caching-and-refresh) sets the required behavior for each response. `refreshOpenAjang` maps those responses to `outcome: 'updated'` for a valid `200`, `'unchanged'` for `304`, `'not_found'` for `404`, `'gone'` for `410` and `'failed'` for an invalid `200`, other HTTP errors, network failures or security rejections. An `updated` outcome is a candidate revision: check the same Event ID and source continuity before accepting it, then store the returned event, provenance and validators.

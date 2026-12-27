@@ -184,7 +184,7 @@ When an organizer does not yet host an OpenAjang document, a conversion service 
 | 1. Conversion service | Organizer page `organizer.example.org/...` (no `<link rel="alternate">`) → converter output | `id`/`url` (`organizer.example.org/...`), `organizer`, serving `publisher`, and converter-maintained `updated_at` ([Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). | Raw HTML snapshots, parser selectors, extraction confidence, internal crawl/retrieval clocks, and upstream extraction URL if distinct from `url`. |
 | 2. Editorial review or conflict merge | Directory fixes a room name or encounters a secondary listing with a conflicting start time | Revised core fields, conservative core reading with plain-text caveats in `description`/`status_note`, directory as `publisher`, and advancing `updated_at`. | Private editor names/emails, moderation queues, raw competing field values, and which specific fields were edited vs. extracted. |
 | 3. Directory publication | Direct JSON at `directory.example.net/...json` (and optional directory Atom feed) | Pure OpenAjang 0.1 JSON, HTTP `ETag`/`Last-Modified`, and separate Atom feed `entry.updated` / feed `author`. | Directory's internal verification notes and source-relationship audit trail stay in application metadata, never as trust badges inside the event JSON. |
-| 4. Independent downstream consumer | Fetches `directory.example.net/...json` directly (or via directory feed) | Unforgeable `documentUrl` (`directory.example.net`), `declaredEventUrl` (`organizer.example.org`), `viaDiscovery: false`, `sourceRelationship: "unverified"`, `publisher`, and `updated_at`. | Without an optional extension, the consumer cannot distinguish an automated conversion from an editorial correction or merged record—though it already has everything needed to avoid claiming organizer authorship. |
+| 4. Independent downstream consumer | Fetches `directory.example.net/...json` directly (or via directory feed) | Unforgeable `documentUrl` (`directory.example.net`), `declaredEventUrl` (`organizer.example.org`), `viaDiscovery: false`, `sourceRelationship: "unverified"`, `publisher`, and `updated_at`. | Without an optional extension, the consumer cannot distinguish an automated conversion from an editorial correction or merged record, though it already has everything needed to avoid claiming organizer authorship. |
 
 **Core 0.1 field rules for converted and republished documents:**
 
@@ -194,13 +194,15 @@ When an organizer does not yet host an OpenAjang document, a conversion service 
 
 **Optional cooperative disclosure (`openajang:provenance-unstable`):**
 
-Core 0.1 does not add mandatory or optional core provenance fields. Cooperative directories that want downstream consumers to distinguish `"converted"`, `"editorial"`, and `"merged"` listings—or cite public upstream URLs, `upstream_modified_at`, and `conflicted_fields` (field names only)—can experiment with the worked candidate extension profile in `extensions/openajang-provenance-unstable/PROFILE.md`.
+Core 0.1 does not add mandatory or optional core provenance fields. Cooperative directories that want downstream consumers to distinguish `"converted"`, `"editorial"`, and `"merged"` listings, or cite public upstream URLs, `upstream_modified_at`, and `conflicted_fields` (field names only), can experiment with the worked candidate extension profile in `extensions/openajang-provenance-unstable/PROFILE.md`.
 
 - **Privacy:** Keep private editor identities, moderation notes, raw scrape traces, and tokened/internal URLs out of published JSON.
 - **Stability (#25):** Never place volatile `retrieved_at` clocks inside the event JSON; mutating bytes on unchanged re-fetches breaks `ETag` caching and `updated_at` discipline.
 - **Compatibility and trust (#6):** Core validity and truthful caveats in `description`/`status_note` must hold when extensions are stripped. An in-document provenance extension is always a self-assertion by the serving publisher, never proof of source linkage or organizer identity.
 
 Reproducible decision-table fixtures for converted, editorially corrected, and merged listings live in `tests/fixtures/trust/`.
+
+When a converted listing later gains an organizer-native OpenAjang document with a different effective Event ID, see [Reconciling converted and native identities](/docs/store-and-refresh-events/#reconciling-converted-and-native-identities) for explicit cross-ID linking, survivor republication, `410 Gone` retirement, and feed handoff rules.
 
 ## Report relationship warnings
 

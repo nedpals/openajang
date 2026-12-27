@@ -1,21 +1,21 @@
 # Validation and scenario report
 
-**Run date:** 26 December 2026.
+**Run date:** 27 December 2026.
 
-**Baseline:** `origin/master` at `f3d2861` (PR #78, post-deploy live HTTPS verification for issue `#44`).
+**Baseline:** `origin/master` at `9147f66` (`0.1.0-rc.8`) plus Issue `#26` cross-identity reconciliation tests, Validator enhancements, guides, and manual usability protocol.
 
-**Result:** 487 Python pytest cases (including 10 Python interop consumer tests, via `uv --project packages/python run pytest`), 664 TypeScript tests (`pnpm test`), 6 clean-room Go test suites (`go test ./...`), and **38/38 multi-origin HTTP interoperability scenarios across all three independent consumer implementations (`ts`, `python`, clean-room `go`) with 0 discrepancies** passed locally. Both core SDK implementations agree on all shared conformance suites under [tests/conformance/](tests/conformance/README.md) as well as the extension profile fixtures under `extensions/*/fixtures.json`. All eight event fixtures plus the synthetic static site interop fixture pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
+**Result:** 495 Python pytest cases (including 10 Python interop consumer tests and 6 reconciliation scenario tests, via `uv --project packages/python run pytest`), 710 root TypeScript tests (`pnpm test`, plus `@openajang/site` UI tests via `pnpm --filter @openajang/site test`), 6 clean-room Go test suites (`go test ./...`), and **42/42 multi-origin HTTP interoperability scenarios across all three independent consumer implementations (`ts`, `python`, clean-room `go`) with 0 discrepancies** passed locally. Both core SDK implementations agree on all shared conformance suites under [tests/conformance/](tests/conformance/README.md), the extension profile fixtures under `extensions/*/fixtures.json`, and the cross-identity reconciliation fixtures under `tests/fixtures/reconciliation/`. All eight event fixtures plus the synthetic static site interop fixture pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
 
 ## SDK, interoperability, and publisher checks
 
 | Check | Result |
 | --- | --- |
 | `pnpm run typecheck`, `pnpm run check:validator` | Passed |
-| `pnpm test` (root TypeScript suite) | 664 passed (`@openajang/core`, `@openajang/resolver` including `dns-rebinding.test.ts`, `@openajang/feeds`, `@openajang/site`) |
-| `pnpm run test:interop` (3-adapter multi-origin HTTP matrix) | **38/38 passed** across `ts`, `python`, and clean-room `go` (0 cross-adapter discrepancies) |
+| `pnpm test` (root TypeScript suite) | 710 passed (`@openajang/core`, `@openajang/resolver` including `dns-rebinding.test.ts`, `@openajang/feeds`, `@openajang/site`) |
+| `pnpm run test:interop` (3-adapter multi-origin HTTP matrix) | **42/42 passed** across `ts`, `python`, and clean-room `go` (0 cross-adapter discrepancies) |
 | `node --test tests/interop/consumers/ts/consumer.test.mjs` | 4 passed |
 | `uv --project packages/python run python packages/python/scripts/sync_schema.py --check` | Passed |
-| `uv --project packages/python run pytest` | 487 passed (includes 10 Python interop consumer tests) |
+| `uv --project packages/python run pytest` | 495 passed (includes 10 Python interop consumer tests and 6 reconciliation tests) |
 | `(cd tests/interop/consumers/go && go test ./...)` | Passed (6 suites, 30 validator subtests) |
 | `pnpm run build:runtime` | Passed |
 | `pnpm run test:browser` (Chromium smoke + cookie isolation + cross-origin CORS/discovery/redirect) | Passed (13 runtime checks, same-origin cookie isolation, cross-origin CORS allowed/blocked/opaque-redirect) |
@@ -61,6 +61,12 @@ Per-example conversion losses are recorded in `generated/conversion-diagnostics.
 | Stale or deadline-contradicting registration state | Downgrade active prompts to cautious view with warning | `eventActionPolicy` and resolver refresh tests |
 | Organizer publishes a new edition at an old homepage | New ID cannot overwrite saved event as a revision | Identity-conflict refresh test, interop `5.7` (TS, Python, Go) |
 | Unrelated source copies an Event ID (with altered registration URL) | Matching ID alone cannot authorize overwrite; quarantine conflict with provenance | Unverified-source conflict test, interop `5.8` (TS, Python, Go; reconciles `#6`) |
+| Directory survivor revision under existing converted ID (`#26`) | Keep converted ID, directory `publisher`, and monotonic `updated_at`; propagate cancellation or rescheduling to downstream followers | Policy in `store-and-refresh-events.md`; `reconciliation.test.ts`, `test_consumer_contract.py`, interop `7.1` (TS, Python, Go) |
+| Survivor timestamp rollback (`#26`) | Directory must not copy an earlier upstream `updated_at` onto a survivor revision; preserve monotonic `updated_at` | Policy in `store-and-refresh-events.md`; `reconciliation.test.ts`, `test_consumer_contract.py`, interop `7.2` (TS, Python, Go) |
+| Redirect or in-place swap from converted URL to different native ID (`#26`) | Reject as identity conflict and retain old representation instead of overwriting under old key | Policy in `store-and-refresh-events.md`; interop `7.3` (`301` redirect and `200` in-place swap; TS, Python, Go) |
+| `410 Gone` retirement of converted URL alongside native cancellation (`#26`) | Consumers bound to converted ID see `removed` (`cancelled: false`), separate from native `cancelled` listing | Policy in `store-and-refresh-events.md`; interop `7.4` (TS, Python, Go) |
+| Atom `id_mismatch` on reused entry ID vs. dual-entry handoff (`#26`) | Reusing old entry ID with different-ID JSON fails `id_mismatch`; different-ID native listing requires a new Atom `<entry>` | Policy in `directory-feeds.md`; `reconciliation-fixtures.test.ts` |
+| Export UID split across converted and native IDs (`#26`) | Distinct effective Event IDs emit separate Schema.org `@id`, JSCalendar `uid`, and iCalendar `UID`; calendar exports omit `publisher`, `same_as`, and `extensions` | Policy in `CONVERSIONS.md`; `reconciliation.test.ts`, `test_consumer_contract.py` |
 | Publisher returns invalid data, `503`, or timeout | Retain last valid event and validators; mark stale; back off on failure | Refresh-decision matrix, interop `4.1`–`4.4` (TS, Python, Go; reconciles `#9`) |
 | Discovered JSON file returns `404` or HTML page moves | Rediscover original HTML (following move redirects) before removal policy | Controlled resolver refresh, interop `4.5`, `5.6` (TS, Python, Go) |
 | Document returns `410 Gone` | Apply removal policy; never show as event cancellation | Interop `4.6` (TS, Python, Go) |
@@ -80,6 +86,13 @@ Per-example conversion losses are recorded in `generated/conversion-diagnostics.
 The schema itself passes `Draft202012Validator.check_schema`. Actual validation uses the bundled custom format checker rather than annotation-only format handling. Negative tests cover required fields, `"openajang": "0.1"` version enforcement, optional `$schema`, wrong types or status, blank text, invalid real calendar dates, missing or unknown offsets, leap-second exclusion, more than 6 fractional timestamp digits, invalid timezones, language tags, country codes, currency codes, mixed start/end precision, invalid end ordering, duplicate JSON names, non-JSON constants, Unicode surrogates, duplicate ticket IDs, Unicode-casefold duplicate tags, venue placeholders, location-mode contradictions, virtual status/URL/instructions rules, negative or ambiguous price syntax, registration and sales window ordering, unsupported schedule data, malformed extension names, URL credentials, unsafe link schemes, and bounded HTML discovery input.
 
 ## Revisions
+
+### Cross-identity reconciliation and republication evidence (issue `#26`)
+
+- Added shared cross-identity reconciliation fixtures under `tests/fixtures/reconciliation/` exercised by TypeScript (`packages/core/tests/reconciliation.test.ts`, `packages/feeds/tests/reconciliation-fixtures.test.ts`) and Python (`tests/test_consumer_contract.py`), covering converted generated-UUID listings followed by different-ID native documents, directory survivor revisions, timestamp-rollback warnings, Atom `id_mismatch` vs. dual-entry handoff, `same_as` URL-only constraints, cancelled survivors vs. frozen ghosts, and Schema.org / JSCalendar / iCalendar export UID splits.
+- Added Group 7 (`reconciliation`, scenarios `7.1` to `7.4`) to the 3-adapter multi-origin HTTP interoperability runner (`tests/interop/runner/`) without changing `ADAPTER-PROTOCOL.md` or the TypeScript, Python, or clean-room Go consumers (42/42 passed, 0 discrepancies).
+- Enhanced Validate & Inspect (`/validator/`) to surface identity source (`explicit id` vs. `fallback from url`), `publisher`, `updated_at`, `same_as` hints, read-only `openajang:provenance-unstable` self-assertion disclosure, and a `Compare` tab powered by `compareEventRevisions`.
+- Documented cross-identity reconciliation and republication guidance in `packages/site/src/content/guides/store-and-refresh-events.md` (with cross-links in `resolve-and-import-a-url.md`, `directory-feeds.md`, and `CONVERSIONS.md`), and added an unexecuted task-based manual usability protocol in `tests/usability/reconciliation-manual-test.md` for future human trials.
 
 ### End-to-end interoperability suite, clean-room Go consumer, and browser CORS evidence (issue `#44`)
 

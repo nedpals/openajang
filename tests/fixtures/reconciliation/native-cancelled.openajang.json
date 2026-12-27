@@ -1,0 +1,35 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
+  "type": "event",
+  "id": "https://organizer.example.org/events/autumn-meetup-2026",
+  "url": "https://organizer.example.org/events/autumn-meetup-2026",
+  "title": "Autumn Community Meetup",
+  "description": "Monthly community gathering with short talks and open discussion.",
+  "status": "cancelled",
+  "status_note": "Cancelled by the organizer due to venue maintenance.",
+  "starts_at": "2026-11-20T18:00:00+08:00",
+  "ends_at": "2026-11-20T20:30:00+08:00",
+  "time_zone": "Asia/Manila",
+  "organizer": {
+    "name": "Example Community",
+    "url": "https://organizer.example.org/"
+  },
+  "location": {
+    "type": "physical",
+    "physical": {
+      "name": "Community Hub, Room 204",
+      "address": {
+        "street": "123 Mabini Street",
+        "locality": "Davao City",
+        "country": "PH"
+      }
+    }
+  },
+  "registration": {
+    "required": true,
+    "status": "open",
+    "url": "https://forms.example.net/autumn-meetup"
+  },
+  "updated_at": "2026-11-05T14:00:00Z"
+}
