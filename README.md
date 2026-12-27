@@ -165,7 +165,7 @@ for common information and keeps specialized features outside the core.
 
 OpenAjang models public event announcements with a known date and attendance mode,
 including announcements where clock times or a physical venue are still unset. See
-[Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/#what-incomplete-announcements-are-supported)
+[Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/)
 for the 0.1 support table and format comparisons.
 
 OpenAjang can also act as the editable source for generated Schema.org markup,
@@ -243,6 +243,7 @@ uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packag
 - [Bridges, converters, and native handoff](https://openajang.nedpals.xyz/docs/bridges-and-reconciliation/)
 - [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
 - [Test report](TEST-REPORT.md)
+- [Contributing and documentation guide](CONTRIBUTING.md)
 
 ## Help test the draft
 
