@@ -21,6 +21,7 @@ import {
   type InspectionStageState,
   type JsonLocation,
 } from '../../../lib/inspection-engine.ts';
+import CompareRevisionsPanel from './CompareRevisionsPanel.tsx';
 import ConsumerPreviewPanel from './ConsumerPreviewPanel.tsx';
 import ConversionsPanel from './ConversionsPanel.tsx';
 import DiagnosticsPanel from './DiagnosticsPanel.tsx';
@@ -60,6 +61,7 @@ const RESULT_TABS: Array<{ id: ResultTab; label: string }> = [
   { id: 'diagnostics', label: 'Diagnostics' },
   { id: 'preview', label: 'Consumer preview' },
   { id: 'conversions', label: 'Conversions' },
+  { id: 'compare', label: 'Compare' },
 ];
 
 function stageLabel(state: InspectionStageState): string {
@@ -98,6 +100,7 @@ export default function ValidateAndInspect({
   const [freshness, setFreshness] = useState<Freshness>('fresh');
   const [clockMode, setClockMode] = useState<'now' | 'custom'>('now');
   const [customClock, setCustomClock] = useState('');
+  const [compareResetToken, setCompareResetToken] = useState(0);
 
   const handleClockModeChange = (nextMode: 'now' | 'custom') => {
     setClockMode(nextMode);
@@ -113,6 +116,7 @@ export default function ValidateAndInspect({
     diagnostics: null,
     preview: null,
     conversions: null,
+    compare: null,
   });
   const sourceTabRefs = useRef<Record<InputSource, HTMLButtonElement | null>>({
     json: null,
@@ -429,6 +433,7 @@ export default function ValidateAndInspect({
     setRawText('');
     setSourceNote(null);
     setActiveTab('diagnostics');
+    setCompareResetToken((n) => n + 1);
     setResult({
       ...DEFAULT_RESULT,
       mode,
@@ -874,6 +879,20 @@ export default function ValidateAndInspect({
           className="vi-tabpanel"
         >
           <ConversionsPanel result={result} />
+        </div>
+
+        <div
+          id="vi-panel-compare"
+          role="tabpanel"
+          aria-labelledby="vi-tab-compare"
+          hidden={activeTab !== 'compare'}
+          className="vi-tabpanel"
+        >
+          <CompareRevisionsPanel
+            event={result.event}
+            mode={mode}
+            resetToken={compareResetToken}
+          />
         </div>
       </section>
     </div>

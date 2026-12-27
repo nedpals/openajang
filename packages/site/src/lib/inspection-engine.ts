@@ -1,10 +1,13 @@
 import {
+  compareEventRevisions,
   eventId,
+  isValidUrl,
   OpenAjangValidationError,
   parseJsonStrict,
   validateForConsumer,
   validateSafe,
   type Diagnostic,
+  type EventRevisionComparison,
   type OpenAjangEvent,
 } from '@openajang/core';
 import {
@@ -48,18 +51,72 @@ export interface InspectionDiagnostic {
   location: JsonLocation | null;
 }
 
+export type IdentitySource = 'explicit-id' | 'url-fallback';
+
+export interface PublisherSummary {
+  name: string;
+  url?: string;
+}
+
+export interface ProvenanceSourceSummary {
+  url: string;
+  role?: string;
+  format?: string;
+  upstreamModifiedAt?: string;
+}
+
+export interface ProvenanceDisclosureSummary {
+  method?: string;
+  sources: ProvenanceSourceSummary[];
+  conflictedFields: string[];
+  convertedBy?: string;
+  note?: string;
+  malformed?: boolean;
+}
+
 export interface InspectionSummary {
   title: string;
   status: OpenAjangEvent['status'];
   startsAt: string;
   endsAt?: string;
   identity: string;
+  identitySource: IdentitySource;
   organizerName: string;
   coOrganizers: string[];
+  publisher?: PublisherSummary;
+  updatedAt: string;
+  sameAs: string[];
+  provenanceDisclosure?: ProvenanceDisclosureSummary;
   locationType: OpenAjangEvent['location']['type'];
   timeZone?: string;
   url: string;
   summaryText?: string;
+}
+
+export type RevisionComparisonState = 'empty' | 'invalid' | 'error' | 'compared';
+
+export interface RevisionComparisonResult {
+  state: RevisionComparisonState;
+  mode: InspectionMode;
+  message: string;
+  diagnostics: InspectionDiagnostic[];
+  totalDiagnostics: number;
+  warnings: InspectionDiagnostic[];
+  comparison?: EventRevisionComparison;
+  previousIdentity?: string;
+  candidateIdentity?: string;
+  previousUpdatedAt?: string;
+  candidateUpdatedAt?: string;
+  previousPublisherName?: string;
+  previousPublisherUrl?: string;
+  candidatePublisherName?: string;
+  candidatePublisherUrl?: string;
+  publisherChanged?: boolean;
+  previousRegistrationUrl?: string;
+  candidateRegistrationUrl?: string;
+  registrationUrlChanged?: boolean;
+  exportUidSplit?: boolean;
+  guidance?: string;
 }
 
 export interface InspectionConversions {
@@ -436,6 +493,170 @@ function enrichDiagnostic(
   };
 }
 
+const PROVENANCE_EXTENSION_KEY = 'openajang:provenance-unstable';
+const PROVENANCE_METHODS = new Set(['converted', 'editorial', 'merged']);
+const PROVENANCE_ROLES = new Set(['primary', 'supplemental', 'conflicting']);
+const PROVENANCE_BLANK_RE = /[\s\uFEFF\u001C-\u001F]+/g;
+const PROVENANCE_STAMP_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonBlankText(value: unknown): value is string {
+  return typeof value === 'string' && value.replace(PROVENANCE_BLANK_RE, '').length > 0;
+}
+
+function isValidProvenanceStamp(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = PROVENANCE_STAMP_RE.exec(value);
+  if (!match) return false;
+  const [, datePart, hh, mm, ss, offset] = match;
+  if (offset === '-00:00') return false;
+  if (offset !== 'Z') {
+    const offH = Number(offset.slice(1, 3));
+    const offM = Number(offset.slice(4));
+    if (offH > 23 || offM > 59) return false;
+  }
+  const [y, m, d] = datePart.split('-').map(Number);
+  if (y === 0 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const check = new Date(0);
+  check.setUTCFullYear(y, m - 1, d);
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
+    return false;
+  }
+  return Number(hh) <= 23 && Number(mm) <= 59 && Number(ss) <= 59;
+}
+
+function normalizeProvenanceSourceUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    // Match SPEC §8.2 / @openajang/resolver normalizeDiscoveryUrl serialization.
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function malformedProvenance(): ProvenanceDisclosureSummary {
+  return {
+    sources: [],
+    conflictedFields: [],
+    malformed: true,
+  };
+}
+
+function parseProvenanceDisclosure(
+  event: OpenAjangEvent,
+): ProvenanceDisclosureSummary | undefined {
+  if (!isPlainObject(event.extensions)) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(event.extensions, PROVENANCE_EXTENSION_KEY)) {
+    return undefined;
+  }
+
+  const raw = event.extensions[PROVENANCE_EXTENSION_KEY];
+  if (!isPlainObject(raw)) return malformedProvenance();
+
+  const method = raw.method;
+  if (typeof method !== 'string' || !PROVENANCE_METHODS.has(method)) {
+    return malformedProvenance();
+  }
+
+  const hasSources = Object.prototype.hasOwnProperty.call(raw, 'sources');
+  const sources: ProvenanceSourceSummary[] = [];
+  let primaryCount = 0;
+  let hasConflictingSource = false;
+
+  if (method === 'converted' && !hasSources) return malformedProvenance();
+  if (method === 'merged' && !hasSources) return malformedProvenance();
+
+  if (hasSources) {
+    if (!Array.isArray(raw.sources) || raw.sources.length === 0) {
+      return malformedProvenance();
+    }
+    if (method === 'merged' && raw.sources.length < 2) {
+      return malformedProvenance();
+    }
+
+    const seenUrls = new Set<string>();
+    for (const item of raw.sources) {
+      if (!isPlainObject(item)) return malformedProvenance();
+      if (typeof item.url !== 'string' || !isValidUrl(item.url)) {
+        return malformedProvenance();
+      }
+      const normalized = normalizeProvenanceSourceUrl(item.url);
+      if (!normalized || seenUrls.has(normalized)) {
+        return malformedProvenance();
+      }
+      seenUrls.add(normalized);
+
+      const summary: ProvenanceSourceSummary = { url: item.url };
+
+      if (Object.prototype.hasOwnProperty.call(item, 'role')) {
+        if (typeof item.role !== 'string' || !PROVENANCE_ROLES.has(item.role)) {
+          return malformedProvenance();
+        }
+        if (item.role === 'primary') primaryCount += 1;
+        if (item.role === 'conflicting') hasConflictingSource = true;
+        summary.role = item.role;
+      }
+
+      if (Object.prototype.hasOwnProperty.call(item, 'format')) {
+        if (!isNonBlankText(item.format)) return malformedProvenance();
+        summary.format = item.format;
+      }
+
+      if (Object.prototype.hasOwnProperty.call(item, 'upstream_modified_at')) {
+        if (!isValidProvenanceStamp(item.upstream_modified_at)) {
+          return malformedProvenance();
+        }
+        summary.upstreamModifiedAt = item.upstream_modified_at;
+      }
+
+      sources.push(summary);
+    }
+
+    if (primaryCount > 1) return malformedProvenance();
+  }
+
+  const conflictedFields: string[] = [];
+  if (Object.prototype.hasOwnProperty.call(raw, 'conflicted_fields')) {
+    if (!hasConflictingSource) return malformedProvenance();
+    if (!Array.isArray(raw.conflicted_fields) || raw.conflicted_fields.length === 0) {
+      return malformedProvenance();
+    }
+    const seenFields = new Set<string>();
+    for (const field of raw.conflicted_fields) {
+      if (!isNonBlankText(field) || seenFields.has(field)) {
+        return malformedProvenance();
+      }
+      seenFields.add(field);
+      conflictedFields.push(field);
+    }
+  }
+
+  let convertedBy: string | undefined;
+  if (Object.prototype.hasOwnProperty.call(raw, 'converted_by')) {
+    if (!isNonBlankText(raw.converted_by)) return malformedProvenance();
+    convertedBy = raw.converted_by;
+  }
+
+  let note: string | undefined;
+  if (Object.prototype.hasOwnProperty.call(raw, 'note')) {
+    if (!isNonBlankText(raw.note)) return malformedProvenance();
+    note = raw.note;
+  }
+
+  return {
+    method,
+    sources,
+    conflictedFields,
+    ...(convertedBy !== undefined ? { convertedBy } : {}),
+    ...(note !== undefined ? { note } : {}),
+  };
+}
+
 function buildSummary(event: OpenAjangEvent): InspectionSummary {
   const coOrganizers = Array.isArray(event.co_organizers)
     ? event.co_organizers
@@ -443,14 +664,38 @@ function buildSummary(event: OpenAjangEvent): InspectionSummary {
         .filter((name) => name.length > 0)
     : [];
 
+  const identitySource: IdentitySource =
+    typeof event.id === 'string' && event.id.length > 0 ? 'explicit-id' : 'url-fallback';
+
+  const publisher: PublisherSummary | undefined =
+    event.publisher && typeof event.publisher.name === 'string' && event.publisher.name.length > 0
+      ? {
+          name: event.publisher.name,
+          ...(typeof event.publisher.url === 'string' && event.publisher.url.length > 0
+            ? { url: event.publisher.url }
+            : {}),
+        }
+      : undefined;
+
+  const sameAs = Array.isArray(event.same_as)
+    ? event.same_as.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+    : [];
+
+  const provenanceDisclosure = parseProvenanceDisclosure(event);
+
   return {
     title: event.title,
     status: event.status,
     startsAt: event.starts_at,
     ...(event.ends_at !== undefined ? { endsAt: event.ends_at } : {}),
     identity: eventId(event),
+    identitySource,
     organizerName: event.organizer.name,
     coOrganizers,
+    ...(publisher !== undefined ? { publisher } : {}),
+    updatedAt: event.updated_at,
+    sameAs,
+    ...(provenanceDisclosure !== undefined ? { provenanceDisclosure } : {}),
     locationType: event.location.type,
     ...(event.time_zone !== undefined ? { timeZone: event.time_zone } : {}),
     url: event.url,
@@ -478,6 +723,140 @@ export function computeConsumerPreview(
   };
 }
 
+type ParseAndValidateOutcome =
+  | { state: 'empty'; message: string }
+  | { state: 'error'; message: string; parseStage: InspectionStageState }
+  | {
+      state: 'invalid';
+      parseStage: InspectionStageState;
+      documentStage: InspectionStageState;
+      message: string;
+      diagnostics: InspectionDiagnostic[];
+      totalDiagnostics: number;
+      warnings: InspectionDiagnostic[];
+    }
+  | {
+      state: 'valid';
+      event: OpenAjangEvent;
+      warnings: InspectionDiagnostic[];
+    };
+
+function parseAndValidate(
+  rawText: string,
+  options: {
+    mode: InspectionMode;
+    maxBytes: number;
+    maxDiagnostics: number;
+    subject: 'input' | 'candidate';
+  },
+): ParseAndValidateOutcome {
+  const { mode, maxBytes, maxDiagnostics, subject } = options;
+  const isCandidate = subject === 'candidate';
+
+  if (typeof rawText !== 'string' || !rawText.trim()) {
+    return {
+      state: 'empty',
+      message: isCandidate
+        ? 'Paste or open a candidate JSON document to compare.'
+        : 'Add a document first: paste JSON, open a file, or load an example.',
+    };
+  }
+
+  if (new TextEncoder().encode(rawText).length > maxBytes) {
+    const prefix = isCandidate ? 'Candidate not checked' : 'Input not checked';
+    return {
+      state: 'error',
+      parseStage: 'idle',
+      message:
+        maxBytes === DEFAULT_MAX_BYTES
+          ? `${prefix}: this browser tool has a 1 MiB limit. Use the local SDK for a larger document.`
+          : `${prefix}: document exceeds the ${maxBytes.toLocaleString('en-US')} byte limit.`,
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = parseJsonStrict(rawText);
+  } catch (error) {
+    if (error instanceof OpenAjangValidationError) {
+      const enriched = error.diagnostics.map((d) => enrichDiagnostic(rawText, d, true));
+      return {
+        state: 'invalid',
+        parseStage: 'failed',
+        documentStage: 'idle',
+        message: isCandidate
+          ? 'Candidate JSON parsing failed. Fix syntax, duplicate properties, or Unicode issues.'
+          : 'JSON parsing failed. Fix the syntax, duplicate properties, or Unicode problem below.',
+        diagnostics: enriched.slice(0, maxDiagnostics),
+        totalDiagnostics: enriched.length,
+        warnings: [],
+      };
+    }
+    return {
+      state: 'error',
+      parseStage: 'idle',
+      message: isCandidate
+        ? 'The JSON parser could not check the candidate document.'
+        : 'The JSON parser could not complete this check. Try a smaller document or use the local SDK.',
+    };
+  }
+
+  try {
+    if (mode === 'consumer') {
+      const validation = validateForConsumer(parsed);
+      const warnings = validation.warnings.map((w) => enrichDiagnostic(rawText, w, false));
+      if (validation.valid && validation.event) {
+        return { state: 'valid', event: validation.event, warnings };
+      }
+
+      const visibleErrors = normalizeDiagnostics(validation.errors, parsed).map((d) =>
+        enrichDiagnostic(rawText, d, false),
+      );
+      const count = visibleErrors.length;
+      return {
+        state: 'invalid',
+        parseStage: 'passed',
+        documentStage: 'failed',
+        message: isCandidate
+          ? `Candidate has ${count} ${count === 1 ? 'problem' : 'problems'} in consumer mode.`
+          : `${count} ${count === 1 ? 'problem' : 'problems'} reported. Fix the document and validate again.`,
+        diagnostics: visibleErrors.slice(0, maxDiagnostics),
+        totalDiagnostics: count,
+        warnings,
+      };
+    }
+
+    const validation = validateSafe(parsed);
+    if (validation.valid && validation.event) {
+      return { state: 'valid', event: validation.event, warnings: [] };
+    }
+
+    const visibleErrors = normalizeDiagnostics(validation.errors, parsed).map((d) =>
+      enrichDiagnostic(rawText, d, false),
+    );
+    const count = visibleErrors.length;
+    return {
+      state: 'invalid',
+      parseStage: 'passed',
+      documentStage: 'failed',
+      message: isCandidate
+        ? `Candidate has ${count} ${count === 1 ? 'problem' : 'problems'} in strict mode.`
+        : `${count} ${count === 1 ? 'problem' : 'problems'} reported. Fix the document and validate again.`,
+      diagnostics: visibleErrors.slice(0, maxDiagnostics),
+      totalDiagnostics: count,
+      warnings: [],
+    };
+  } catch {
+    return {
+      state: 'error',
+      parseStage: 'passed',
+      message: isCandidate
+        ? 'Revision comparison could not complete. Try again or use the local SDK.'
+        : 'Document validation could not complete. Try again, or report the problem with the SDK.',
+    };
+  }
+}
+
 /**
  * Inspects raw JSON text as an OpenAjang 0.1 event document, returning
  * stage states, spec-linked diagnostics with source line/column locations,
@@ -493,11 +872,18 @@ export function inspectDocument(
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxDiagnostics = options.maxDiagnostics ?? DEFAULT_MAX_DIAGNOSTICS;
 
-  if (typeof rawText !== 'string' || !rawText.trim()) {
+  const outcome = parseAndValidate(rawText, {
+    mode,
+    maxBytes,
+    maxDiagnostics,
+    subject: 'input',
+  });
+
+  if (outcome.state === 'empty') {
     return {
       state: 'empty',
       mode,
-      message: 'Add a document first: paste JSON, open a file, or load an example.',
+      message: outcome.message,
       stages: { parse: 'idle', document: 'idle' },
       diagnostics: [],
       totalDiagnostics: 0,
@@ -505,135 +891,222 @@ export function inspectDocument(
     };
   }
 
-  if (new TextEncoder().encode(rawText).length > maxBytes) {
+  if (outcome.state === 'error') {
     return {
       state: 'error',
       mode,
-      message:
-        maxBytes === DEFAULT_MAX_BYTES
-          ? 'Input not checked: this browser tool has a 1 MiB limit. Use the local SDK for a larger document.'
-          : `Input not checked: document exceeds the ${maxBytes.toLocaleString('en-US')} byte limit.`,
-      stages: { parse: 'idle', document: 'idle' },
+      message: outcome.message,
+      stages: { parse: outcome.parseStage, document: 'idle' },
       diagnostics: [],
       totalDiagnostics: 0,
       warnings: [],
     };
   }
 
-  let parsed: unknown;
-  try {
-    parsed = parseJsonStrict(rawText);
-  } catch (error) {
-    if (error instanceof OpenAjangValidationError) {
-      const enriched = error.diagnostics.map((d) => enrichDiagnostic(rawText, d, true));
-      return {
-        state: 'invalid',
-        mode,
-        message: 'JSON parsing failed. Fix the syntax, duplicate properties, or Unicode problem below.',
-        stages: { parse: 'failed', document: 'idle' },
-        diagnostics: enriched.slice(0, maxDiagnostics),
-        totalDiagnostics: enriched.length,
-        warnings: [],
-      };
-    }
-    return {
-      state: 'error',
-      mode,
-      message: 'The JSON parser could not complete this check. Try a smaller document or use the local SDK.',
-      stages: { parse: 'idle', document: 'idle' },
-      diagnostics: [],
-      totalDiagnostics: 0,
-      warnings: [],
-    };
-  }
-
-  try {
-    if (mode === 'consumer') {
-      const validation = validateForConsumer(parsed);
-      const warnings = validation.warnings.map((w) => enrichDiagnostic(rawText, w, false));
-      if (validation.valid && validation.event) {
-        const event = validation.event;
-        const warnCount = warnings.length;
-        const message =
-          warnCount > 0
-            ? `Valid in consumer mode with ${warnCount} ${warnCount === 1 ? 'warning' : 'warnings'}.`
-            : 'Valid against the bundled OpenAjang 0.1 consumer checks.';
-        return {
-          state: 'valid',
-          mode,
-          message,
-          stages: { parse: 'passed', document: 'passed' },
-          diagnostics: [],
-          totalDiagnostics: 0,
-          warnings,
-          event,
-          normalizedJson: JSON.stringify(event, null, 2),
-          summary: buildSummary(event),
-          conversions: {
-            schemaOrg: toSchemaOrg(event),
-            jsCalendar: toJSCalendar(event),
-            iCalendar: toICalendar(event),
-          },
-          consumerPreview: computeConsumerPreview(event, { now: options.now, freshness }),
-        };
-      }
-
-      const visibleErrors = normalizeDiagnostics(validation.errors, parsed).map((d) =>
-        enrichDiagnostic(rawText, d, false),
-      );
-      const count = visibleErrors.length;
-      return {
-        state: 'invalid',
-        mode,
-        message: `${count} ${count === 1 ? 'problem' : 'problems'} reported. Fix the document and validate again.`,
-        stages: { parse: 'passed', document: 'failed' },
-        diagnostics: visibleErrors.slice(0, maxDiagnostics),
-        totalDiagnostics: count,
-        warnings,
-      };
-    }
-
-    const validation = validateSafe(parsed);
-    if (validation.valid && validation.event) {
-      const event = validation.event;
-      return {
-        state: 'valid',
-        mode,
-        message: 'Valid against the bundled OpenAjang 0.1 checks.',
-        stages: { parse: 'passed', document: 'passed' },
-        diagnostics: [],
-        totalDiagnostics: 0,
-        warnings: [],
-        event,
-        summary: buildSummary(event),
-        conversions: {
-          schemaOrg: toSchemaOrg(event),
-          jsCalendar: toJSCalendar(event),
-          iCalendar: toICalendar(event),
-        },
-        consumerPreview: computeConsumerPreview(event, { now: options.now, freshness }),
-      };
-    }
-
-    const visibleErrors = normalizeDiagnostics(validation.errors, parsed).map((d) =>
-      enrichDiagnostic(rawText, d, false),
-    );
-    const count = visibleErrors.length;
+  if (outcome.state === 'invalid') {
     return {
       state: 'invalid',
       mode,
-      message: `${count} ${count === 1 ? 'problem' : 'problems'} reported. Fix the document and validate again.`,
-      stages: { parse: 'passed', document: 'failed' },
-      diagnostics: visibleErrors.slice(0, maxDiagnostics),
-      totalDiagnostics: count,
+      message: outcome.message,
+      stages: { parse: outcome.parseStage, document: outcome.documentStage },
+      diagnostics: outcome.diagnostics,
+      totalDiagnostics: outcome.totalDiagnostics,
+      warnings: outcome.warnings,
+    };
+  }
+
+  const { event, warnings } = outcome;
+  const warnCount = warnings.length;
+  const message =
+    mode === 'consumer'
+      ? warnCount > 0
+        ? `Valid in consumer mode with ${warnCount} ${warnCount === 1 ? 'warning' : 'warnings'}.`
+        : 'Valid against the bundled OpenAjang 0.1 consumer checks.'
+      : 'Valid against the bundled OpenAjang 0.1 checks.';
+
+  return {
+    state: 'valid',
+    mode,
+    message,
+    stages: { parse: 'passed', document: 'passed' },
+    diagnostics: [],
+    totalDiagnostics: 0,
+    warnings,
+    event,
+    ...(mode === 'consumer' ? { normalizedJson: JSON.stringify(event, null, 2) } : {}),
+    summary: buildSummary(event),
+    conversions: {
+      schemaOrg: toSchemaOrg(event),
+      jsCalendar: toJSCalendar(event),
+      iCalendar: toICalendar(event),
+    },
+    consumerPreview: computeConsumerPreview(event, { now: options.now, freshness }),
+  };
+}
+
+function buildComparisonMessageAndGuidance(
+  comparison: EventRevisionComparison,
+): { message: string; guidance: string } {
+  if (!comparison.sameId) {
+    return {
+      message: 'Effective event ID differs. Treat these as two separate events.',
+      guidance:
+        'Do not merge these documents silently. Schema.org @id, JSCalendar uid, and iCalendar UID stay separate because their effective identities do not match.',
+    };
+  }
+
+  if (comparison.staleUpdatedAt) {
+    return {
+      message: 'Content changed without advancing updated_at.',
+      guidance:
+        'The candidate changes meaningful fields, but updated_at did not move past the current document. Publishers should advance updated_at on every material edit.',
+    };
+  }
+
+  if (!comparison.changed) {
+    return {
+      message: 'No meaningful event changes detected.',
+      guidance:
+        'Both documents match after ignoring $schema and updated_at. Consumers should skip emitting a new change alert.',
+    };
+  }
+
+  const fieldCount = comparison.changedFields.length;
+  const message = `Revision changes ${fieldCount} ${fieldCount === 1 ? 'field' : 'fields'} (${comparison.impact} impact).`;
+
+  if (comparison.impact === 'high-impact') {
+    return {
+      message,
+      guidance:
+        'High-impact event fields changed. Refresh stored schedules, clear stale calendar entries, and alert subscribers.',
+    };
+  }
+
+  if (comparison.impact === 'important') {
+    return {
+      message,
+      guidance:
+        'Important event details changed. Update stored listings and recheck registration, ticket, or party metadata.',
+    };
+  }
+
+  return {
+    message,
+    guidance:
+      'Only minor metadata changed. Update the stored record without triggering a major schedule alert.',
+  };
+}
+
+/**
+ * Validates candidate raw JSON in the selected mode and compares it against
+ * a validated OpenAjang event using `compareEventRevisions`.
+ */
+export function compareInspectedRevisions(
+  previousEvent: OpenAjangEvent,
+  candidateRawText: string,
+  options: { mode?: InspectionMode; maxBytes?: number; maxDiagnostics?: number } = {},
+): RevisionComparisonResult {
+  const mode: InspectionMode = options.mode ?? 'strict';
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxDiagnostics = options.maxDiagnostics ?? DEFAULT_MAX_DIAGNOSTICS;
+
+  const outcome = parseAndValidate(candidateRawText, {
+    mode,
+    maxBytes,
+    maxDiagnostics,
+    subject: 'candidate',
+  });
+
+  if (outcome.state === 'empty') {
+    return {
+      state: 'empty',
+      mode,
+      message: outcome.message,
+      diagnostics: [],
+      totalDiagnostics: 0,
       warnings: [],
+    };
+  }
+
+  if (outcome.state === 'error') {
+    return {
+      state: 'error',
+      mode,
+      message: outcome.message,
+      diagnostics: [],
+      totalDiagnostics: 0,
+      warnings: [],
+    };
+  }
+
+  if (outcome.state === 'invalid') {
+    return {
+      state: 'invalid',
+      mode,
+      message: outcome.message,
+      diagnostics: outcome.diagnostics,
+      totalDiagnostics: outcome.totalDiagnostics,
+      warnings: outcome.warnings,
+    };
+  }
+
+  try {
+    const candidateEvent = outcome.event;
+    const comparison = compareEventRevisions(previousEvent, candidateEvent);
+    const { message, guidance } = buildComparisonMessageAndGuidance(comparison);
+    const previousPublisherName =
+      typeof previousEvent.publisher?.name === 'string' && previousEvent.publisher.name.length > 0
+        ? previousEvent.publisher.name
+        : undefined;
+    const previousPublisherUrl =
+      typeof previousEvent.publisher?.url === 'string' && previousEvent.publisher.url.length > 0
+        ? previousEvent.publisher.url
+        : undefined;
+    const candidatePublisherName =
+      typeof candidateEvent.publisher?.name === 'string' && candidateEvent.publisher.name.length > 0
+        ? candidateEvent.publisher.name
+        : undefined;
+    const candidatePublisherUrl =
+      typeof candidateEvent.publisher?.url === 'string' && candidateEvent.publisher.url.length > 0
+        ? candidateEvent.publisher.url
+        : undefined;
+    const previousRegistrationUrl =
+      typeof previousEvent.registration?.url === 'string' && previousEvent.registration.url.length > 0
+        ? previousEvent.registration.url
+        : undefined;
+    const candidateRegistrationUrl =
+      typeof candidateEvent.registration?.url === 'string' && candidateEvent.registration.url.length > 0
+        ? candidateEvent.registration.url
+        : undefined;
+
+    return {
+      state: 'compared',
+      mode,
+      message,
+      diagnostics: [],
+      totalDiagnostics: 0,
+      warnings: outcome.warnings,
+      comparison,
+      previousIdentity: eventId(previousEvent),
+      candidateIdentity: eventId(candidateEvent),
+      previousUpdatedAt: previousEvent.updated_at,
+      candidateUpdatedAt: candidateEvent.updated_at,
+      ...(previousPublisherName !== undefined ? { previousPublisherName } : {}),
+      ...(previousPublisherUrl !== undefined ? { previousPublisherUrl } : {}),
+      ...(candidatePublisherName !== undefined ? { candidatePublisherName } : {}),
+      ...(candidatePublisherUrl !== undefined ? { candidatePublisherUrl } : {}),
+      publisherChanged: comparison.changedFields.includes('publisher'),
+      ...(previousRegistrationUrl !== undefined ? { previousRegistrationUrl } : {}),
+      ...(candidateRegistrationUrl !== undefined ? { candidateRegistrationUrl } : {}),
+      registrationUrlChanged: previousRegistrationUrl !== candidateRegistrationUrl,
+      exportUidSplit: !comparison.sameId,
+      guidance,
     };
   } catch {
     return {
       state: 'error',
       mode,
-      message: 'Document validation could not complete. Try again, or report the problem with the SDK.',
-      stages: { parse: 'passed', document: 'idle' },
+      message: 'Revision comparison could not complete. Try again or use the local SDK.',
       diagnostics: [],
       totalDiagnostics: 0,
       warnings: [],

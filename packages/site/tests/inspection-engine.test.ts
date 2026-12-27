@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import {
+  compareInspectedRevisions,
   computeConsumerPreview,
   inspectDocument,
   locateJsonPointer,
@@ -296,4 +297,209 @@ test('computeConsumerPreview updates instantaneously across freshness states and
   assert.equal(freshPast.policy.displayState, 'suppressed');
   assert.equal(freshPast.policy.allowActivePrompts, false);
   assert.doesNotMatch(freshPast.html, />Register<\/a>/);
+});
+
+test('inspectDocument populates identitySource, publisher, updatedAt, sameAs, and provenance disclosure', () => {
+  const explicitEvent = buildNightWithTickets();
+  explicitEvent.id = 'urn:uuid:11111111-2222-4333-8444-555555555555';
+  explicitEvent.publisher = {
+    name: 'Local Tech Directory',
+    url: 'https://directory.example.net',
+  };
+  explicitEvent.same_as = ['https://mirror.example.org/events/build-night-2026-11'];
+  explicitEvent.extensions = {
+    'openajang:provenance-unstable': {
+      method: 'merged',
+      sources: [
+        {
+          url: 'https://community.example.org/events/build-night-2026-11',
+          role: 'primary',
+          format: 'html',
+          upstream_modified_at: '2026-10-01T12:00:00Z',
+        },
+        {
+          url: 'https://mirror.example.net/events/build-night',
+          role: 'conflicting',
+          format: 'schema.org',
+        },
+      ],
+      conflicted_fields: ['location.physical.name'],
+      converted_by: 'example-converter/0.1',
+      note: 'Secondary listing shows a different room name.',
+    },
+  };
+
+  const withExplicit = inspectDocument(JSON.stringify(explicitEvent, null, 2));
+  assert.equal(withExplicit.state, 'valid');
+  assert.equal(withExplicit.summary?.identity, explicitEvent.id);
+  assert.equal(withExplicit.summary?.identitySource, 'explicit-id');
+  assert.deepEqual(withExplicit.summary?.publisher, {
+    name: 'Local Tech Directory',
+    url: 'https://directory.example.net',
+  });
+  assert.equal(withExplicit.summary?.updatedAt, explicitEvent.updated_at);
+  assert.deepEqual(withExplicit.summary?.sameAs, [
+    'https://mirror.example.org/events/build-night-2026-11',
+  ]);
+  assert.deepEqual(withExplicit.summary?.provenanceDisclosure, {
+    method: 'merged',
+    sources: [
+      {
+        url: 'https://community.example.org/events/build-night-2026-11',
+        role: 'primary',
+        format: 'html',
+        upstreamModifiedAt: '2026-10-01T12:00:00Z',
+      },
+      {
+        url: 'https://mirror.example.net/events/build-night',
+        role: 'conflicting',
+        format: 'schema.org',
+      },
+    ],
+    conflictedFields: ['location.physical.name'],
+    convertedBy: 'example-converter/0.1',
+    note: 'Secondary listing shows a different room name.',
+  });
+
+  const urlFallbackEvent = buildNight();
+  delete urlFallbackEvent.id;
+  delete urlFallbackEvent.publisher;
+  delete urlFallbackEvent.same_as;
+  delete urlFallbackEvent.extensions;
+
+  const fallback = inspectDocument(JSON.stringify(urlFallbackEvent, null, 2));
+  assert.equal(fallback.state, 'valid');
+  assert.equal(fallback.summary?.identity, urlFallbackEvent.url);
+  assert.equal(fallback.summary?.identitySource, 'url-fallback');
+  assert.equal(fallback.summary?.publisher, undefined);
+  assert.deepEqual(fallback.summary?.sameAs, []);
+  assert.equal(fallback.summary?.provenanceDisclosure, undefined);
+});
+
+test('inspectDocument marks malformed openajang:provenance-unstable values without failing core validation', () => {
+  const fixtures = JSON.parse(
+    readFileSync(
+      new URL('../../../extensions/openajang-provenance-unstable/fixtures.json', import.meta.url),
+      'utf8',
+    ),
+  ) as Array<{ name: string; valid: boolean; value: unknown }>;
+
+  for (const fixture of fixtures) {
+    const doc = buildNight();
+    doc.extensions = {
+      'openajang:provenance-unstable': fixture.value,
+    };
+    const res = inspectDocument(JSON.stringify(doc, null, 2));
+    assert.equal(res.state, 'valid', `core doc should remain valid for fixture: ${fixture.name}`);
+    assert.ok(res.summary?.provenanceDisclosure, `disclosure should exist for fixture: ${fixture.name}`);
+    assert.equal(
+      Boolean(res.summary.provenanceDisclosure.malformed),
+      !fixture.valid,
+      `malformed flag mismatch for fixture: ${fixture.name}`,
+    );
+  }
+});
+
+test('compareInspectedRevisions handles updates, unchanged rebuilds, rollbacks, id splits, and errors', () => {
+  const baseEvent = buildNightWithTickets();
+  baseEvent.id = 'https://community.example.org/events/build-night-2026-11';
+  baseEvent.publisher = { name: 'Community Host' };
+  baseEvent.updated_at = '2026-10-15T10:00:00Z';
+
+  // Empty & invalid JSON & schema-invalid candidate
+  assert.equal(compareInspectedRevisions(baseEvent, '  ').state, 'empty');
+  assert.equal(compareInspectedRevisions(baseEvent, 'x'.repeat(1024 * 1024 + 1)).state, 'error');
+
+  const badJson = compareInspectedRevisions(baseEvent, '{"title": ');
+  assert.equal(badJson.state, 'invalid');
+  assert.ok(badJson.diagnostics.length > 0);
+
+  const missingTitle = { ...baseEvent };
+  delete missingTitle.title;
+  const schemaInvalid = compareInspectedRevisions(baseEvent, JSON.stringify(missingTitle));
+  assert.equal(schemaInvalid.state, 'invalid');
+  assert.ok(schemaInvalid.diagnostics.some((d) => d.path === '/title'));
+
+  // Consumer mode accepts normalized optional slips
+  const normalizedCandidate = structuredClone(baseEvent);
+  normalizedCandidate.updated_at = '2026-10-16T10:00:00Z';
+  normalizedCandidate.summary = '   ';
+  normalizedCandidate.tickets[0].price.currency = 'php';
+  assert.equal(
+    compareInspectedRevisions(baseEvent, JSON.stringify(normalizedCandidate), { mode: 'strict' }).state,
+    'invalid',
+  );
+  const consumerOk = compareInspectedRevisions(
+    baseEvent,
+    JSON.stringify(normalizedCandidate),
+    { mode: 'consumer' },
+  );
+  assert.equal(consumerOk.state, 'compared');
+  assert.ok(consumerOk.warnings.length > 0);
+
+  // Unchanged rebuild (only updated_at & $schema differ)
+  const rebuild = structuredClone(baseEvent);
+  rebuild.updated_at = '2026-10-20T10:00:00Z';
+  const unchanged = compareInspectedRevisions(baseEvent, JSON.stringify(rebuild));
+  assert.equal(unchanged.state, 'compared');
+  assert.equal(unchanged.comparison?.sameId, true);
+  assert.equal(unchanged.comparison?.changed, false);
+  assert.equal(unchanged.comparison?.impact, 'none');
+  assert.equal(unchanged.comparison?.staleUpdatedAt, false);
+  assert.equal(unchanged.exportUidSplit, false);
+  assert.match(unchanged.guidance ?? '', /skip emitting/i);
+
+  // Same-ID update with publisher and registration URL change
+  const updated = structuredClone(baseEvent);
+  updated.updated_at = '2026-10-18T12:00:00Z';
+  updated.publisher = { name: 'Regional Mirror' };
+  updated.registration.url = 'https://mirror.example.org/events/build-night/register';
+  const updateResult = compareInspectedRevisions(baseEvent, JSON.stringify(updated));
+  assert.equal(updateResult.state, 'compared');
+  assert.equal(updateResult.comparison?.sameId, true);
+  assert.equal(updateResult.comparison?.changed, true);
+  assert.equal(updateResult.comparison?.staleUpdatedAt, false);
+  assert.equal(updateResult.previousPublisherName, 'Community Host');
+  assert.equal(updateResult.candidatePublisherName, 'Regional Mirror');
+  assert.equal(updateResult.publisherChanged, true);
+  assert.equal(updateResult.registrationUrlChanged, true);
+  assert.equal(
+    updateResult.previousRegistrationUrl,
+    'https://community.example.org/events/build-night-2026-11/register',
+  );
+  assert.equal(
+    updateResult.candidateRegistrationUrl,
+    'https://mirror.example.org/events/build-night/register',
+  );
+  assert.equal(updateResult.exportUidSplit, false);
+
+  // Publisher URL-only change must still report publisherChanged: true
+  const pubUrlOnly = structuredClone(baseEvent);
+  pubUrlOnly.publisher = { name: 'Community Host', url: 'https://new-host.example.org/' };
+  pubUrlOnly.updated_at = '2026-10-18T13:00:00Z';
+  const pubUrlResult = compareInspectedRevisions(baseEvent, JSON.stringify(pubUrlOnly));
+  assert.equal(pubUrlResult.state, 'compared');
+  assert.equal(pubUrlResult.publisherChanged, true);
+  assert.equal(pubUrlResult.previousPublisherUrl, undefined);
+  assert.equal(pubUrlResult.candidatePublisherUrl, 'https://new-host.example.org/');
+
+  // Timestamp rollback / non-advancing updated_at
+  const rollback = structuredClone(baseEvent);
+  rollback.title = 'Build Night (Updated Room)';
+  rollback.updated_at = '2026-10-14T10:00:00Z';
+  const rollbackResult = compareInspectedRevisions(baseEvent, JSON.stringify(rollback));
+  assert.equal(rollbackResult.state, 'compared');
+  assert.equal(rollbackResult.comparison?.changed, true);
+  assert.equal(rollbackResult.comparison?.staleUpdatedAt, true);
+  assert.match(rollbackResult.guidance ?? '', /updated_at/i);
+
+  // Different-ID cross-identity conflict -> exportUidSplit
+  const otherIdentity = structuredClone(baseEvent);
+  otherIdentity.id = 'https://organizer.example.net/events/build-night-2026-11';
+  otherIdentity.updated_at = '2026-10-19T10:00:00Z';
+  const splitResult = compareInspectedRevisions(baseEvent, JSON.stringify(otherIdentity));
+  assert.equal(splitResult.state, 'compared');
+  assert.equal(splitResult.comparison?.sameId, false);
+  assert.equal(splitResult.exportUidSplit, true);
+  assert.match(splitResult.guidance ?? '', /@id.*UID/i);
 });

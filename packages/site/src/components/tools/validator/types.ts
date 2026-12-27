@@ -1,7 +1,7 @@
 import type { InspectionMode, InspectionResult } from '../../../lib/inspection-engine.ts';
 
 export type InputSource = 'json' | 'url';
-export type ResultTab = 'diagnostics' | 'preview' | 'conversions';
+export type ResultTab = 'diagnostics' | 'preview' | 'conversions' | 'compare';
 
 export interface ExampleOption {
   file: string;
@@ -50,6 +50,15 @@ export function safeDownloadBase(result: InspectionResult): string {
 
 export function modeLabel(mode: InspectionMode): string {
   return mode === 'consumer' ? 'Resilient (Consumer)' : 'Strict (Publisher)';
+}
+
+export function safeHttpUrl(value: string): string | null {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {

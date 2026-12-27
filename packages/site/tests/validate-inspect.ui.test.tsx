@@ -282,4 +282,133 @@ describe('ValidateAndInspect', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
+
+  it('shows identity source, publisher, updated_at, same_as, and self-declared provenance in Diagnostics', async () => {
+    const user = userEvent.setup();
+    const doc = makeUpcomingEvent();
+    doc.id = 'https://community.example.org/events/build-night-explicit';
+    doc.publisher = {
+      name: 'Regional Event Directory',
+      url: 'https://directory.example.net',
+    };
+    doc.same_as = ['https://alt.example.org/build-night'];
+    doc.extensions = {
+      'openajang:provenance-unstable': {
+        method: 'converted',
+        sources: [
+          {
+            url: 'https://community.example.org/build-night',
+            role: 'primary',
+            format: 'html',
+            upstream_modified_at: '2026-09-12T04:30:00Z',
+          },
+        ],
+        converted_by: 'example-converter/0.1',
+        note: 'Converted from the public event page.',
+      },
+    };
+
+    render(<ValidateAndInspect examples={EXAMPLES} />);
+
+    fireEvent.change(screen.getByLabelText('Event JSON'), {
+      target: { value: JSON.stringify(doc, null, 2) },
+    });
+    await user.click(screen.getByRole('button', { name: 'Validate' }));
+
+    const summary = screen.getByRole('region', { name: 'Document summary' });
+    expect(within(summary).getByText('explicit id')).toBeInTheDocument();
+    expect(within(summary).getByText('Regional Event Directory')).toBeInTheDocument();
+    expect(within(summary).getByText('Differs from organizer name.')).toBeInTheDocument();
+    expect(within(summary).getByText('Updated at')).toBeInTheDocument();
+    expect(within(summary).getByRole('link', { name: 'https://alt.example.org/build-night' })).toBeInTheDocument();
+    expect(within(summary).getByText(/do not transfer identity or authority/i)).toBeInTheDocument();
+
+    const provenance = screen.getByRole('region', { name: 'Self-declared provenance' });
+    expect(within(provenance).getByText(/self-asserted by the serving publisher/i)).toBeInTheDocument();
+    expect(within(provenance).getByText('converted')).toBeInTheDocument();
+    expect(within(provenance).getByText('example-converter/0.1')).toBeInTheDocument();
+    expect(within(provenance).getByRole('link', { name: 'https://community.example.org/build-night' })).toHaveAttribute('rel', 'noopener noreferrer');
+
+    // Malformed provenance extension is flagged as ignored while document stays valid.
+    doc.extensions = {
+      'openajang:provenance-unstable': { method: 'native' },
+    };
+    fireEvent.change(screen.getByLabelText('Event JSON'), {
+      target: { value: JSON.stringify(doc, null, 2) },
+    });
+    await user.click(screen.getByRole('button', { name: 'Validate' }));
+
+    const malformedSection = screen.getByRole('region', { name: 'Self-declared provenance' });
+    expect(within(malformedSection).getByText(/malformed and ignored/i)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Valid against the bundled OpenAjang 0.1 checks/i);
+  });
+
+  it('supports keyboard navigation to Compare tab and compares different-ID and stale-timestamp revisions', async () => {
+    const user = userEvent.setup();
+    const base = makeUpcomingEvent();
+    base.id = 'https://directory.example.net/events/build-night';
+    base.publisher = { name: 'Directory Host' };
+    base.updated_at = '2026-10-15T10:00:00Z';
+
+    render(<ValidateAndInspect examples={EXAMPLES} />);
+
+    expect(screen.getByRole('tab', { name: 'Compare' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Event JSON'), {
+      target: { value: JSON.stringify(base, null, 2) },
+    });
+    await user.click(screen.getByRole('button', { name: 'Validate' }));
+
+    const diagnosticsTab = screen.getByRole('tab', { name: 'Diagnostics' });
+    diagnosticsTab.focus();
+    await user.keyboard('{End}');
+
+    const compareTab = screen.getByRole('tab', { name: 'Compare' });
+    expect(compareTab).toHaveAttribute('aria-selected', 'true');
+    expect(compareTab).toHaveFocus();
+
+    // Different-ID candidate
+    const nativeCandidate = {
+      ...base,
+      id: 'https://organizer.example.org/events/build-night',
+      publisher: { name: 'Organizer Host' },
+      updated_at: '2026-10-18T10:00:00Z',
+    };
+    const compareInput = screen.getByLabelText('Candidate or next revision JSON');
+    fireEvent.change(compareInput, {
+      target: { value: JSON.stringify(nativeCandidate, null, 2) },
+    });
+    await user.click(screen.getByRole('button', { name: 'Compare revisions' }));
+
+    expect(screen.getByText('Effective event ID differs. Treat these as two separate events.')).toBeInTheDocument();
+    expect(screen.getByText('different identity')).toBeInTheDocument();
+    expect(screen.getByText('Export identity')).toBeInTheDocument();
+    expect(screen.getByText('Organizer Host')).toBeInTheDocument();
+
+    // Same-ID revision with non-advancing updated_at
+    const rollbackCandidate = {
+      ...base,
+      title: 'Build Night Revised',
+      updated_at: '2026-10-14T10:00:00Z',
+    };
+    fireEvent.change(compareInput, {
+      target: { value: JSON.stringify(rollbackCandidate, null, 2) },
+    });
+    await user.click(screen.getByRole('button', { name: 'Compare revisions' }));
+
+    expect(screen.getByText('Content changed without advancing updated_at.')).toBeInTheDocument();
+    expect(screen.getByText('did not advance')).toBeInTheDocument();
+    expect(screen.getByText('title')).toBeInTheDocument();
+
+    // Clearing the primary document resets Compare panel state.
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByRole('tab', { name: 'Compare' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Event JSON'), {
+      target: { value: JSON.stringify(base, null, 2) },
+    });
+    await user.click(screen.getByRole('button', { name: 'Validate' }));
+    await user.click(screen.getByRole('tab', { name: 'Compare' }));
+    expect(screen.getByLabelText('Candidate or next revision JSON')).toHaveValue('');
+    expect(screen.queryByText('Content changed without advancing updated_at.')).not.toBeInTheDocument();
+  });
 });
