@@ -10,18 +10,39 @@ interface Props {
 }
 
 const { title, description, headings, sourcePath } = Astro.props;
+const pathname = Astro.url.pathname;
+const companions = [
+  { href: '/spec/', label: 'Specification' },
+  { href: '/feeds/', label: 'Directory feeds' },
+  { href: '/conversions/', label: 'Conversion guide' },
+  { href: '/extension-profiles/', label: 'Extension profiles' },
+];
 const contents = headings.filter((heading) => heading.depth === 2);
 const editUrl = sourcePath ? `https://github.com/nedpals/openajang/edit/master/${sourcePath}` : undefined;
 ---
-<Base title={title} description={description} sidebar>
+<Base title={title} description={description} sidebar skipTarget="document-content">
   <div class="document-layout">
-    <nav class="contents" aria-label="Table of contents">
-      <p class="contents-label"><Icon name="list" size={16} /><strong>Contents</strong></p>
-      <ul>
-        {contents.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}
-      </ul>
-    </nav>
-    <article>
+    <details class="doc-side" open>
+      <summary><Icon name="book" size={15} />Document navigation<span class="doc-chevron" aria-hidden="true"><Icon name="chevronRight" size={14} /></span></summary>
+      <nav class="companion-nav" aria-label="Companion documents">
+        <a class="back-docs" href="/docs/"><Icon name="arrowLeft" size={14} />All documentation</a>
+        <p class="side-heading">Specifications</p>
+        <ul>
+          {companions.map((item) => (
+            <li><a href={item.href} aria-current={pathname === item.href ? 'page' : undefined}>{item.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      {contents.length > 0 && (
+        <nav class="contents" aria-label="Table of contents">
+          <p class="contents-label"><Icon name="list" size={16} /><strong>Contents</strong></p>
+          <ul>
+            {contents.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}
+          </ul>
+        </nav>
+      )}
+    </details>
+    <article class="document-article" id="document-content" tabindex="-1">
       <slot />
       {editUrl && (
         <p class="edit-on-github">
@@ -32,28 +53,88 @@ const editUrl = sourcePath ? `https://github.com/nedpals/openajang/edit/master/$
   </div>
 </Base>
 
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.doc-side');
+  const mobile = window.matchMedia('(max-width: 900px)');
+  const updateMenu = () => { if (menu) menu.open = !mobile.matches; };
+  updateMenu();
+  mobile.addEventListener('change', updateMenu);
+</script>
+
 <style>
   .document-layout {
     display: grid;
-    grid-template-columns: 12rem minmax(0, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    gap: 2.5rem;
     align-items: start;
-    padding-top: 1rem;
+    padding-top: 1.25rem;
   }
-  .contents {
+  .doc-side {
     position: sticky;
     top: 1.5rem;
     max-height: calc(100dvh - 3rem);
     overflow-y: auto;
     font-size: .85rem;
-    padding: .5rem .25rem;
+    padding: .25rem .25rem .5rem;
   }
+  .doc-side > summary { display: none; }
+  .companion-nav { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+  .back-docs {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--muted);
+    text-decoration: none;
+    margin-bottom: .75rem;
+    font-size: .825rem;
+  }
+  .back-docs:hover, .back-docs:focus-visible { color: var(--accent); text-decoration: underline; }
+  .side-heading {
+    margin: 0 0 .35rem;
+    color: var(--muted);
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .companion-nav ul { margin: 0; padding: 0; list-style: none; }
+  .companion-nav li { margin: 0 0 .2rem; }
+  .companion-nav ul a {
+    display: block;
+    text-decoration: none;
+    padding: .15rem 0 .15rem .6rem;
+    border-left: 2px solid transparent;
+    line-height: 1.45;
+  }
+  .companion-nav ul a:hover { text-decoration: underline; }
+  .companion-nav ul a[aria-current='page'] {
+    border-left-color: var(--accent);
+    color: var(--heading);
+    font-weight: 600;
+  }
+  .contents { padding-top: 1rem; }
   .contents p { margin-bottom: .5rem; }
-  .contents-label { display: flex; align-items: center; gap: .5rem; }
-  .contents strong { font-weight: 500; }
-  .contents ul { margin: 0; padding-left: 1.25rem; }
-  .contents li { margin-bottom: .5rem; }
-  article { min-width: 0; }
+  .contents-label { display: flex; align-items: center; gap: .5rem; color: var(--heading); }
+  .contents strong { font-weight: 600; }
+  .contents ul { margin: 0; padding: 0; list-style: none; }
+  .contents li { margin: 0 0 .35rem; line-height: 1.4; }
+  .contents a { color: var(--muted); text-decoration: none; display: block; padding: .1rem 0; }
+  .contents a:hover, .contents a:focus-visible { color: var(--accent); text-decoration: underline; }
+  .document-article { min-width: 0; }
+  .document-article :global(h1),
+  .document-article :global(h2),
+  .document-article :global(h3),
+  .document-article :global(h4),
+  .document-article :global(p),
+  .document-article :global(ul),
+  .document-article :global(ol),
+  .document-article :global(blockquote),
+  .edit-on-github {
+    max-width: 72ch;
+  }
+  .document-article :global(table) { margin: 1.25rem 0 1.5rem; font-size: .875rem; max-width: 100%; }
+  .document-article :global(table code) { overflow-wrap: break-word; }
+  .document-article :global(pre) { max-width: 100%; }
   .edit-on-github {
     margin: 2.25rem 0 0;
     padding-top: 1rem;
@@ -71,14 +152,32 @@ const editUrl = sourcePath ? `https://github.com/nedpals/openajang/edit/master/$
     color: var(--accent);
     text-decoration: underline;
   }
-  article :global(h1) { margin-top: 0; }
-  article :global(h2) { margin-top: 2rem; }
+  .document-article :global(h1) { margin-top: 0; }
+  .document-article :global(h2) { margin-top: 2.25rem; }
+  .document-article :global(h3) { margin-top: 1.5rem; }
   @media (max-width: 900px) {
-    .document-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; max-width: 54rem; margin: auto; }
-    .contents { position: static; max-height: none; }
+    .document-layout { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 54rem; margin: auto; }
+    .doc-side { position: static; max-height: none; padding: 0; border-bottom: 1px solid var(--line); }
+    .doc-side > summary {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .75rem .25rem;
+      cursor: pointer;
+      color: var(--heading);
+      font-weight: 600;
+      list-style: none;
+    }
+    .doc-side > summary::-webkit-details-marker { display: none; }
+    .doc-chevron { display: inline-flex; margin-left: auto; color: var(--muted); transition: transform .15s ease; }
+    .doc-side[open] > summary .doc-chevron { transform: rotate(90deg); }
+    .doc-side[open] { padding-bottom: 1rem; }
+    .companion-nav { padding-top: .5rem; }
+    .companion-nav ul a, .contents a { display: block; padding-top: .5rem; padding-bottom: .5rem; }
+    .back-docs { padding-top: .45rem; padding-bottom: .45rem; }
   }
   @media print {
     .document-layout { display: block; }
-    .contents { display: none; }
+    .doc-side { display: none; }
   }
 </style>

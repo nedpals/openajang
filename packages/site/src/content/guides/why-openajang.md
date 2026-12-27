@@ -41,7 +41,7 @@ Keeping the contract small keeps it realistic for volunteers and small tools to 
 - No scraping or page extraction. An event is supported only when its host publishes an OpenAjang document. Invalid JSON is an error to fix.
 - No central account or registry. Files live on each organizer's site or static host. Directories are optional, and multiple directories can index the same URL independently.
 - No checkout, form submission, or live inventory. Documents link to your registration or ticket page. Ticket availability reflects `updated_at`, and a form can close without the JSON changing.
-- No organizer verification or endorsement. Control of a host proves where a claim came from, not who the organizer is. Passing validation never guarantees directory inclusion or verification.
+- No organizer verification or endorsement. Control of a host proves where a claim came from, not who the organizer is. Passing validation never guarantees directory inclusion or verification. See [Trust, provenance, and copycats](/docs/trust-and-provenance/) for how apps separate valid JSON, source linkage, and organizer identity.
 - No recurrence rules, opening hours, or session schedules. One document covers one occurrence or one overall edition. The top-level `schedule` property is reserved and must stay absent. Describe visiting hours and daily agendas in plain text.
 - No undated or undecided-mode drafts in `0.1`. Wait until both a calendar date and an attendance mode (`physical`, `virtual`, or `hybrid`) are known before publishing.
 - No inline data blocks or executable markup. Discovery points to a standalone JSON URL, and display text is always plain text.
@@ -100,7 +100,7 @@ Treat OpenAjang as the editable source. Schema.org, JSCalendar, and iCalendar ar
 | OpenAjang (`event.openajang.json`) | Editable source published at a stable URL for direct import and refresh. | One object shape, explicit registration states, and clear occurrence lifecycle. Requires a known date and mode; leaves recurrence rules and session schedules out. |
 | Schema.org Event (JSON-LD) | Generated output for web pages and search engines ([mapping](/conversions/#1-schemaorg-json-ld)). | Preserves date or date-time precision. Registration maps to a documented `potentialAction` convention. `completed` has no exact match. Generated markup does not guarantee search eligibility. |
 | JSCalendar (RFC 8984) | Generated output for timed calendar events ([mapping](/conversions/#2-jscalendar)). | Normalizes timed instants to UTC and computes exact durations. Declines date-only events, timed events without `ends_at`, and `postponed` events. |
-| iCalendar (`.ics`, RFC 5545) | Generated as a single-event file by the TypeScript SDK ([mapping](/conversions/#3-icalendar-and-reminders)). | Exports exact UTC instants and a stable `UID`. Declines date-only events, timed events without `ends_at`, and `postponed` events. Rescheduled and completed events become `CONFIRMED` with a note. User-created date reminders are separate actions, never lossless exports. |
+| iCalendar (`.ics`, RFC 5545) | Generated as a single-event file by the TypeScript and Python SDKs ([mapping](/conversions/#3-icalendar-and-reminders)). | Exports exact UTC instants and a stable `UID`. Declines date-only events, timed events without `ends_at`, and `postponed` events. Rescheduled and completed events become `CONFIRMED` with a note. User-created date reminders are separate actions, never lossless exports. |
 
 See the [conversion guide](/conversions/) for full mapping tables and reported losses.
 
@@ -149,6 +149,7 @@ The repository includes a working validator, examples, and conversion adapters, 
 
 ## Next
 
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/) for what stops copycats and where protocol guarantees stop.
 - [Publish your first event](/docs/publish-your-first-event/) to create and host a file.
 - [Versioning and stability](/docs/versioning-and-stability/) for what `0.1` commits to.
 - [Reference](/docs/reference/) for the full set of specs, schemas, and examples.

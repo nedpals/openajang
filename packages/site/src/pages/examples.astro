@@ -84,6 +84,21 @@ const examples = readdirSync(dir)
       </li>
     ))}
   </ul>
+
+  <section class="fixture-section" aria-labelledby="interop-fixture-heading">
+    <h2 id="interop-fixture-heading">Interoperability test fixture</h2>
+    <p class="fixture-head">
+      <a href="/interop/demo-event/">Synthetic HTML discovery fixture</a>
+      <span class="fixture-tag">Not a real event</span>
+    </p>
+    <p class="fixture-note">
+      A hosted synthetic event webpage exposing a source-linked
+      <code>rel="alternate"</code> discovery tag pointing to its
+      <a href="/interop/demo-event.openajang.json">JSON document</a>. It is used by the
+      OpenAjang 0.1 interoperability test suite and does not represent a real event, venue,
+      or third-party organizer.
+    </p>
+  </section>
 </Base>
 
 <style>
@@ -97,4 +112,33 @@ const examples = readdirSync(dir)
   .example-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: 0; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
   .example-note { margin: .5rem 0; max-width: 70ch; }
   .example-actions { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0; font-size: .9rem; }
+  .fixture-section {
+    margin-top: 2rem;
+    padding: 1rem 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--heading);
+    border-radius: 4px;
+    max-width: 70ch;
+  }
+  .fixture-section h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+  .fixture-section p { margin: 0 0 .5rem; }
+  .fixture-section p:last-child { margin-bottom: 0; }
+  .fixture-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .6rem;
+  }
+  .fixture-tag {
+    display: inline-block;
+    padding: .05rem .45rem;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    color: var(--muted);
+    font-size: .75rem;
+    line-height: 1.5;
+  }
+  .fixture-note { color: var(--muted); font-size: .9rem; }
 </style>

@@ -2,7 +2,6 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import ResourceLinks from '../components/ResourceLinks.astro';
 interface Props {
   title: string;
   description?: string;
@@ -20,6 +19,13 @@ const nav = [
   { href: '/spec/', label: 'Spec' },
   { href: 'https://github.com/nedpals/openajang', label: 'GitHub' }
 ];
+const pathname = Astro.url.pathname;
+const specRoutes = new Set(['/spec/', '/feeds/', '/conversions/', '/extension-profiles/']);
+const isNavCurrent = (href: string) => {
+  if (href.startsWith('http') || href === '/') return false;
+  if (href === '/spec/') return specRoutes.has(pathname);
+  return pathname === href || pathname.startsWith(href);
+};
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://openajang.nedpals.xyz');
 const ogImageURL = new URL('/openajang-og.png', Astro.site ?? 'https://openajang.nedpals.xyz');
 const resolveCommitSha = (): string | undefined => {
@@ -67,12 +73,12 @@ const shortCommitSha = commitSha?.slice(0, 7);
     <slot name="head" />
     <title>{title}</title>
   </head>
-  <body data-workbench={workbench}>
+  <body data-workbench={workbench} data-docs={sidebar ? 'true' : undefined}>
     <a class="skip-link" href={`#${skipTarget}`}>Skip to content</a>
     <header>
       <div class="navbar-inner">
       <a class="brand" href="/">OpenAjang</a>
-      <nav aria-label="Main navigation">{nav.map((n) => <a href={n.href}>{n.label}</a>)}</nav>
+      <nav aria-label="Main navigation">{nav.map((n) => <a href={n.href} aria-current={isNavCurrent(n.href) ? 'page' : undefined}>{n.label}</a>)}</nav>
       </div>
     </header>
     <aside class="test-banner" aria-label="Working draft invitation">
@@ -83,12 +89,36 @@ const shortCommitSha = commitSha?.slice(0, 7);
     </aside>
     <main id="main-content" tabindex="-1" class:list={{ home: title === 'OpenAjang', 'with-sidebar': sidebar, wide }}><slot /></main>
     <footer>
-      <nav class="footer-resources" aria-label="Project resources">
-        <ResourceLinks label="Project resources" items={[
-          { title: 'Documentation', icon: 'file', href: '/docs/', description: 'Guides for publishing, exporting, and reading OpenAjang events.' },
-          { title: 'Specification', icon: 'book', href: '/spec/', description: 'Normative event format, discovery, and lifecycle rules.' },
-          { title: 'Issues and feedback', icon: 'message', href: 'https://github.com/nedpals/openajang/issues', description: 'Report a problem or share your experience with the draft.' },
-        ]} />
+      <nav class="footer-directory" aria-label="Site directory">
+        <div class="footer-directory-inner">
+          <div class="footer-col">
+            <p class="footer-col-label">Guides &amp; tools</p>
+            <ul>
+              <li><a href="/docs/">Documentation</a></li>
+              <li><a href="/builder/">Event builder</a></li>
+              <li><a href="/validator/">Validator</a></li>
+              <li><a href="/examples/">Examples</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <p class="footer-col-label">Specifications</p>
+            <ul>
+              <li><a href="/spec/">Specification</a></li>
+              <li><a href="/feeds/">Directory feeds</a></li>
+              <li><a href="/conversions/">Conversion guide</a></li>
+              <li><a href="/extension-profiles/">Extension profiles</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <p class="footer-col-label">Project</p>
+            <ul>
+              <li><a href="https://github.com/nedpals/openajang/blob/master/TEST-REPORT.md">Test report</a></li>
+              <li><a href="https://github.com/nedpals/openajang/blob/master/CONTRIBUTING.md">Contributing</a></li>
+              <li><a href="https://github.com/nedpals/openajang/issues">Issues and feedback</a></li>
+              <li><a href="https://github.com/nedpals/openajang">GitHub repository</a></li>
+            </ul>
+          </div>
+        </div>
       </nav>
       <div class="footer-inner">
         <div>
@@ -167,7 +197,7 @@ const shortCommitSha = commitSha?.slice(0, 7);
     color: var(--fg);
     font: 400 16px/1.7 'Merriweather Sans', sans-serif;
   }
-  main, .footer-inner, .footer-resources, .navbar-inner, .test-banner-inner {
+  main, .footer-inner, .footer-directory-inner, .navbar-inner, .test-banner-inner {
     max-width: 48rem;
     margin: 0 auto;
     padding: 1rem 1.25rem;
@@ -175,9 +205,10 @@ const shortCommitSha = commitSha?.slice(0, 7);
   main { width: 100%; flex: 1; }
   main.home { max-width: none; padding: 0; }
   main.with-sidebar, main.wide { max-width: 56.5rem; }
-  .footer-inner, .footer-resources, .navbar-inner, .test-banner-inner { max-width: 56.5rem; }
-  body[data-workbench='builder'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-resources) { max-width: 72rem; }
-  body[data-workbench='validator'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-resources) { max-width: 75rem; }
+  .footer-inner, .footer-directory-inner, .navbar-inner, .test-banner-inner { max-width: 56.5rem; }
+  body[data-docs='true'] :is(main.with-sidebar, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 74rem; }
+  body[data-workbench='builder'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 72rem; }
+  body[data-workbench='validator'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 75rem; }
   header { background: #2b2a47; }
   .navbar-inner {
     display: flex;
@@ -191,12 +222,32 @@ const shortCommitSha = commitSha?.slice(0, 7);
   }
   header nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
   header a { color: #dddce8; font-weight: 400; text-decoration: none; padding: .35rem 0; }
-  header a:hover, header a:focus-visible { color: #fff; text-decoration: underline; }
+  header a:hover, header a:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: .3rem; }
+  header nav a[aria-current='page'] {
+    color: #fff;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: .35rem;
+  }
   .brand { font-size: 1.15rem; font-weight: 700; color: #fff; }
   .test-banner { background: #d36138; color: #19182e; font-size: .85rem; }
   .test-banner-inner { display: flex; flex-wrap: wrap; gap: .2rem .75rem; padding-top: .6rem; padding-bottom: .6rem; }
   .test-banner a { color: inherit; font-weight: 600; }
   .test-banner a:focus-visible { outline-color: #19182e; }
+  body[data-docs='true'] .test-banner {
+    background: var(--panel);
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+    font-size: .8rem;
+  }
+  body[data-docs='true'] .test-banner-inner {
+    gap: .15rem .6rem;
+    padding-top: .35rem;
+    padding-bottom: .35rem;
+  }
+  body[data-docs='true'] .test-banner a { color: var(--accent); font-weight: 600; }
+  body[data-docs='true'] .test-banner a:focus-visible { outline-color: #d36138; }
   a { color: var(--accent); text-underline-offset: .18em; overflow-wrap: anywhere; }
   a:hover { text-decoration-thickness: 2px; }
   :focus-visible { outline: 3px solid #d36138; outline-offset: 3px; }
@@ -210,7 +261,31 @@ const shortCommitSha = commitSha?.slice(0, 7);
     font-size: .8rem;
     margin-top: 2rem;
   }
-  .footer-resources { padding-top: 2rem; padding-bottom: 2rem; }
+  .footer-directory-inner {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem 1.5rem;
+    padding-top: 1.75rem;
+    padding-bottom: 1.5rem;
+  }
+  .footer-col-label {
+    margin: 0 0 .45rem;
+    color: var(--heading);
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .footer-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+  .footer-col a { display: inline-block; padding: .15rem 0; color: var(--muted); text-decoration: none; font-size: .825rem; }
+  .footer-col a:hover, .footer-col a:focus-visible { color: var(--accent); text-decoration: underline; }
+  @media (max-width: 700px) {
+    .footer-directory-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
+    .footer-col a { padding: .35rem 0; }
+  }
+  @media (max-width: 440px) {
+    .footer-directory-inner { grid-template-columns: minmax(0, 1fr); }
+  }
   .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; border-top: 1px solid var(--line); padding-top: 1.5rem; padding-bottom: 1.5rem; }
   .footer-brand { display: inline-block; color: var(--heading); font-size: 1.1rem; font-weight: 600; text-decoration: none; margin-bottom: .25rem; }
   .footer-commit code { font-variant-numeric: tabular-nums; }
@@ -220,8 +295,9 @@ const shortCommitSha = commitSha?.slice(0, 7);
   code { padding: .1em .3em; overflow-wrap: anywhere; }
   pre { padding: 1rem; overflow-x: auto; border: 1px solid var(--line); }
   pre code { padding: 0; background: none; }
-  table { border-collapse: collapse; display: block; overflow-x: auto; }
-  th, td { border: 1px solid var(--line); padding: .4rem .65rem; text-align: left; }
+  table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
+  thead th { background: var(--panel); color: var(--heading); font-weight: 600; }
+  th, td { border: 1px solid var(--line); padding: .45rem .7rem; text-align: left; vertical-align: top; }
   strong, b { font-weight: 600; }
   h1, h2, h3 { color: var(--heading); font-weight: 600; line-height: 1.3; }
   h1 { font-size: 2.25rem; font-weight: 700; margin: 1rem 0; }

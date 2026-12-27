@@ -1,83 +1,122 @@
 ---
 title: Follow or run a directory feed
-description: How an app follows an OpenAjang Atom directory feed safely, and what a directory puts in each entry, how entries change, and how long they stay.
+description: Follow an OpenAjang Atom directory feed safely, publish compliant entries, and keep feed subscriptions separate from saved event lifecycles.
 section: apps
 order: 4
 ---
 
-An OpenAjang directory collects event links into an Atom feed so calendar apps and readers can discover events in bulk. Feed entries distribute links to publisher-hosted event documents; they do not replace the documents themselves or require organizers to maintain feeds ([FEEDS.md](/feeds/)).
+An OpenAjang directory groups event links into an Atom 1.0 feed so calendar apps and indexers can discover events in bulk. Feed entries point to publisher-hosted event documents. They do not replace those documents or require organizers to publish feeds ([FEEDS.md](/feeds/)).
 
-Whether you are subscribing to a directory feed or publishing one, you keep the feed layer and the event documents separate.
+Whether you follow a feed or run one, keep the feed layer and the event documents separate.
 
-The example feeds in the repository, `examples/directory.atom` and `examples/directory.rss`, use `example.org` placeholder URLs for their document links. They are not live endpoints, so you cannot subscribe to them ([§4 Example](/feeds/#4-example)).
+<aside class="doc-note doc-note--info" aria-label="Example feeds use placeholder URLs">
+<p class="doc-note-title">Example feeds use placeholder URLs</p>
+
+The sample feeds in the repository (`examples/directory.atom` and `examples/directory.rss`) use `example.org` placeholder URLs. They show structure only and are not live endpoints you can subscribe to.
+
+</aside>
 
 ## Following a feed
 
-A feed entry points at a publisher-hosted event document. Your app fetches the feed with ordinary HTTP, including conditional requests, and may show the entry summaries right away. An OpenAjang-aware app then resolves each entry's typed JSON link and validates the document it gets back ([§2 Refresh, identity, and source provenance](/feeds/#2-refresh-identity-and-source-provenance)). TypeScript apps can use `fetchAtomFeed` and `hydrateFeedEntries` from `@openajang/feeds` to handle conditional polling, hardened XML parsing, and entry-ID verification ([SDKs and tools](/docs/sdks-and-tools/#openajangfeeds)).
+Fetch the feed over ordinary HTTP with conditional request headers. You may show entry summaries right away. An OpenAjang-aware app then resolves each entry's typed JSON link and validates the document returned ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)).
 
-Apply the same network safety checks to links taken from a feed as you would to any other fetched URL. Relative links in a feed follow Atom and XML Base rules, which differ from the restricted HTML discovery rules in the core spec. Do not execute XML external entities or fetch external DTDs ([§1 Feed contract](/feeds/#1-feed-contract), [spec §10](/spec/#10-security-and-operational-requirements)). The resolver side of this is covered in [Resolve and import a URL](/docs/resolve-and-import-a-url/).
+Use `fetchAtomFeed` and `hydrateFeedEntries` from `@openajang/feeds` to handle conditional polling, hardened XML parsing, bounded concurrency, and entry-ID verification:
 
-### Check that the entry id and event URL match the document
+```ts
+// npm install @openajang/feeds@next
+import { fetchAtomFeed, hydrateFeedEntries } from '@openajang/feeds';
 
-The document's [effective Event ID](/spec/#2-terminology) is its `id` if it has one, otherwise its `url`. After you fetch and validate the linked document, its effective Event ID must exactly equal the entry's Atom `id`. If they differ, that is a profile error. Do not attach the document to the saved event as an update ([§2](/feeds/#2-refresh-identity-and-source-provenance), [spec §8.3](/spec/#83-redirects-caching-and-refresh)).
+const polled = await fetchAtomFeed('https://dir.example.net/events.atom', {
+  validators: savedFeed.validators
+});
 
-When the entry also includes a `text/html` event link, compare it against the retrieved document's `url` (using discovery URL normalization) and record a non-fatal relationship warning if they disagree.
+if (polled.status === 'modified') {
+  // Persist polled.validators and polled.fetchedAt on the feed subscription.
+  const hydrated = await hydrateFeedEntries(polled.feed, {
+    concurrency: 4,
+    requireHttps: true
+  });
+
+  for (const item of hydrated) {
+    if (item.outcome === 'resolved') {
+      // Check followed source continuity before saving item.resolved.event.
+      saveDiscoveredEvent(item.entry, item.resolved);
+    } else if (item.outcome === 'id_mismatch') {
+      // Profile error: item.actualId !== item.expectedId. Do not overwrite saved events.
+      recordFeedIssue(item.entry.id, item.message);
+    } else if (item.outcome === 'unusable' || item.outcome === 'error') {
+      recordFeedIssue(item.entry.id, item.message);
+    }
+  }
+}
+```
+
+Apply the same network safety rules to feed links as to any other remote URL. Relative links inside Atom follow Atom and XML Base rules, which differ from HTML discovery. Block XML external entities and external DTD fetches ([Feeds §1](/feeds/#1-feed-contract), [spec §10](/spec/#10-security-and-operational-requirements)).
+
+### Check that the entry ID and event URL match the document
+
+A document's effective Event ID is its `id` if present, otherwise its `url` ([spec §2](/spec/#2-terminology)). Once fetched and validated, that ID must exactly match the Atom entry's `id`. If they differ, treat it as an `id_mismatch` profile error and reject the document as an update.
+
+When the entry also includes a `text/html` event link, compare it against the retrieved document's `url` using discovery URL normalization. Record a non-fatal relationship warning if they disagree.
 
 ### Keep directory provenance separate
 
-Record that an event reached you through this directory: the feed URL, entry `id`, entry `updated` and retrieval time belong in feed provenance fields. Keep them separate from the Document URL and its origin, the Event URL, and the source relationship record ([§2 Refresh, identity, and source provenance](/feeds/#2-refresh-identity-and-source-provenance)). A directory's link, a publisher feed entry or an ID copied into a feed does not prove the organizer authorized the listing or grant authority over the document.
+Store feed discovery fields apart from document provenance: feed URL, entry `id`, entry `updated`, and feed retrieval time belong in feed provenance. Document URL, document origin, declared Event URL, and source relationship belong in document provenance. A feed entry grants discovery only and never authenticates the linked document.
 
-A single-host directory or converter bridge that serves converted JSON files from its own origin for third-party event pages is still a **directory** feed, not a first-party organizer publisher feed. When an entry's HTTP(S) `id` belongs to an organizer domain while the linked JSON Document URL lives on a third-party directory host, treat entry-ID authority as **unverified** rather than origin-matched until the organizer's own event page links to that document.
+A single-host directory or converter bridge serving converted JSON from its own origin for third-party event pages is still a directory feed, not a first-party organizer feed. When an entry's HTTP(S) `id` belongs to an organizer domain and its JSON lives on a directory host, treat entry-ID authority as `unverified`. Only a link-back from the organizer's page upgrades it.
 
-Keep validity, source-linked relationship and organizer verification separate ([source relationship and organizer verification](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)). A conflicting source, including another document with the same effective Event ID, must not silently overwrite a known event or change its saved registration URL. Keep the saved event bound to the source it followed and require continuity before switching ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts), [spec §5.1](/spec/#51-identity)).
+Keep validity, source relationship, and organizer verification distinct ([Trust, provenance, and copycats](/docs/trust-and-provenance/)). A competing same-ID claim from another source must never overwrite a saved event or swap its registration URL ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts)).
 
 ### Take structured facts from the document
 
-The summary is plain text written for readers and for ordinary feed readers. Dates, attendance and registration come from the validated document. Do not parse them out of the summary, and do not show the summary in place of the document's fields ([§1](/feeds/#1-feed-contract), [§2](/feeds/#2-refresh-identity-and-source-provenance)).
+Entry summaries exist for human readers and plain feed clients. Read dates, attendance modes, pricing, and registration fields from the validated JSON document. Do not parse them out of summary text.
 
 ### Treat a missing entry as unknown
 
-A feed is a bounded discovery list. It is not a complete snapshot of the directory and not a lossless change log. An event that disappears from the feed has not been cancelled or deleted ([§3 Changes, cancellation, and disappearance](/feeds/#3-changes-cancellation-and-disappearance)). Keep the saved event and keep refreshing its Document URL directly.
+<aside class="doc-note doc-note--warning" aria-label="Missing entries and empty feeds are not cancellations">
+<p class="doc-note-title">Missing entries and empty feeds are not cancellations</p>
 
-Refresh saved events directly, independent of whether the event is still in the feed ([§2](/feeds/#2-refresh-identity-and-source-provenance), [spec §8.3](/spec/#83-redirects-caching-and-refresh)). A bounded feed can drop an entry before it is marked cancelled, so a feed-only consumer must not promise reliable cancellation delivery for saved events. Refresh outcomes for a stored Document URL are covered in [Store and refresh events](/docs/store-and-refresh-events/).
+A directory feed is a bounded discovery list, not a full snapshot or lossless change log. An event dropping out of a feed, or a valid feed returning zero entries, signals neither cancellation nor deletion ([Feeds §3](/feeds/#3-changes-cancellation-and-disappearance)). Keep saved events and keep refreshing their Document URLs directly.
+
+</aside>
+
+Direct refresh of the Document URL is how your app detects late cancellations. A feed-only client must not promise reliable cancellation delivery for saved events.
 
 ### Keep three clocks apart
 
-In a feed, entry `updated` records when the directory modified its entry, which is separate from the document's `updated_at` and your app's retrieval time. Never copy `updated_at` into entry `updated` or use entry `updated` to resolve conflicts between sources; see [Three clocks](/docs/store-and-refresh-events/#three-clocks) for the full comparison.
+In a feed, entry `updated` tracks when the directory modified its entry. It is separate from the document's `updated_at` and your app's retrieval time. Never copy `updated_at` into entry `updated`, and never sort competing sources by timestamp. See [Three clocks](/docs/store-and-refresh-events/#three-clocks) for the full comparison.
 
-When a directory or converter publishes the document because the organizer does not yet host one, that publisher maintains `updated_at`. For converted documents without an upstream modification time, preserve `updated_at` across unchanged re-fetches and advance it only on material changes.
+When a directory or converter hosts the JSON because an organizer does not yet publish one, that directory maintains `updated_at`. Preserve it across unchanged re-fetches and advance it only on material changes.
 
 ## Running a feed
 
-A directory claiming this profile must follow RFC 4287 and [FEEDS.md](/feeds/), offering Atom for interoperable subscriptions (RSS or another interface may be offered alongside it). No new XML vocabulary or JSON wrapper is introduced. In TypeScript, `selectFeedEntries` and `renderAtomFeed` from `@openajang/feeds/pure` produce deterministic UTF-8 Atom 1.0 feeds ([SDKs and tools](/docs/sdks-and-tools/#openajangfeeds)).
+Follow RFC 4287 and [FEEDS.md](/feeds/). Offer Atom for interoperable subscriptions; RSS or other formats are optional alongside it. In TypeScript, `selectFeedEntries` and `renderAtomFeed` from `@openajang/feeds/pure` validate, deduplicate, sort, cap, and emit deterministic UTF-8 Atom 1.0 XML with zero network or Node-only imports ([SDKs and tools](/docs/sdks-and-tools/#openajangfeeds)).
 
 ### The feed itself
 
-Serve UTF-8 Atom as `application/atom+xml`. Include:
+Serve UTF-8 Atom as `application/atom+xml` with:
 
 - a permanent feed `id`
 - a `title`
 - `updated`
-- a feed `author` that identifies your service
+- a feed `author` identifying your service
 - a `self` link
-- a human-facing HTML `alternate` link, when you have one
+- a human-facing HTML `alternate` link, when available
 
-The feed author does not claim that your service organized the events. Feed `updated` tracks significant changes to the feed, including entries changing or being removed. It must not advance when you rebuild the feed and nothing changed. You should emit absolute links ([§1 Feed contract](/feeds/#1-feed-contract)).
+The feed `author` identifies your directory, not the event organizer. Advance feed `updated` on significant changes, including entry updates and removals. Leave it unchanged on rebuilds with no material changes. Emit absolute URLs whenever possible ([Feeds §1](/feeds/#1-feed-contract)).
 
 ### What each entry contains
 
-Each entry describes one event and must include:
+Each entry represents one event and includes:
 
-- an `id` equal to the document's effective Event ID, kept the same across revisions
+- an `id` equal to the document's effective Event ID, stable across revisions
 - a `title`
-- a plain-text `summary` that is useful without OpenAjang support
-- `updated`, the instant of your significant modification of the entry
-- exactly one distinct `alternate` link of type `application/vnd.openajang+json`, pointing to a direct JSON Document URL
-- an `alternate` link of type `text/html` to the canonical human-facing Event URL
+- a plain-text `summary` useful without OpenAjang support
+- `updated`, the instant of your significant modification to this entry
+- exactly one distinct `alternate` link of type `application/vnd.openajang+json` pointing to a direct JSON Document URL
+- an `alternate` link of type `text/html` pointing to the canonical human Event URL
 
-Repeating the same JSON link counts as one candidate. Two different JSON link targets are ambiguous, and consumers must not guess between them. The typed JSON link may return the core's `application/json` fallback, and the core's provisional media-type status applies ([§1](/feeds/#1-feed-contract)).
-
-An illustrative entry for a fictional event:
+Repeating the exact same JSON link counts as one candidate. Two different JSON targets are ambiguous and fail hydration. The JSON link may return `application/json` under the core fallback rules.
 
 ```xml
 <entry>
@@ -91,23 +130,15 @@ An illustrative entry for a fictional event:
 </entry>
 ```
 
-### What the summary says
+### Summaries and `updated` timestamps
 
-The summary should include the event date, the timezone where it matters, the place or attendance mode, the registration situation, and any cancellation or postponement. Take these facts from the validated document. The summary does not stand in for the document's structured fields ([§1](/feeds/#1-feed-contract)).
+Build each summary from the validated document: event date, time zone where relevant, place or attendance mode, registration state, and any cancellation or postponement. Never write directory edits to a title or summary back to an organizer's event without permission. `published`, when included, marks when your service first listed the entry, not the event start.
 
-If your directory edits a title or summary, that edit must not be written back to the organizer's event without the organizer's authorization ([§1](/feeds/#1-feed-contract)).
-
-`published`, when you include it, is when your service first published the entry. It is not the event start ([§1](/feeds/#1-feed-contract)).
-
-### When entry `updated` changes
-
-Entry `updated` changes when your service incorporates a material event revision, or when you make a significant editorial change. It is not a copy of the document publisher's `updated_at` and not a retrieval timestamp. Keep the document publisher's timestamp in the event document. An event update keeps the entry `id` and advances entry `updated` ([§1](/feeds/#1-feed-contract), [§3](/feeds/#3-changes-cancellation-and-disappearance)).
-
-Before you claim a new change at a source, refresh that source under your own documented freshness policy ([§2](/feeds/#2-refresh-identity-and-source-provenance)).
+Advance entry `updated` only when you incorporate a material event revision or make a significant editorial change. Keep the organizer's `updated_at` inside the event document. Refresh a source under your documented freshness policy before claiming a change.
 
 ### Cancellation is an update
 
-Treat a cancellation as an ordinary entry update: keep the `id`, advance `updated`, keep the entry in the feed where practical, label the cancellation visibly, and link to the cancelled JSON document. A feed tombstone must not represent cancellation ([§3](/feeds/#3-changes-cancellation-and-disappearance)). Organizers should keep serving a `200 OK` document with `status: "cancelled"` ([spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)), described in [Keep an event current](/docs/keep-an-event-current/).
+Publish cancellations as ordinary entry updates. Keep the same `id`, advance `updated`, label the cancellation clearly, and link to the `200 OK` cancelled JSON document ([Keep an event current](/docs/keep-an-event-current/)). Never use a feed tombstone to represent a cancellation ([Feeds §3](/feeds/#3-changes-cancellation-and-disappearance)).
 
 ```xml
 <entry>
@@ -121,110 +152,102 @@ Treat a cancellation as an ordinary entry update: keep the `id`, advance `update
 </entry>
 ```
 
-### Feed size and retention
+### Feed size, retention, and RSS
 
-Your feed is a bounded discovery list, not a full snapshot, so omission from it means neither cancellation nor deletion. You should order entries by most recent significant update, keep recently changed and cancelled entries available long enough for the polling audience you intend to serve, and document the feed size and retention period. No finite retention guarantees that a consumer who was away for longer than that period will see a change ([§3](/feeds/#3-changes-cancellation-and-disappearance)).
+Order entries by most recent significant update. Keep recently updated and cancelled entries long enough for your target polling audience, and document your feed size and retention window. Finite retention cannot guarantee that offline consumers see every change.
 
-RFC 6721 tombstones and RFC 5005 paging and archives are deferred optional capabilities. If you adopt tombstones later, a tombstone only removes your directory's entry; it does not set the organizer's event status or authorize anyone to delete copies from other sources ([§3](/feeds/#3-changes-cancellation-and-disappearance)).
+RFC 6721 tombstones and RFC 5005 paging are deferred optional capabilities. A tombstone removes only your directory's entry; it never sets event status or removes copies elsewhere.
 
-### An RSS alternative
-
-RSS 2.0 is supported as an informative alternative. Use a stable `guid` with `isPermaLink="false"` equal to the Event ID, a human `<link>`, a useful `<description>`, and an Atom-namespaced typed JSON `atom:link` in each item. This is an OpenAjang convention, and ordinary RSS readers are not guaranteed to treat it any particular way. `pubDate` records publication, not the event start, and `lastBuildDate` tracks channel changes, not per-item modification. Do not rewrite `pubDate` on every edit, and do not create a new GUID to force a notification ([§5 RSS alternative](/feeds/#5-rss-alternative-informative)).
+RSS 2.0 is available as an informative alternative ([Feeds §5](/feeds/#5-rss-alternative-informative)). Use a stable `guid` with `isPermaLink="false"` equal to the Event ID, a human `<link>`, a useful `<description>`, and a typed Atom-namespaced `atom:link` per item. Treat `pubDate` as publication time, not event start, and `lastBuildDate` as channel update time. Never mint a new GUID just to trigger a notification.
 
 ## Publisher feeds
 
-An organizer can publish its own feed, such as `/events.atom` on static hosting, with the same entry contract. Advertise it from pages you control with `<link rel="alternate" type="application/atom+xml" href="/events.atom" title="Events">`. An indexer polls it conditionally and validates each linked document. It still refreshes saved events at their source, because a bounded feed can drop entries. A cancellation is an entry update, and an unchanged rebuild must not advance `updated` ([§6 Publisher feeds](/feeds/#6-publisher-feeds)).
+Organizers can run their own feed, such as `/events.atom` on static hosting, using the same entry contract. Advertise it in `<head>` with `<link rel="alternate" type="application/atom+xml" href="/events.atom" title="Events">`. Indexers poll it conditionally, validate each linked document, and still refresh saved events directly because bounded feeds drop entries ([Feeds §6](/feeds/#6-publisher-feeds)).
 
 ## Subscription lifecycle: withdrawal, replacement, and multiple feeds
 
-An indexer or directory often subscribes to several independent feeds at once, including bridge-managed feeds for organizers who do not yet publish natively. Keep the lifecycle of a feed subscription separate from the lifecycle of the events it lists ([§7 Subscription lifecycle](/feeds/#7-subscription-lifecycle-informative)).
+Indexers and directories frequently follow several independent feeds, including bridge feeds for organizers without native files. Keep each feed subscription's lifecycle separate from the events it lists ([Feeds §7](/feeds/#7-subscription-lifecycle-informative)).
 
 ### Five states to keep apart
 
 | Condition | What it means | What your app should do |
 | --- | --- | --- |
-| Feed-entry omission | The event is no longer inside the feed's current bounded window. | Keep any saved event and keep refreshing its Document URL directly. |
-| Whole-feed unavailability or withdrawal | The feed returns `404`, `410`, invalid XML, `5xx`, or times out, or an operator withdraws it. | Apply local retry, backoff, or feed-retirement policy. Keep source history and other feeds' associations intact. |
-| Explicit unsubscribe | An operator or user stops polling a feed. | Stop polling that feed and record the retirement. Do not treat existing saved events as cancelled. |
-| Event-document removal | The Document URL itself returns `410 Gone` (or `404` with no rediscovery replacement). | Apply your documented event-removal policy ([Store and refresh events](/docs/store-and-refresh-events/#removal-staleness-retry-and-manual-refresh)). |
-| Event cancellation | A valid `200 OK` event document sets `status: "cancelled"`. | Keep the listing reachable, show the Cancelled banner, and suppress registration and purchase actions. |
-
-An empty valid bounded feed is also not a deletion or cancellation signal. A publisher may simply have no recent updates inside its retention window.
+| Feed-entry omission | The event fell outside the feed's bounded window. | Keep saved events and continue direct Document URL refreshes. |
+| Whole-feed unavailability or withdrawal | The feed returned `404`, `410`, invalid XML, `5xx`, or timed out, or was withdrawn. | Apply retry, backoff, or retirement policy. Keep source history and other feeds' associations intact. |
+| Explicit unsubscribe | An operator or user stopped polling the feed. | Stop polling and record retirement. Never treat saved events as cancelled. |
+| Event-document removal | The Document URL returned `410 Gone` (or `404` with no rediscovery match). | Apply your documented removal policy ([Store and refresh events](/docs/store-and-refresh-events/#removal-staleness-retry-and-manual-refresh)). |
+| Event cancellation | A valid `200 OK` document sets `status: "cancelled"`. | Keep the listing reachable, show Cancelled, and suppress registration and purchase actions. |
 
 ### Multiple feeds and retiring a subscription
 
-When two subscribed feeds discover the same event through the same established Document URL, store one saved event keyed by its effective Event ID and keep both feed associations in separate feed-provenance records. Membership in a second feed should never create a duplicate saved event.
+When two subscribed feeds discover the same event at the same Document URL, keep one event record keyed by its effective Event ID and store both feed associations separately. Never create duplicate saved events for a second feed.
 
-If Feed A is unsubscribed, administratively withdrawn, or becomes permanently unavailable while Feed B still discovers the event, mark or retire Feed A's subscription under your local policy and keep both Feed A's historical record and Feed B's active association. Do not delete unrelated sources or infer event cancellation.
+If Feed A is unsubscribed, withdrawn, or permanently unavailable while Feed B stays active, retire Feed A and keep both Feed A's history and Feed B's active link. When Feed A was the last feed discovering an event, keep three decisions separate:
 
-When Feed A was the last discovery association for an event, separate three decisions:
-
-- Whether an unsaved directory listing stays in your public browse index is local directory display policy.
-- A user's saved event remains stored and keeps refreshing its followed Document URL directly whenever that URL is still reachable.
-- Only a validated `status: "cancelled"` document from an established source establishes organizer cancellation.
+- Public browse retention for unsaved listings is local directory policy.
+- Users' saved events stay stored and keep refreshing their followed Document URLs directly.
+- Only a validated `status: "cancelled"` document establishes organizer cancellation.
 
 ### Feed failures: `404`, `410`, invalid XML, and `5xx`
 
-Distinguish transient failures, unavailability, and explicit feed retirement when polling a feed URL:
-
 | Feed response | Interpretation | Local handling |
 | --- | --- | --- |
-| `5xx`, network error, or timeout | Transient upstream or transport failure. | Keep the subscription active, retry with backoff, and keep existing saved events and other feed associations untouched. |
-| Invalid XML or parse failure | Broken feed output at the feed endpoint. | Record the parse error, retry with backoff, and leave previously discovered event documents intact. |
-| `404 Not Found` | Feed is currently unavailable or moved without a redirect. | Record unavailability, retry on a slower schedule, and retire the subscription after your documented threshold. |
-| `410 Gone` | Explicit signal that this feed endpoint was retired. | Stop polling and retire the subscription under local policy. Continue direct refresh for saved events. |
-| Empty valid Atom feed | No entries currently in the bounded window. | Succeed normally; do not delete listings or cancel saved events. |
+| `5xx`, network error, or timeout | Transient upstream or transport failure. | Keep active, retry with backoff, and keep saved events and other feeds intact. |
+| Invalid XML or parse failure | Broken output at the feed endpoint. | Log the parse error, retry with backoff, and keep previously discovered events intact. |
+| `404 Not Found` | Unavailable or moved without a redirect. | Retry on a slower schedule and retire after your documented threshold. |
+| `410 Gone` | Explicit feed retirement signal. | Stop polling and retire the subscription. Keep refreshing saved events directly. |
+| Empty valid Atom feed | No entries currently in the bounded window. | Succeed normally; never delete listings or cancel saved events. |
 
 ### Permanent redirects versus replacement feeds
 
-A `301` or `308` redirect on a feed URL moves that feed to a new address. A replacement feed, such as an organizer launching a native `/events.atom` to replace a third-party bridge feed, is a different publisher relationship.
+A `301` or `308` redirect moves an existing feed URL. A replacement feed, such as a new native `/events.atom` replacing a bridge feed, is a new publisher relationship.
 
-- Scope conditional HTTP validators (`ETag` and `Last-Modified`) strictly to the feed URL that returned them. Do not forward old validators across redirects or reuse them on a replacement feed URL.
-- Neither a feed-level redirect nor a copied Atom feed `id` grants blanket authority to switch the followed Document URL of every linked event. Each event document still goes through [event-level continuity checks](/docs/store-and-refresh-events/#source-continuity-and-conflicts) ([spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh)).
-- If an unverified replacement feed copies an old feed `id` or copies event IDs without established continuity, do not transfer trust from the old subscription. Hold the competing feed or document claims as unverified candidates or conflicts until a documented verification decision.
+- Scope `ETag` and `Last-Modified` validators strictly to the feed URL that sent them. Never forward them across redirects or reuse them on a replacement feed.
+- Neither a feed redirect nor a copied Atom feed `id` authorizes switching every linked event's followed Document URL. Check continuity per event ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts)).
+- Hold unverified replacement feeds that copy old feed or event IDs as unverified candidates until reviewed.
 
 ### Safe bridge-to-native handoff
 
-When an organizer moves from a bridge-managed feed to native OpenAjang publishing, migrate in stages instead of swapping subscriptions blindly:
-
-1. Verify the new native feed relationship (for example, via autodiscovery on the organizer's HTML site or your directory's review process).
-2. Subscribe to the native feed and validate its entries while keeping the bridge subscription recorded during the overlap window.
-3. Reconcile each event document under existing continuity rules. Where the native document keeps the same Event ID and confirms continuity (such as a redirect or updated HTML discovery link on the canonical Event URL), switch the followed Document URL and record the migration history. Where the native listing uses a different Event ID, keep both records distinct rather than silently merging them ([spec §5.1](/spec/#51-identity)).
-4. Retire the old bridge subscription once the handoff is complete, while keeping its provenance history on record.
-
-When the native document carries a different effective Event ID, publish a new Atom `<entry>` using the native ID. Reusing the old entry's `id` with a link to the new-ID JSON triggers an `id_mismatch` profile error. Avoid leaving detached converted entries frozen at `scheduled` in the feed while the native event cancels or moves; see [Reconciling converted and native identities](/docs/store-and-refresh-events/#reconciling-converted-and-native-identities) for survivor republication, `410 Gone` retirement, and bounded overlap guidance.
+When an organizer moves from a bridge-managed feed to native OpenAjang publishing, migrate in stages. Verify the native feed, subscribe during an overlap window, reconcile each event under continuity rules, and retire the bridge while keeping its history. Reusing an old entry's `id` for a different-ID native document triggers `id_mismatch`; publish a new `<entry>` instead. See [Bridges, converters, and native handoff](/docs/bridges-and-reconciliation/) for the complete 4-stage migration, `410 Gone` retirement, and legacy ID edge cases.
 
 ### Worked example: two feeds, a handoff, and a copycat
 
-Suppose an indexer tracks **Community Build Night** (`id: "https://community.example.org/events/build-night-2026"`). Keeping four records separate avoids overwriting the wrong source:
+Tracking **Community Build Night** (`id: "https://community.example.org/events/build-night-2026"`) across four separate records prevents overwriting the wrong source:
 
 | Record | Initial state (bridge + regional directory) | After verified native handoff | If an unverified copycat feed appears |
 | --- | --- | --- | --- |
-| Feed subscriptions | Bridge feed `https://bridge.example.net/community/events.atom` (`active`) and regional directory `https://dir.example.net/events.atom` (`active`). | Native feed `https://community.example.org/events.atom` (`active`), regional directory (`active`), bridge feed (`retired`). | Copycat feed `https://mirror.example.org/events.atom` reuses the old feed `id` (`quarantined / unverified`). |
-| Event ID | `https://community.example.org/events/build-night-2026` | Unchanged. | Same Event ID claimed by copycat entry. |
-| Followed document binding | `https://bridge.example.net/docs/build-night-2026.openajang.json` | Switched to `https://community.example.org/events/build-night-2026.openajang.json` after HTML discovery on the canonical Event URL confirmed the native document. | Remains bound to `https://community.example.org/events/build-night-2026.openajang.json`. Copycat document URL is not adopted. |
-| Source and verification history | Bridge document (`unverified` against organizer host); discovered via bridge and regional directory feeds. | `source-linked` via canonical HTML page; bridge history retained; bridge feed retirement recorded separately from event status. | Conflict logged with copycat feed URL and altered document URL; no silent overwrite of registration or ticket links. |
+| Feed subscriptions | Bridge `https://bridge.example.net/community/events.atom` (`active`) and regional directory `https://dir.example.net/events.atom` (`active`). | Native `https://community.example.org/events.atom` (`active`), regional directory (`active`), bridge (`retired`). | Copycat `https://mirror.example.org/events.atom` reuses old feed `id` (`quarantined / unverified`). |
+| Event ID | `https://community.example.org/events/build-night-2026` | Unchanged. | Same ID claimed by copycat entry. |
+| Followed document binding | `https://bridge.example.net/docs/build-night-2026.openajang.json` | Switched to `https://community.example.org/events/build-night-2026.openajang.json` after HTML discovery confirmed it. | Stays bound to `https://community.example.org/events/build-night-2026.openajang.json`. Copycat URL rejected. |
+| Source and verification history | Bridge (`unverified`); discovered via bridge and regional directory. | `source-linked` via canonical HTML page; bridge history retained; feed retirement logged separately. | Conflict logged with copycat feed and document URL; registration links untouched. |
 
-Reproducible decision-table fixtures for these multi-feed, failure, handoff, and copycat cases live in `tests/fixtures/feeds/`.
+Reproducible decision-table fixtures for these scenarios live in `tests/fixtures/feeds/`.
 
 ### Consumer policy boundary
 
-OpenAjang sets the safety invariants above; operational policy stays with your application. Feed retention windows, retry intervals, when to stop polling a `404` feed, whether unsaved listings drop from browse pages after an unsubscribe, and how review queues resolve conflicts all stay implementation-specific. A bounded discovery feed cannot prove complete directory inventory, event deletion, event cancellation, or organizer authority.
+Retention windows, retry schedules, `404` retirement thresholds, unsaved listing display after unsubscribes, and conflict-review queues stay consumer policy. A bounded feed cannot prove complete inventory, deletion, cancellation, or organizer authority.
 
 ## Before you ship
 
-Verify these behaviors before publishing a directory or publisher feed:
+- Serve UTF-8 Atom as `application/atom+xml` with permanent `id`, `title`, `updated`, service `author`, and `self` link, without advancing `updated` on unchanged rebuilds.
+- Give each entry an `id` matching the effective Event ID, `updated`, and a plain-text summary built from the validated document. Include one distinct typed JSON `alternate` link and a `text/html` `alternate` link.
+- Refresh sources under your freshness policy before claiming changes, and never write directory edits back without authorization.
+- Publish updates and cancellations on the same entry `id` with advancing `updated`, link to the cancelled JSON, and never use tombstones for cancellations.
+- Order entries by most recent significant update, retain changed and cancelled entries long enough for your audience, and document feed size and retention.
 
-- Serve UTF-8 Atom as `application/atom+xml` with permanent `id`, `title`, `updated`, service `author` and `self` link, without advancing `updated` on unchanged rebuilds.
-- Give each entry an `id` matching the effective Event ID, a plain-text summary built from the validated document, `updated`, one distinct typed JSON `alternate` link, and a `text/html` `alternate` link.
-- Refresh sources under a documented freshness policy before claiming changes, and never write directory edits back to an organizer's event without authorization.
-- Keep updates and cancellations on the same entry `id` with advancing `updated`, link to the cancelled JSON, and never use a tombstone to represent cancellation.
-- Order entries by most recent significant update, retain changed and cancelled items for your target polling audience, and document your feed size and retention window.
+## Spec references
 
-Atom Service is an optional companion role. Full normative requirements live in [FEEDS.md](/feeds/) and [spec §9](/spec/#9-extensions-versions-and-conformance).
+- Atom feed contract and XML rules: [Feeds §1](/feeds/#1-feed-contract)
+- Refresh, identity, and discovery provenance: [Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)
+- Changes, cancellation, and disappearance: [Feeds §3](/feeds/#3-changes-cancellation-and-disappearance)
+- Informative RSS alternative: [Feeds §5](/feeds/#5-rss-alternative-informative)
+- Publisher feeds and autodiscovery: [Feeds §6](/feeds/#6-publisher-feeds)
+- Subscription lifecycle: [Feeds §7](/feeds/#7-subscription-lifecycle-informative)
+- Event identity and security: [Spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh), [§10](/spec/#10-security-and-operational-requirements)
 
 ## Next
 
+- [Bridges, converters, and native handoff](/docs/bridges-and-reconciliation/)
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/)
 - [Store and refresh events](/docs/store-and-refresh-events/)
 - [Resolve and import a URL](/docs/resolve-and-import-a-url/)
-- [Reference](/docs/reference/)

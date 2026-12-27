@@ -2,7 +2,7 @@
 import Icon from './Icon.astro';
 
 interface Props {
-  label: string;
+  label?: string;
   items: {
     title: string;
     description: string;
@@ -12,7 +12,7 @@ interface Props {
 }
 const { items, label } = Astro.props;
 ---
-<ul class="resource-links" aria-label={label}>
+<ul class="resource-links" aria-label={label || undefined}>
   {items.map((item) => (
     <li>
       <span class="resource-icon"><Icon name={item.icon} size={22} /></span>

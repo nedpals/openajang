@@ -11,8 +11,10 @@ in [SPEC.md](SPEC.md); filenames remain stable between releases.
 - [Document schema](schema/0.1/event.json)
 - [Experimental example extensions](experimental-extensions.md)
 - [Validation and scenario report](TEST-REPORT.md)
-- [Source trust, provenance and verification](https://openajang.nedpals.xyz/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)
+- [Trust, provenance, and copycats](https://openajang.nedpals.xyz/docs/trust-and-provenance/)
+- [Bridges, converters, and native handoff](https://openajang.nedpals.xyz/docs/bridges-and-reconciliation/)
 - [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
+- [Contributing and documentation guide](CONTRIBUTING.md)
 
 `examples/` contains eight event fixtures and illustrative Atom/RSS feeds.
 The [event-site starter](https://github.com/nedpals/openajang-starter) builds event

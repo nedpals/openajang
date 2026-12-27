@@ -1,7 +1,8 @@
 // Mechanical checks for the built site and the guide sources. Run after `pnpm build`.
 //   1. Every internal link and #anchor in dist/ resolves.
 //   2. Guide Markdown contains no em or en dashes outside code.
-//   3. Every ```json fence in a guide is a complete document that passes the
+//   3. Guide Markdown contains no bare internal GitHub issue references outside code.
+//   4. Every ```json fence in a guide is a complete document that passes the
 //      Python reference validator (fragments belong in ```jsonc fences).
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -75,8 +76,14 @@ const sources = existsSync(guides) ? readdirSync(guides).filter((name) => name.e
 for (const name of sources) {
   const text = readFileSync(join(guides, name), 'utf8');
   const prose = text.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '');
-  prose.split('\n').forEach((line, index) => {
+  prose.split('\n').forEach((line) => {
     if (/[–—]/.test(line)) errors.push(`${name}: em or en dash in prose: ${line.trim().slice(0, 60)}`);
+    // Strip markdown link targets and inline HTML tags so fragment anchors
+    // (e.g. (/spec/#51-identity)) and attribute URLs are ignored.
+    const withoutLinks = line.replace(/\]\([^)]*\)/g, ']').replace(/<[^>]+>/g, '');
+    if (/\((?:[^()]*\b(?:issues?|prs?|see|per|from|ref)\s+)?#\d+(?:\s*,\s*#\d+)*\)|\b(?:issues?|pr)\s+#\d+\b/i.test(withoutLinks)) {
+      errors.push(`${name}: bare GitHub issue reference in prose: ${line.trim().slice(0, 80)}`);
+    }
   });
   let count = 0;
   for (const match of text.matchAll(/^```json[ \t]*\n([\s\S]*?)^```/gm)) {

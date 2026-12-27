@@ -1,7 +1,7 @@
 # openajang:provenance-unstable (worked candidate)
 
 A worked candidate for optional, portable derivation provenance on converted,
-editorially corrected, or merged OpenAjang event documents (Issue #27). It
+editorially corrected, or merged OpenAjang event documents. It
 follows the [graduation checklist](../../EXTENSIONS.md#graduation-checklist).
 It is an experimental candidate, not a standard. A graduated profile would take
 the same name with `-v1`, which is `openajang:provenance-v1`.
@@ -58,7 +58,7 @@ An object describing how the serving publisher produced this document:
     instant.
 - `conflicted_fields` (optional): nonempty array of unique non-blank core field
   paths (such as `"starts_at"` or `"location.physical.name"`) naming fields with
-  unresolved disagreement across sources. Field names only—never competing
+  unresolved disagreement across sources. Field names only, never competing
   values.
 - `converted_by` (optional): non-blank plain-text informative tool/version label.
   Consumers MUST NOT fetch or execute it.
@@ -97,7 +97,7 @@ produced, not individual tickets, sessions, or event components.
 - **Order carries no trust ranking:** Publishers SHOULD list `primary`, then
   `supplemental`, then `conflicting` for readability, but consumers MUST read
   `role`, never array position.
-- **No volatile retrieval clocks (#25):** Do not put consumer or crawler
+- **No volatile retrieval clocks:** Do not put consumer or crawler
   `retrieved_at` timestamps inside this extension. Putting fetch time inside the
   document would mutate bytes on unchanged re-fetches, breaking HTTP `ETag`
   caching and violating [SPEC.md §5.3](../../SPEC.md#53-updates-postponement-rescheduling-cancellation).

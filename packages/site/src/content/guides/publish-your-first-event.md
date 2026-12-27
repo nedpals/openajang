@@ -21,7 +21,7 @@ If you do not want to write JSON by hand, start in the browser-based [Event buil
    - Choose **Download JSON** if you already have a webpage and only need the `.openajang.json` file.
 5. Upload the downloaded file or website folder to your website or GitHub Pages, then jump to [Verify your live URL](#verify-your-live-url) below.
 
-Everything in the builder runs in your browser, so your draft never leaves your computer. Drafts are not saved automatically; click **Save draft** before closing the tab if you plan to come back later.
+Everything in the builder runs in your browser, so your draft never leaves your computer. Your draft saves automatically in this browser; click **Save draft file** if you want a local backup file to reopen later.
 
 If you maintain events in a GitHub repository and want automated deployments and checks, use the [event-site starter](https://github.com/nedpals/openajang-starter). It builds event pages (with per-event Open Graph tags and OpenAjang discovery links) and an Atom feed from JSON files in `events/`, and ships with a GitHub Pages workflow.
 
@@ -152,7 +152,7 @@ Follow these rules so every resolver agrees:
 - Point each event page to exactly one document. Linking two different JSON files from the same page triggers an ambiguity error.
 - Make sure the document `url` matches the page's final URL (or its canonical link), otherwise apps warn about a mismatch.
 
-Only add this link to pages you control.
+Only add this link to pages you control. For how this tag protects against unlinked copycats and where its guarantees stop, see [Trust, provenance, and copycats](/docs/trust-and-provenance/#for-organizers).
 
 ## Verify your live URL
 
@@ -170,13 +170,15 @@ content-type: application/json; charset=utf-8
 access-control-allow-origin: *
 ```
 
+If you prefer not to use the command line, paste your public JSON URL into the [homepage live preview](/#try) (your host needs CORS enabled).
+
 If you added a discovery link on an existing page, confirm it appears in the raw HTML without JavaScript:
 
 ```sh
 curl -s https://example.org/events/build-night-november | grep -i openajang
 ```
 
-<aside class="doc-note" aria-label="Validation and hosting">
+<aside class="doc-note doc-note--info" aria-label="Validation and hosting">
 <p class="doc-note-title">Validation and hosting</p>
 
 The [validator](/validator/) checks your JSON fields, values, and dates. It does not check your live HTTP headers or HTML discovery link. Run `curl` for hosting and paste `curl -s <your JSON URL>` into the validator to test the exact bytes online.

@@ -21,6 +21,7 @@ You have a community meetup, talk, or conference with a registration form, and y
 - [Publish your first event](/docs/publish-your-first-event/): create the file, put it online, and check that it imports cleanly.
 - [Keep an event current](/docs/keep-an-event-current/): what to change when the page moves, the date shifts, the event is cancelled, or tickets sell out.
 - [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/): when to publish one file and when to publish several.
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/#for-organizers): how `<link rel="alternate">` protects your event from unlinked copycats.
 
 ### You build event software
 
@@ -31,18 +32,20 @@ Your platform already stores events and you want it to export OpenAjang document
 
 ### You build an app or directory
 
-You want to accept an event URL from a visitor, save the event, refresh it, and show it accurately.
+You want to accept an event URL from a visitor, save the event, refresh it, and show it accurately. This path also covers converter and bridge maintainers who publish converted listings before an organizer publishes natively.
 
 - [Resolve and import a URL](/docs/resolve-and-import-a-url/): HTML discovery, redirects, limits, and retrieval security.
 - [Store and refresh events](/docs/store-and-refresh-events/): identity, provenance, conflict handling, and refresh outcomes.
 - [Display an imported event](/docs/display-an-imported-event/): dates, registration buttons, prices, and source attribution.
 - [Follow or run a directory feed](/docs/directory-feeds/): the optional Atom feed profile from both sides.
+- [Bridges, converters, and native handoff](/docs/bridges-and-reconciliation/): convert pages safely, publish converted feeds, and hand off to native organizer files.
 
 ### You are evaluating the format
 
 You want to understand the trade-offs, extension model, and stability guarantees before adopting `0.1`.
 
 - [Why OpenAjang, and how it compares](/docs/why-openajang/): what the format fixes, what it leaves out, and how it compares with Schema.org, iCalendar, JSCalendar, Open Evnt, and OpenTechEvents.
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/): how OpenAjang separates valid JSON, source linkage, and organizer identity, what stops copycats, and where guarantees stop.
 - [Extensions](/docs/extensions/): adding structured detail while keeping the core listing accurate.
 - [Versioning and stability](/docs/versioning-and-stability/): what `0.1` commits to and how changes work.
 

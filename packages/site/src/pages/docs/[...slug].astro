@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import GuideLayout from '../../layouts/GuideLayout.astro';
+import { sections } from '../../lib/docs-nav';
 
 export async function getStaticPaths() {
   const guides = await getCollection('guides');
@@ -8,9 +9,15 @@ export async function getStaticPaths() {
 }
 
 const { guide } = Astro.props;
+const sectionLabel = sections.find((s) => s.id === guide.data.section)?.label;
 const { Content, headings } = await render(guide);
 ---
-<GuideLayout id={guide.id} title={guide.data.title} description={guide.data.description} headings={headings}>
-  <h1>{guide.data.title}</h1>
+<GuideLayout
+  id={guide.id}
+  title={guide.data.title}
+  description={guide.data.description}
+  headings={headings}
+  sectionLabel={sectionLabel}
+>
   <Content />
 </GuideLayout>

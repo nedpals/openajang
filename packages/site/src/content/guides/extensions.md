@@ -1,6 +1,6 @@
 ---
 title: Extensions
-description: How the extensions object works, the core-fallback rule, and the five experimental keys used by the included examples.
+description: How the extensions object works, the core-fallback rule, and the experimental keys.
 section: reference
 order: 1
 ---
@@ -72,21 +72,22 @@ Consumers must ignore extension keys they do not recognize ([spec §3](/spec/#3-
 
 When multiple tools should implement the same key, describe it with an [extension profile](/extension-profiles/). A profile fixes the key, value schema, scope, core fallback, consumer behavior, fixtures, and lifecycle status. Major versions live in the key name (for example, `org.example:eligibility-v1`), and breaking changes require a new key. Profiles are optional; without one, a key is a private agreement between a publisher and the tools that read it.
 
-## The five experimental keys
+## Experimental keys
 
-The `-unstable` keys below exist for the included [examples](/examples/) and are listed in [`experimental-extensions.md`](https://github.com/nedpals/openajang/blob/master/experimental-extensions.md). They are optional experiments, with no compatibility promise and no requirement for validators or apps to support them. Shapes are illustrative.
+The `-unstable` keys below are listed in [`experimental-extensions.md`](https://github.com/nedpals/openajang/blob/master/experimental-extensions.md) for the included [examples](/examples/) and candidate profiles. They are optional experiments, with no compatibility promise and no requirement for validators or apps to support them. Shapes are illustrative.
 
 | Key | Illustrative shape | Core fallback |
 | --- | --- | --- |
 | `openajang:components-unstable` | Array of objects with `name`, `starts_at` and a location-shaped `location`. Dates keep their original precision. | The overall description and the registration or venue instructions say which days have which attendance modes. No ticket coverage is inferred. |
 | `openajang:eligibility-unstable` | Object with integer `minimum_age` and `maximum_age`. | The registration instructions state the age range. |
 | `openajang:participation-unstable` | Object with integer `minimum_team_size` and `maximum_team_size`, boolean `individual_matching_available` and text `prerequisite`. | The registration instructions state team sizes, individual matching and the prerequisite. |
-| `openajang:event-languages-unstable` | Object with arrays `working` and `presentations` of language tags. | The description names the spoken and presentation languages. The document `language` field stays the language of the document text, not of the event. |
+| `openajang:event-languages-unstable` | Object with arrays `working` and `presentations` of language tags. Worked as a [candidate profile](https://github.com/nedpals/openajang/blob/master/extensions/openajang-event-languages-unstable/PROFILE.md). | The description names the spoken and presentation languages. The document `language` field stays the language of the document text, not of the event. |
 | `openajang:broadcast-unstable` | Object with URL `recordings_url` and boolean `counts_as_attendance`. | The description says recordings remain available. The core `location` stays physical. |
+| `openajang:provenance-unstable` | Object with `method` (`converted`, `editorial`, or `merged`), `sources[]`, optional `conflicted_fields`, `converted_by`, and `note`. Worked as a [candidate profile](https://github.com/nedpals/openajang/blob/master/extensions/openajang-provenance-unstable/PROFILE.md). | Core `publisher` identifies the serving party; `description` or `status_note` states conversion, editorial, or conflict caveats. |
 
 A recording alone does not make an event virtual or hybrid ([spec §6.2](/spec/#62-location)), which is why `openajang:broadcast-unstable` leaves the core `location` physical.
 
-An additional worked candidate, `openajang:provenance-unstable`, explores optional self-asserted derivation provenance for converted, editorially corrected, or merged listings; see [`experimental-extensions.md`](https://github.com/nedpals/openajang/blob/master/experimental-extensions.md) and its [candidate profile](https://github.com/nedpals/openajang/blob/master/extensions/openajang-provenance-unstable/PROFILE.md).
+For a worked third-party profile example showing the graduation format, see [`org.example:eligibility-v1`](https://github.com/nedpals/openajang/blob/master/extensions/org.example-eligibility-v1/PROFILE.md).
 
 ## For publishers
 

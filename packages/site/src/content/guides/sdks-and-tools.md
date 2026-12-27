@@ -82,7 +82,7 @@ JSCalendar declines date-only events, timed events without `ends_at`, and `postp
 
 ### Registration actions
 
-Helpers in `@openajang/core/adapters` decide what a Register or ticket control should do and how to label event-level pricing.
+Import `eventActionPolicy` and `classifyPricing` from `@openajang/core` (both are also re-exported from `@openajang/core/adapters`) to decide what a Register or ticket control should do and how to label event-level pricing. Import `registrationAction` from `@openajang/core/adapters` only for deterministic exports.
 
 - `registrationAction(event)` applies lifecycle and registration status only. It does not read the clock, check deadlines or consider source freshness, so it is not enough for a live availability claim. The Schema.org conversion uses it.
 - `eventActionPolicy(event, { now, freshness })` is the one to call for live UI. Pass the current time as a `Date` or epoch milliseconds, and `freshness` as `fresh`, `stale` or `unknown`. It returns `action`, `displayState`, `allowActivePrompts`, and `cautious`. Stale or unknown freshness or contradictory deadlines set `cautious: true`, suppress active prompts, and downgrade an available registration URL to `View registration`. Past timing and `cancelled`, `postponed` or `completed` statuses suppress actions entirely. It evaluates `event.registration` only; apply the matching per-ticket link gating and decimal-zero (`^0(\.0+)?$`) checks to each entry in `tickets`.
@@ -159,7 +159,7 @@ What the package provides:
 - `hydrateFeedEntries` resolves usable entries with bounded concurrency, verifies `eventId(resolved.event) === entry.id` before returning `outcome: 'resolved'`, and appends a non-fatal relationship warning if `resolved.event.url` disagrees with the entry's `text/html` `eventUrl` after discovery URL normalization.
 - `inspectUrl` classifies a URL in one safe fetch as `event`, `feed`, or `unsupported`.
 
-`@openajang/feeds` does not store subscriptions, enforce retention windows, or decide retirement and cross-source conflict policies. See [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds) for subscription lifecycle guidance.
+`@openajang/feeds` does not store subscriptions, enforce retention windows, or decide retirement and cross-source conflict policies. See [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds) for subscription lifecycle guidance and the [feeds package README](https://github.com/nedpals/openajang/blob/master/packages/feeds/README.md) for API details.
 
 ## Browser validator
 
@@ -171,7 +171,7 @@ It checks:
 - Document shape: the required `openajang` version, optional `$schema` URL syntax, required fields, types and allowed values.
 - Values and relationships: date and time precision and ordering, rescheduling history, duplicate ticket ids and tags, and the other checks `@openajang/core` implements.
 
-It uses the bundled 0.1 schema and does not fetch schemas from URLs. Unknown fields are generally ignored, with exceptions such as the reserved `schedule` field. Procedural checks may stop at the first error, so fix what it reports and validate again. Time-zone checks use your browser's `Intl` support.
+It uses the bundled 0.1 schema and does not fetch schemas from URLs. Unknown fields are generally ignored, with exceptions such as the reserved `schedule` field. All independent schema and procedural problems are collected. Dependent checks whose inputs failed schema validation are skipped until those are fixed, so validate again after editing. Time-zone checks use your browser's `Intl` support.
 
 <aside class="doc-note" aria-label="What a validation pass means">
 <p class="doc-note-title">What a validation pass means</p>

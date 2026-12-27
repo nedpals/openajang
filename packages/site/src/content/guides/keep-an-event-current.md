@@ -109,7 +109,12 @@ Keep a cancelled event online as `200 OK` so everyone who saved it sees that it 
 }
 ```
 
+<aside class="doc-note doc-note--warning" aria-label="410 Gone is not cancellation">
+<p class="doc-note-title">410 Gone is not cancellation</p>
+
 Returning `410 Gone` tells apps you intentionally deleted the document; apps apply their own removal policy and never treat `410` as proof the event was cancelled. Returning `404` only says the link is currently unavailable.
+
+</aside>
 
 ## Tickets sold out
 
@@ -180,4 +185,5 @@ This valid document combines a page move (`id` holds the old `url`), a reschedul
 
 - [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/) for handling new editions and repeating meetups.
 - [Publish your first event](/docs/publish-your-first-event/) for hosting, discovery links, and validation checks.
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/#for-organizers) for how discovery links protect your event from unlinked copycats.
 - [Store and refresh events](/docs/store-and-refresh-events/) if you are building an app that consumes updates.

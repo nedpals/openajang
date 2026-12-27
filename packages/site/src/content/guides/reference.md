@@ -53,6 +53,8 @@ You can implement the format and publish compatible events without asking permis
 
 ## Next
 
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/)
+- [Bridges, converters, and native handoff](/docs/bridges-and-reconciliation/)
 - [Versioning and stability](/docs/versioning-and-stability/)
 - [SDKs and tools](/docs/sdks-and-tools/)
 - [Start here](/docs/)
