@@ -19,6 +19,7 @@ export type {
   InitialResponse,
   ResolverOptions,
   ResolvedEvent,
+  SourceRelationship,
   RetrievalProvenance,
   HttpValidators,
   SafeFetchOptions,

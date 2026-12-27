@@ -598,9 +598,13 @@ export async function resolveOpenAjang(
     validators
   });
 
+  const sourceRelationship =
+    viaDiscovery && relationshipWarnings.length === 0 ? 'source-linked' : 'unverified';
+
   return {
     event,
     provenance,
+    sourceRelationship,
     relationshipWarnings,
     validationWarnings
   };
@@ -785,6 +789,7 @@ export async function refreshOpenAjang(
       status: 200,
       event,
       provenance,
+      sourceRelationship: 'unverified',
       relationshipWarnings: [],
       validationWarnings
     };

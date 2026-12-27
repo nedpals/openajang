@@ -190,6 +190,7 @@ test('refresh revalidates with conditional headers and returns typed outcomes', 
         etag: '"v2"',
         lastModified: stored.lastModified
       });
+      assert.equal(updated.sourceRelationship, 'unverified');
       assert.deepEqual(updated.relationshipWarnings, []);
     }
 

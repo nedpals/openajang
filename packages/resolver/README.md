@@ -11,7 +11,7 @@ npm install @openajang/resolver@next
 ```ts
 import { resolveOpenAjang } from '@openajang/resolver';
 
-const { event, provenance, relationshipWarnings, validationWarnings } = await resolveOpenAjang(url);
+const { event, provenance, sourceRelationship, relationshipWarnings, validationWarnings } = await resolveOpenAjang(url);
 ```
 
 The package runs in Node.js 22 and newer, Deno, Bun, Cloudflare Workers, and browsers. It has no runtime `node:*` imports in its portable entry. Node resolves the default import to a hardened entry that keeps the existing DNS-pinning and socket-destination checks. Bun and Deno select the Fetch entry through their package conditions.
@@ -124,4 +124,4 @@ HTML discovery uses an HTML5 parser and reads links the parser places in the doc
 
 Raw `href` values are validated before URL resolution and normalization. Credential-bearing links, malformed percent escapes, raw whitespace, extra-slash network paths, and malformed URLs are rejected. Discovery resolution and normalization use WHATWG URL serialization, so encoded dot segments such as `%2e%2e` resolve like `..` and match the URL the transport requests. The local Python discovery helper uses html5lib for the same HTML5 head parsing and mirrors encoded-dot path normalization, while host and IDNA URL parsing stay with the resolver's URL constructor.
 
-Provenance distinguishes `suppliedUrl` (the caller's input string), `finalFetchedUrl` (the serialized URL actually requested after redirects), `documentUrl` (the retrieved JSON endpoint), and `declaredEventUrl` (the event page URL claimed by the document). For direct JSON, the fetched and document URLs are the same. A declared URL does not by itself establish authority or endorsement.
+Provenance distinguishes `suppliedUrl` (the caller's input string), `finalFetchedUrl` (the serialized URL actually requested after redirects), `documentUrl` (the retrieved JSON endpoint), and `declaredEventUrl` (the event page URL claimed by the document). For direct JSON, the fetched and document URLs are the same. A declared URL does not by itself establish authority or endorsement. Alongside `provenance`, `resolveOpenAjang` returns `sourceRelationship` (`'source-linked'` only when retrieved via HTML discovery with no `relationshipWarnings`, otherwise `'unverified'`). The `updated` variant of `refreshOpenAjang` returns `sourceRelationship: 'unverified'` because a direct Document URL refresh has no HTML link-back; callers keep their stored relationship unless rediscovering or confirming continuity.
