@@ -127,6 +127,7 @@ When `url` is absent, show `instructions` as plain text with no action button. O
 For live UI decisions, call `eventActionPolicy(event, { now, freshness })` and `classifyPricing(event)` from `@openajang/core`:
 
 ```ts
+// npm install @openajang/core@next
 import { classifyPricing, eventActionPolicy } from '@openajang/core';
 
 const policy = eventActionPolicy(event, {

@@ -79,7 +79,33 @@ If a bridge returns `410 Gone` and `saved.event.url` still has no native OpenAja
 
 In Atom feeds, reusing an existing `<entry>` with a JSON link to a different effective Event ID triggers an `id_mismatch` profile error. Replacing a converted Document URL in place, or redirecting it to a different ID without HTML confirmation, forces apps into an identity conflict. They end up keeping the older copy.
 
-When a native document has a different ID, publish a new `<entry>` using the native ID. Then migrate the subscription in four stages instead of swapping feeds blindly:
+When a native document has a different ID, publish a new `<entry>` using the native ID alongside retiring the old converted entry:
+
+```xml
+<!-- Old converted entry: drop after the overlap window and return 410 Gone on its JSON URL -->
+<entry>
+  <id>urn:uuid:7b1e4c92-3f6a-4d18-9c52-8e0a1b2c3d4e</id>
+  <title>Autumn Community Meetup</title>
+  <published>2026-10-30T12:05:00Z</published>
+  <updated>2026-10-31T10:05:00Z</updated>
+  <link rel="alternate" type="text/html" href="https://organizer.example.org/events/autumn-meetup-2026" />
+  <link rel="alternate" type="application/vnd.openajang+json" href="https://directory.example.net/events/7b1e4c92-3f6a-4d18-9c52-8e0a1b2c3d4e.openajang.json" />
+  <summary type="text">Reconciled listing for 2026-11-20 at Community Hub, Room 204.</summary>
+</entry>
+
+<!-- New native entry: uses the organizer's effective Event ID -->
+<entry>
+  <id>https://organizer.example.org/events/autumn-meetup-2026</id>
+  <title>Autumn Community Meetup</title>
+  <published>2026-10-31T10:15:00Z</published>
+  <updated>2026-10-31T10:15:00Z</updated>
+  <link rel="alternate" type="text/html" href="https://organizer.example.org/events/autumn-meetup-2026" />
+  <link rel="alternate" type="application/vnd.openajang+json" href="https://organizer.example.org/events/autumn-meetup-2026.openajang.json" />
+  <summary type="text">Organizer-published listing for 2026-11-20 at Community Hub, Room 204.</summary>
+</entry>
+```
+
+Then migrate the subscription in four stages instead of swapping feeds blindly:
 
 1. Verify the new native feed relationship through HTML autodiscovery on the organizer's site or your directory review process.
 2. Subscribe to the native feed and validate its entries while keeping the bridge subscription recorded during an overlap window.
@@ -91,6 +117,8 @@ A single-host bridge serving converted JSON for third-party event pages is still
 ## Testing handoffs and export identity
 
 Use the `Compare` tab in the [Validator](/validator/) to inspect two revisions side by side before shipping a converter or migration. It evaluates Event ID continuity, `updated_at` advancement, meaningful field changes, and read-only `openajang:provenance-unstable` disclosure in your browser without uploading your files.
+
+The [Validator](/validator/) checks OpenAjang JSON event documents only, not Atom XML feeds or `id_mismatch`; use `@openajang/feeds` to test Atom feed parsing and hydration.
 
 Downstream exports inherit identity directly from the effective Event ID: Schema.org emits `@id`, JSCalendar emits `uid`, and iCalendar emits `UID`. A converted listing and a different-ID native document therefore export as separate records across all three formats, and calendar exports omit `publisher`, `same_as`, and `extensions` with diagnostics. See the [Conversion guide](/conversions/) for exact mapping rules.
 

@@ -46,6 +46,7 @@ Two addresses stay distinct throughout the pipeline. The **Event URL** is the pu
 The TypeScript resolver runs the full pipeline with strict validation by default. Pass `validationMode: 'resilient'` to tolerate harmless optional-field slips from third-party serializers:
 
 ```ts
+// npm install @openajang/resolver@next
 import { resolveOpenAjang } from '@openajang/resolver';
 
 const result = await resolveOpenAjang(

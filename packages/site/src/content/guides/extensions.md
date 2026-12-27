@@ -1,6 +1,6 @@
 ---
 title: Extensions
-description: How the extensions object works, the core-fallback rule, and the six experimental keys.
+description: How the extensions object works, the core-fallback rule, and the experimental keys.
 section: reference
 order: 1
 ---
@@ -72,7 +72,7 @@ Consumers must ignore extension keys they do not recognize ([spec §3](/spec/#3-
 
 When multiple tools should implement the same key, describe it with an [extension profile](/extension-profiles/). A profile fixes the key, value schema, scope, core fallback, consumer behavior, fixtures, and lifecycle status. Major versions live in the key name (for example, `org.example:eligibility-v1`), and breaking changes require a new key. Profiles are optional; without one, a key is a private agreement between a publisher and the tools that read it.
 
-## The six experimental keys
+## Experimental keys
 
 The `-unstable` keys below are listed in [`experimental-extensions.md`](https://github.com/nedpals/openajang/blob/master/experimental-extensions.md) for the included [examples](/examples/) and candidate profiles. They are optional experiments, with no compatibility promise and no requirement for validators or apps to support them. Shapes are illustrative.
 

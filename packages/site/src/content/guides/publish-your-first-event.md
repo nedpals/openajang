@@ -152,7 +152,7 @@ Follow these rules so every resolver agrees:
 - Point each event page to exactly one document. Linking two different JSON files from the same page triggers an ambiguity error.
 - Make sure the document `url` matches the page's final URL (or its canonical link), otherwise apps warn about a mismatch.
 
-Only add this link to pages you control. For how this tag protects against unlinked copycats and where its guarantees stop, see [Trust, provenance, and copycats](/docs/trust-and-provenance/).
+Only add this link to pages you control. For how this tag protects against unlinked copycats and where its guarantees stop, see [Trust, provenance, and copycats](/docs/trust-and-provenance/#for-organizers).
 
 ## Verify your live URL
 
@@ -169,6 +169,8 @@ HTTP/2 200
 content-type: application/json; charset=utf-8
 access-control-allow-origin: *
 ```
+
+If you prefer not to use the command line, paste your public JSON URL into the [homepage live preview](/#try) (your host needs CORS enabled).
 
 If you added a discovery link on an existing page, confirm it appears in the raw HTML without JavaScript:
 

@@ -82,7 +82,7 @@ JSCalendar declines date-only events, timed events without `ends_at`, and `postp
 
 ### Registration actions
 
-Helpers in `@openajang/core/adapters` decide what a Register or ticket control should do and how to label event-level pricing.
+Import `eventActionPolicy` and `classifyPricing` from `@openajang/core` (both are also re-exported from `@openajang/core/adapters`) to decide what a Register or ticket control should do and how to label event-level pricing. Import `registrationAction` from `@openajang/core/adapters` only for deterministic exports.
 
 - `registrationAction(event)` applies lifecycle and registration status only. It does not read the clock, check deadlines or consider source freshness, so it is not enough for a live availability claim. The Schema.org conversion uses it.
 - `eventActionPolicy(event, { now, freshness })` is the one to call for live UI. Pass the current time as a `Date` or epoch milliseconds, and `freshness` as `fresh`, `stale` or `unknown`. It returns `action`, `displayState`, `allowActivePrompts`, and `cautious`. Stale or unknown freshness or contradictory deadlines set `cautious: true`, suppress active prompts, and downgrade an available registration URL to `View registration`. Past timing and `cancelled`, `postponed` or `completed` statuses suppress actions entirely. It evaluates `event.registration` only; apply the matching per-ticket link gating and decimal-zero (`^0(\.0+)?$`) checks to each entry in `tickets`.

@@ -23,6 +23,7 @@ Fetch the feed over ordinary HTTP with conditional request headers. You may show
 Use `fetchAtomFeed` and `hydrateFeedEntries` from `@openajang/feeds` to handle conditional polling, hardened XML parsing, bounded concurrency, and entry-ID verification:
 
 ```ts
+// npm install @openajang/feeds@next
 import { fetchAtomFeed, hydrateFeedEntries } from '@openajang/feeds';
 
 const polled = await fetchAtomFeed('https://dir.example.net/events.atom', {

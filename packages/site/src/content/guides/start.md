@@ -21,6 +21,7 @@ You have a community meetup, talk, or conference with a registration form, and y
 - [Publish your first event](/docs/publish-your-first-event/): create the file, put it online, and check that it imports cleanly.
 - [Keep an event current](/docs/keep-an-event-current/): what to change when the page moves, the date shifts, the event is cancelled, or tickets sell out.
 - [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/): when to publish one file and when to publish several.
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/#for-organizers): how `<link rel="alternate">` protects your event from unlinked copycats.
 
 ### You build event software
 

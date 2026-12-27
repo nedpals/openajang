@@ -4,7 +4,7 @@
 
 **Baseline:** `origin/master` at `9147f66` (`0.1.0-rc.8`) plus Issue `#26` cross-identity reconciliation tests, Validator enhancements, guides, and manual usability protocol.
 
-**Result:** 495 Python pytest cases (including 10 Python interop consumer tests and 6 reconciliation scenario tests, via `uv --project packages/python run pytest`), 710 root TypeScript tests (`pnpm test`, plus `@openajang/site` UI tests via `pnpm --filter @openajang/site test`), 6 clean-room Go test suites (`go test ./...`), and **42/42 multi-origin HTTP interoperability scenarios across all three independent consumer implementations (`ts`, `python`, clean-room `go`) with 0 discrepancies** passed locally. Both core SDK implementations agree on all shared conformance suites under [tests/conformance/](tests/conformance/README.md), the extension profile fixtures under `extensions/*/fixtures.json`, and the cross-identity reconciliation fixtures under `tests/fixtures/reconciliation/`. All eight event fixtures plus the synthetic static site interop fixture pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
+**Result:** 495 Python pytest cases (including 10 Python interop consumer tests and 6 reconciliation scenario tests, via `uv --project packages/python run pytest`), 710 root TypeScript tests (`pnpm test`, plus `@openajang/site` UI tests via `pnpm --filter @openajang/site run test:ui`), 6 clean-room Go test suites (`go test ./...`), and **42/42 multi-origin HTTP interoperability scenarios across all three independent consumer implementations (`ts`, `python`, clean-room `go`) with 0 discrepancies** passed locally. Both core SDK implementations agree on all shared conformance suites under [tests/conformance/](tests/conformance/README.md), the extension profile fixtures under `extensions/*/fixtures.json`, and the cross-identity reconciliation fixtures under `tests/fixtures/reconciliation/`. All eight event fixtures plus the synthetic static site interop fixture pass the bundled Draft 2020-12 schema and procedural validators. The conformance guide records the single remaining nonblocking 0.1 URL host constraint (IDNA UTS #46 normalization).
 
 ## SDK, interoperability, and publisher checks
 
@@ -20,7 +20,7 @@
 | `pnpm run build:runtime` | Passed |
 | `pnpm run test:browser` (Chromium smoke + cookie isolation + cross-origin CORS/discovery/redirect) | Passed (13 runtime checks, same-origin cookie isolation, cross-origin CORS allowed/blocked/opaque-redirect) |
 | Runtime matrix (`worker`, `browser`, `bun`, `deno`) | Verified via `.github/workflows/runtimes.yml` (`browser` re-verified locally) |
-| Site typecheck, build, and documentation checks (`check:docs`) | Passed (24 pages built, `check:docs` ok: 25 HTML pages, 14 guides, 7 JSON samples) |
+| Site typecheck, build, and documentation checks (`check:docs`) | Passed (26 pages built, `check:docs` ok: 27 HTML pages, 16 guides, 7 JSON samples) |
 | `node scripts/interop-live-check.mjs --strict-fixture` (live `https://openajang.nedpals.xyz`) | **3 passed** (`schema` SHA-256 + `304`, `example-event` `304`, `/interop/demo-event/` HTML discovery + `304`); all 3 adapters (`ts`, `python`, `go`) verified over live HTTPS without `--allow-private-ips` |
 | `node --test scripts/release.test.mjs` | 3 passed |
 

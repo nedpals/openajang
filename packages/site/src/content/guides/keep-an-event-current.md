@@ -185,4 +185,5 @@ This valid document combines a page move (`id` holds the old `url`), a reschedul
 
 - [Recurring, annual, and multi-day events](/docs/recurring-annual-and-multi-day-events/) for handling new editions and repeating meetups.
 - [Publish your first event](/docs/publish-your-first-event/) for hosting, discovery links, and validation checks.
+- [Trust, provenance, and copycats](/docs/trust-and-provenance/#for-organizers) for how discovery links protect your event from unlinked copycats.
 - [Store and refresh events](/docs/store-and-refresh-events/) if you are building an app that consumes updates.

@@ -54,6 +54,7 @@ When holding an `unverified` converted listing, re-run HTML discovery on `saved.
 Revalidate a saved event by requesting its stored `documentUrl` with `refreshOpenAjang`:
 
 ```ts
+// npm install @openajang/resolver@next
 import { refreshOpenAjang } from '@openajang/resolver';
 
 const result = await refreshOpenAjang(saved.provenance.documentUrl, {
@@ -136,6 +137,8 @@ OpenAjang sets no fixed polling intervals or retry counts. Use backoff, reduce f
 Notifications are consumer policy and delivery is best effort. Keep user notification preferences out of public event documents.
 
 Diff newly validated representations by meaningful fields rather than `updated_at` alone. A `304`, unchanged rebuild, or timestamp-only bump is never a new change. Store a local revision key or change summary so retries do not create duplicate alerts.
+
+In TypeScript, `compareEventRevisions(previous, next)` from `@openajang/core` (`npm install @openajang/core@next`) compares two event documents while ignoring `updated_at` and `$schema`. It returns `{ sameId, changed, impact, changedFields, staleUpdatedAt }`, where `impact` is `'none'`, `'minor'`, `'important'`, or `'high-impact'`, and `staleUpdatedAt` flags content changes whose `updated_at` did not advance.
 
 | Change | Classification | Notification guidance |
 | --- | --- | --- |
