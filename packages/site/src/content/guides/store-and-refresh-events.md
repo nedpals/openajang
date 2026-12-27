@@ -5,91 +5,53 @@ section: apps
 order: 2
 ---
 
-Applications that retain imported events (such as personal calendars, reminder apps, and event directories) are classified as Storing Consumers under the specification ([§9](/spec/#9-extensions-versions-and-conformance)). Storing an event means maintaining its identity, recording provenance, scheduling conditional refreshes, and handling status updates faithfully ([spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh), [§10](/spec/#10-security-and-operational-requirements)).
+Apps that keep imported events (calendars, reminder tools, and directories) act as Storing Consumers under the specification ([spec §9](/spec/#9-extensions-versions-and-conformance)). Storing an event means keying it by identity, preserving provenance, refreshing conditionally, and honoring status updates without inventing facts ([spec §8.3](/spec/#83-redirects-caching-and-refresh)).
 
-If you are resolving a pasted link into a validated document first, see [Resolve and import a URL](/docs/resolve-and-import-a-url/). Once you hold a valid document and decide to keep it, store the event and its provenance as described below.
+If you still need to resolve a pasted link into a validated document, start with [Resolve and import a URL](/docs/resolve-and-import-a-url/).
 
 ## What to store
 
-Keep one record per saved event, keyed on the effective Event ID. Alongside it, keep the following.
+Keep one record per saved event, keyed by its opaque exact **effective Event ID** (`id` if present, otherwise `url`). Alongside the last valid document, store:
 
-| Keep | Why |
+| Field | Why you keep it |
 | --- | --- |
-| Effective Event ID | The primary lifecycle key. It is the document's `id` if present, otherwise its `url` ([§2](/spec/#2-terminology), [§5.1](/spec/#51-identity)). It is an opaque exact string, so compare it as one. |
-| Followed source binding | The source the user chose or followed: supplied URL, initial Document URL and origin, retained HTML Event URL, and discovery feed record when one was used. A direct unverified import stays bound to this source until the user explicitly switches or continuity is confirmed ([§8.3](/spec/#83-redirects-caching-and-refresh)). |
-| Provenance | Where the document came from. Consumers must retain provenance and never silently merge conflicting claims ([§5.1](/spec/#51-identity)). Directories keep the supplied URL, final Event URL, Document URL, retrieval time, source host and useful redirect and verification history ([§10](/spec/#10-security-and-operational-requirements)). |
-| Source relationship record | The stored trust label, evidence, verification time, redirects, relationship warnings and conflicts. See [source relationship and organizer verification](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification) for label definitions. |
-| Feed provenance | When a feed discovered the event, its feed URL, entry `id`, entry `updated` and retrieval time, kept separate from document source provenance ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). |
-| Retrieval time | When your app last received a valid representation, recorded by your app ([§8.3](/spec/#83-redirects-caching-and-refresh)). |
-| Last valid representation | The most recent document that passed validation. Failed refreshes leave it in place. |
-| Refresh state | Last failure, stale marker, last attempted and successful check, retry or backoff state, and whether a manual refresh is pending. |
-| The original HTML Event URL | Needed for rediscovery when the Document URL stops working, if the event was found through an HTML page ([§8.3](/spec/#83-redirects-caching-and-refresh)). |
-| Validators from the last response | The `ETag` and `Last-Modified` values exposed as `provenance.validators` for the final JSON response, so the next refresh can be conditional. |
-| Local change summary | The meaningful fields last shown to the user and the last revision or notification deduplication key, so unchanged rebuilds and repeated deliveries do not create false alerts. |
+| Effective Event ID | Primary lifecycle key (`id ?? url`), compared as an exact string ([spec §5.1](/spec/#51-identity)). |
+| Followed source binding | The URL, initial Document URL, origin, retained HTML Event URL, and feed reference the user chose. |
+| Document provenance | Supplied URL, final Event URL, Document URL, retrieval time, source host, redirect chain, and verification history ([spec §10](/spec/#10-security-and-operational-requirements)). |
+| Source relationship | Stored trust label (`source-linked` or `unverified`), evidence, verification time, warnings, and conflicts ([Trust, provenance, and copycats](/docs/trust-and-provenance/)). |
+| Feed provenance | Feed URL, entry `id`, entry `updated`, and feed retrieval time, kept apart from document provenance. |
+| Last valid representation | The latest document that passed validation. Failed refreshes leave it intact. |
+| Validators | `provenance.validators` (`ETag` and `Last-Modified`) from the final JSON response at `documentUrl`. Ignore validators from HTML discovery pages. |
+| Refresh state | Last attempt, last success, failure reason, stale marker, backoff schedule, and pending manual refresh flag. |
+| Local change summary | Meaningful fields last shown and a notification deduplication key, so unchanged rebuilds never trigger false alerts. |
 
-The retrieval fields that `@openajang/resolver` returns (`finalFetchedUrl`, `documentUrl`, `declaredEventUrl`, `validators`, and `sourceRelationship`) are the raw material for the provenance record. `provenance.validators` belongs to the final JSON response at `documentUrl`; validators from an HTML discovery page are ignored. Call `refreshOpenAjang(provenance.documentUrl, { validators: provenance.validators })` to revalidate a saved event. It sends conditional headers on the first request to the stored Document URL and returns typed outcomes: `updated`, `unchanged`, `not_found`, `gone` or `failed`. An `updated` outcome reports `sourceRelationship: "unverified"` because direct Document URL refresh has no HTML link-back; keep your stored source relationship unless rediscovering or confirming continuity. The result provenance supplies the validators to retain. The resolver still does not store events or check Event ID and source continuity, so your app decides whether to accept an `updated` candidate before replacing the saved representation ([`@openajang/resolver` README](https://github.com/nedpals/openajang/blob/master/packages/resolver/README.md)).
-
-Do not use the title, dates or venue to decide that two documents are the same event. Titles, dates, venues and matching IDs from unrelated sources are not proof of identity or continuity ([spec §5.1](/spec/#51-identity)).
+Never match two documents by title, date, or venue. Matching titles, dates, venues, or IDs from unrelated sources never prove identity or continuity.
 
 ## Source continuity and conflicts
 
-The event ID is only half of identity. Matching IDs from unrelated sources do not prove continuity ([§5.1](/spec/#51-identity)), and consumers must not refresh an unrelated origin as authoritative solely because it copied an ID ([§8.3](/spec/#83-redirects-caching-and-refresh)). Control of a host establishes provenance of its assertions, not organizer identity ([§2](/spec/#2-terminology)).
+An Event ID is only half of identity. Matching IDs from unrelated origins never prove continuity, and apps must not treat an unrelated host as authoritative just because it copied an ID ([spec §5.1](/spec/#51-identity), [§8.3](/spec/#83-redirects-caching-and-refresh)).
 
-Keep the followed source binding from the first import, including a direct unverified import. That import is accepted visibly and bound to the source the user chose, so a later same-ID document from another origin stays a competing claim rather than an update. Three cases show where continuity matters:
+Keep the followed source binding from the first import, including direct `unverified` imports. Watch three transitions where continuity matters:
 
-- A same-ID document appears from a different origin. Verify source continuity before treating it as an update ([§8.3](/spec/#83-redirects-caching-and-refresh)).
-- The Event URL moves to another host. Cross-host transfers should be confirmed by a redirect or changed representation controlled by the previous source ([§5.1](/spec/#51-identity)). Path moves and newly introduced IDs follow the same rule.
-- The HTML page's alternate link changes to a different JSON address. Require the same ID and source continuity before switching ([§8.3](/spec/#83-redirects-caching-and-refresh)).
+- A same-ID document arrives from a different origin.
+- The Event URL moves to another host or path, or introduces a new `id`.
+- The HTML page's `<link rel="alternate">` changes to a different JSON URL.
 
-The exact continuity test is consumer policy, built around confirmation from the previous source. When a source conflicts with a stored event, retain provenance and never silently merge conflicting claims ([§5.1](/spec/#51-identity)). Quarantine the new claim for review and require continuity from the previously followed source before switching. Scrutiny matters most when registration or ticket URLs change, since a same-ID copy can redirect payments or signups. If a user explicitly switches to another direct import, record the new binding and keep the earlier history.
+When continuity is unconfirmed, keep the prior event and source binding intact. Quarantine the competing claim for review, especially when `registration.url` or ticket links change. A copycat reusing an ID can redirect payments or signups. If a user explicitly chooses a new direct import, record the new binding and keep the earlier provenance.
 
-When a directory-curated or converted listing gains an organizer-native OpenAjang document, a directory confirms continuity or explicitly links and migrates the listing while recording provenance for both sources ([Spec §5.1](/spec/#51-identity)). Personal apps can keep this simpler: prompt the user to switch their followed source instead of building a full conflict-quarantine interface.
+Valid continuity evidence includes a redirect from the old URL, a confirming update from the previous source, or rediscovery from the retained HTML Event URL with the same ID. See [Direct imports, migrations, and continuity evidence](/docs/trust-and-provenance/#direct-imports-migrations-and-continuity-evidence) for full details.
 
-The evidence that supports a migration is listed in [Migrations and continuity evidence](/docs/resolve-and-import-a-url/#migrations-and-continuity-evidence): a redirect from the old source, a changed representation controlled by the previous source, or rediscovery from the retained HTML Event URL with the same ID and source continuity. Record the previous and new sources, confirming response or URL, time and outcome. Reassess a source-linked label when its underlying evidence changes.
-
-Feed discovery is separate provenance. A directory or publisher feed entry can point at a document, but the feed does not authenticate it or grant authority over its Event URL ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). Store the feed URL, entry ID, entry `updated` and retrieval time in their own fields.
+Feed listings prove discovery only. Keep feed provenance in its own fields and resolve each JSON document independently.
 
 ## Reconciling converted and native identities
 
-OpenAjang 0.1 needs no new HTTP headers, schema fields, or merge protocol for converted-to-native handoff. Treat a `source-linked` native document as the authoritative origin, and treat an `unverified` converted or bridge copy as a cautious proxy cache standing in until the organizer publishes natively.
+Apply an Origin-vs-Cache rule: treat a `source-linked` native document as the authoritative origin, and an `unverified` converted or bridge copy as a cautious proxy cache. Never let an `unverified` third-party copy overwrite or demote a `source-linked` native event.
 
-| Source type | Caching posture | Precedence |
-| --- | --- | --- |
-| Native (`source-linked`) | Cache normally with `ETag`, `Last-Modified`, and `Cache-Control`. | Authoritative for updates, reschedules, and cancellations. Never let an `unverified` third-party copy overwrite or demote it. |
-| Converted or bridge (`unverified`) | Cache cautiously, refresh conservatively before active registration prompts, and keep `unverified` attribution visible. | Temporary stand-in. Check `saved.event.url` periodically, on `404` or `410`, or after a bridge redirect, and promote to a `source-linked` native publisher if one appears. |
-
-### Promoting from a bridge cache to a native publisher
-
-When a storing consumer holds an `unverified` converted event, run ordinary HTML discovery on `saved.event.url` (following safe HTTP redirects on the organizer's page) periodically and whenever the bridge returns `404`, `410 Gone`, or a redirect:
-
-- If `saved.event.url` resolves to a `source-linked` native document with the **same effective Event ID**, promote automatically from the `unverified` bridge copy to the organizer's native Document URL (including across a `301` or `308` redirect confirmed by HTML discovery).
-- If `saved.event.url` resolves to a `source-linked` native document with a **different effective Event ID**, never overwrite `event` inside the old ID's key slot, because every later refresh would trigger an identity conflict again. Re-key under the new effective Event ID and separately archive or remove the old record. When event dates and registration or ticket URLs match, a personal app can switch cleanly with a quiet notice; when registration or ticket URLs or edition dates changed (for example, a reused conference homepage now showing next year's edition), prompt the user to review before switching.
-- If `saved.event.url` still has no OpenAjang document after a `410 Gone`, apply your normal removal policy (`removed`, never `cancelled`).
-- Never run cross-ID auto-replacement on an already `source-linked` native event; a new edition at a reused homepage stays a separate event.
-
-### Keeping converters and feeds simple
-
-Converters and directory bridges avoid most cross-ID complexity with three defaults:
-
-1. Omit `id` when converting a public event page that has a canonical URL, so a later native document at that URL shares the same effective Event ID.
-2. Once a native document exists, link directly to the organizer's Document URL (or return a `301`/`308` redirect when IDs match). If the native document has a different ID, drop the old converted entry from the feed and return `410 Gone` on the old converted Document URL so no unrefreshed `scheduled` ghost lingers after a native cancellation.
-3. Pass through native documents untouched to preserve the organizer's `source-linked` authority and `updated_at`. If you re-host a copy on your own origin and rewrite `updated_at`, set `publisher` to your service instead of leaving the organizer's `publisher` on a re-timestamped mirror.
-
-In Atom feeds, reusing an existing `<entry>` with a JSON link whose document carries a different effective Event ID produces an `id_mismatch` profile error. A different-ID native listing requires a new `<entry>` carrying the native ID. Replacing a converted Document URL in place (or redirecting it to a different-ID document without HTML confirmation) causes storing consumers to hit an identity conflict and keep the older representation.
-
-### Optional edge case: keeping a legacy directory ID
-
-Only if a directory has an explicit reason to keep serving an older converted ID (such as a generated `urn:uuid:`) after a native document appears:
-
-- Keep the directory in `publisher`, advance `updated_at` monotonically on material changes (never copy an earlier upstream `updated_at` backward), and propagate cancellations or reschedules so followers on the old ID are not stuck on a stale `scheduled` copy.
-- Keep any link between the old and new Event IDs in internal application metadata outside the core JSON, recording both Event IDs, both Document URLs and origins, the verification basis (such as HTML `source-linked` discovery), and the decision timestamp.
-- An optional `openajang:provenance-unstable` block with `method: "merged"` can cite both public upstream URLs, while core `description` or `status_note` carries plain-text caveats that stay truthful if extensions are stripped.
-
-`same_as` accepts only HTTP(S) URLs, so `urn:uuid:` identifiers cannot appear there, and it stays a duplicate-listing hint that does not prove identity or authority. Schema.org `@id`, JSCalendar `uid`, and iCalendar `UID` derive from the effective Event ID, so distinct IDs export as separate records, and calendar exports omit `publisher`, `same_as`, and `extensions` with diagnostics.
+When holding an `unverified` converted listing, re-run HTML discovery on `saved.event.url` periodically and immediately on `404`, `410 Gone`, or redirect. Promote automatically when the native document shares the same effective Event ID. Re-key separately (never overwriting the old ID slot) when the native document uses a different ID. See [Bridges, converters, and native handoff](/docs/bridges-and-reconciliation/) for converter defaults, Atom `id_mismatch` migrations, and legacy `urn:uuid:` rules.
 
 ## Refresh outcomes
 
-Refresh a saved event by requesting its Document URL again. [Spec §8.3](/spec/#83-redirects-caching-and-refresh) sets the required behavior for each response. `refreshOpenAjang` maps those responses to `outcome: 'updated'` for a valid `200`, `'unchanged'` for `304`, `'not_found'` for `404`, `'gone'` for `410` and `'failed'` for an invalid `200`, other HTTP errors, network failures or security rejections. An `updated` outcome is a candidate revision: check the same Event ID and source continuity before accepting it, then store the returned event, provenance and validators.
+Revalidate a saved event by requesting its stored `documentUrl` with `refreshOpenAjang`:
 
 ```ts
 import { refreshOpenAjang } from '@openajang/resolver';
@@ -100,34 +62,25 @@ const result = await refreshOpenAjang(saved.provenance.documentUrl, {
 
 switch (result.outcome) {
   case 'updated':
-    // Check Event ID and source continuity before replacing saved.event.
+    // Candidate 200 OK: check Event ID and source continuity before replacing saved.event.
+    // Keep saved.sourceRelationship unless rediscovering or confirming continuity.
     break;
   case 'unchanged':
-    // Keep saved.event and retain result.provenance.validators.
+    // 304 Not Modified: keep saved.event and retain result.provenance.validators.
     break;
   case 'not_found':
-    // Rediscover from the saved HTML Event URL.
+    // 404 Not Found: rediscover from the saved HTML Event URL before removal.
     break;
   case 'gone':
-    // Apply the removal policy; this is not a cancellation.
+    // 410 Gone: apply your removal policy. Never show a Cancelled banner.
     break;
   case 'failed':
-    // Keep the last valid event and validators; inspect reason and diagnostics.
+    // Keep saved.event and saved.provenance.validators; inspect result.reason and diagnostics.
     break;
 }
 ```
 
-| Refresh response | Required behavior for a storing consumer | What to store or show |
-| --- | --- | --- |
-| Valid `200`, same ID and verified source continuity | Replace the current representation and record the retrieval time. | Compare meaningful fields, clear stale state, and classify changes for optional notifications. |
-| Valid `200`, same ID but source continuity not established | Do not overwrite the established representation. | Keep the previous source binding and provenance, record the conflict, and hold the competing claim for review. |
-| Invalid `200` | Retain the last valid representation and record the failure. | Mark the saved copy stale, retry with backoff, and keep manual refresh available. |
-| `200` with a different effective ID | Do not overwrite the old event as an update. | Record the identity conflict and keep the old event and candidate separate. |
-| `404` at a previously discovered Document URL | Repeat discovery from the original HTML Event URL before removal where that page remains safely retrievable. Otherwise record unavailability and apply a documented removal policy. | Keep the last valid copy while rediscovering. Switch only after the same ID and source continuity are confirmed. Do not infer cancellation. |
-| `410` | Apply your document-removal policy. This is not evidence the event was cancelled. | Record removal separately from cancellation, keep provenance and history, and avoid a Cancelled banner. |
-| Network failure or `5xx` | Retain the last valid representation and retry with backoff. | Mark the copy stale, keep the last successful retrieval time visible, and allow manual refresh. |
-
-A conditional response of `304` keeps the existing document ([§8.3](/spec/#83-redirects-caching-and-refresh)). Record the successful revalidation without emitting a change notice.
+The resolver does not store state or check identity continuity. An `updated` result is a candidate revision. Its `sourceRelationship` defaults to `'unverified'` because a direct JSON refresh lacks HTML link-back, so keep your stored relationship until rediscovery or continuity evidence changes it.
 
 ```mermaid
 flowchart TD
@@ -135,127 +88,136 @@ flowchart TD
 
     Get --> Result{"Server response?"}
 
-    Result -->|"304 Not Modified"| KeepStored["Keep stored copy unchanged"]
+    Result -->|"304 Not Modified"| KeepStored["Keep stored copy & validators"]
 
-    Result -->|"200 OK"| CheckUpdate{"Valid JSON & verified source?"}
-    CheckUpdate -->|"Yes"| UpdateDoc["Replace stored copy & update retrieval time"]
-    CheckUpdate -->|"No"| RetainValid["Retain last valid copy & record failure"]
+    Result -->|"200 OK"| CheckUpdate{"Valid JSON, same ID & continuity?"}
+    CheckUpdate -->|"Yes"| UpdateDoc["Replace copy, update retrieval time & validators"]
+    CheckUpdate -->|"No"| RetainValid["Keep last valid copy; quarantine conflict or mark stale"]
 
-    Result -->|"404 / 410 / 5xx"| FailureAction["Failure Handling<br/>• 404: Rediscover from HTML Event URL<br/>• 410: Apply document removal policy<br/>• 5xx: Retain copy & retry with backoff"]
+    Result -->|"404 / 410 / 5xx"| FailureAction["Failure Handling<br/>• 404: Rediscover from HTML Event URL<br/>• 410: Apply removal policy (not cancelled)<br/>• 5xx: Retain copy & retry with backoff"]
 ```
 
-Three points to carry into your design:
-
-- A cancelled event arrives as a valid `200` with `status: "cancelled"`. Keep it to inform people who saved the event ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). A [`410 Gone`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/410) confirms intentional removal, distinct from temporary [`404 Not Found`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404) unavailability.
-- A `404` triggers rediscovery from the retained HTML Event URL before you apply a removal policy ([§8.3](/spec/#83-redirects-caching-and-refresh)).
-- An invalid `200` is an error. Keep the last valid copy instead of scraping or falling back to another representation ([§8.1](/spec/#81-inputs-and-direct-json)).
-
-Retry durations, removal policy details, and handling of different-ID records are consumer policy; document your removal policy.
-
-## Removal, staleness, retry, and manual refresh
-
-A documented removal policy decides what happens after `410` or after a `404` where rediscovery finds no replacement. You might mark the listing removed or unavailable, hide it from upcoming lists, or keep a tombstone with source history. Record the decision and keep provenance. Removal is not cancellation: a `410 Gone`, a failed `404` rediscovery or a feed omission must not produce a Cancelled banner, because none of them is a `status: "cancelled"` document ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation), [§8.3](/spec/#83-redirects-caching-and-refresh)).
-
-On an invalid `200`, a network error, a timeout or a `5xx`, keep the last valid representation and mark it stale visibly. A `failed` refresh outcome leaves the last valid event and validators in place; inspect its `reason`, `status`, `message` and `diagnostics` when present. Show when the app last successfully retrieved the document, and avoid presenting registration or ticket availability as current until a refresh succeeds. Your app must not replace the saved event with an error body or scrape the page for a fallback ([§8.1](/spec/#81-inputs-and-direct-json)).
-
-Retry failures with backoff. OpenAjang sets no intervals or retry counts; reduce polling after repeated failures and for ended events, and keep the schedule in your own policy ([§8.3](/spec/#83-redirects-caching-and-refresh)). A manual refresh action lets a saved-event user retry immediately through the same validation, identity and source-continuity checks. It must not bypass those checks. Store the last failure, last attempt, next retry and stale state so the UI can explain what happened.
-
-## Significant changes and notifications
-
-Notifications are consumer policy and delivery is best effort. OpenAjang defines no central notification service, subscription protocol or user preference fields, and neither a bounded feed nor a WebSub notification guarantees delivery to someone who saved an event ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). Keep user notification preferences out of public event documents. A user may disable notifications and still refresh manually.
-
-Compare a newly validated representation with the last valid one by meaningful fields, not by `updated_at` alone. A `304`, an unchanged rebuild or the same content with a newer timestamp is not a new change. Record a local change summary or revision key where helpful so duplicate delivery does not create duplicate alerts. If content changes while `updated_at` does not advance, produce a publisher-quality warning and decide from the content, HTTP results, provenance and local history rather than timestamp sorting across publishers ([§8.3](/spec/#83-redirects-caching-and-refresh)).
-
-| Change | Classification guidance | Notification guidance |
+| Refresh response | Storing consumer behavior | State to save or display |
 | --- | --- | --- |
-| High impact | Cancellation, postponement, reschedule, material start or end change, confirmed venue change, virtual attendance URL change. | Notify where the user asked for event updates and show the change prominently when the event is opened. |
-| Potentially important | Registration state, ticket availability or price, instructions affecting attendance. | Notify according to product policy and user preference. Refresh before presenting time-sensitive claims. |
-| Lower impact | Minor description, editorial or metadata corrections. | Usually update silently. Do not alert on every rebuild. |
-| Not a change | `304`, unchanged rebuild, repeated same content, failed refresh. | No new-change notice. Show stale or failure state separately. |
-| Conflict or removal | Same-ID unverified source, different effective ID, `410` removal. | Do not describe as a normal event update or cancellation unless a validated document says so. |
+| Valid `200`, same ID, confirmed continuity | Replace saved event and record retrieval time. | Store new validators, clear stale state, compare meaningful fields, and classify changes. |
+| Valid `200`, same ID, unconfirmed continuity | Keep the established representation and source binding. | Quarantine the competing claim with its provenance for review. |
+| Valid `200`, different effective ID | Never overwrite the existing event slot. | Record an identity conflict and keep both records separate. |
+| `304 Not Modified` | Keep the stored copy unchanged. | Record successful revalidation and keep validators; emit no change alert. |
+| Invalid `200` | Retain the last valid copy. Never scrape a fallback. | Mark stale, record diagnostics, retry with backoff, and allow manual refresh. |
+| `404 Not Found` | Rediscover from the retained HTML Event URL when available. | Keep last valid copy during rediscovery; switch only on confirmed ID and continuity. |
+| `410 Gone` | Apply your documented removal policy. | Record removal separately from cancellation. Never display a Cancelled banner. |
+| Network error, timeout, or `5xx` | Retain the last valid copy and retry with backoff. | Mark stale, show last successful retrieval time, and allow manual refresh. |
 
-The classification is guidance for your app, not a new event field. Precision refinement that adds clock times on an unchanged date is an information update, not a reschedule ([§4.3](/spec/#43-precision-changes)). It can be worth alerting if the time affects attendance, and it must not carry a Rescheduled banner. Postponement and cancellation stay high impact and suppress registration and purchase actions even when old fields remain ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
-
-## Decision scenarios
-
-Expected behavior for common refresh situations.
-
-| Scenario | Stored behavior |
-| --- | --- |
-| `304 Not Modified` | Keep the stored document, record successful revalidation, and emit no duplicate change notice. |
-| Venue changes with the same ID and verified source continuity | Replace the saved representation, record retrieval time, compare meaningful fields and surface a venue-change alert where appropriate. |
-| Start postponed, replacement unknown | Replace with the postponed document, label the retained start as unconfirmed, suppress actions and send a high-impact postponement notice if notifications are enabled. |
-| Event cancelled while old registration and ticket fields remain | Show the cancellation, suppress registration and purchase actions, keep the listing reachable and notify as high impact. |
-| Feed drops an older entry | Keep the saved event bound to its document source, continue direct refresh, do not infer deletion or cancellation, and keep feed provenance separate. |
-| Network error or invalid document | Keep the last valid representation, mark it stale, retry with backoff and allow manual refresh. |
-| `404` after a document path moves | Rediscover from the retained HTML Event URL, require the same ID and source continuity before switching, then record the new source and redirect history. |
-| `410 Gone` | Apply the removal policy, record removal separately from cancellation and do not show a Cancelled banner. |
-| Conflicting same-ID document from another origin | Do not overwrite the established source or registration URL. Keep the prior representation and provenance, record the conflict and require continuity from the previous source. |
-| Registration form closes independently | Treat published registration state as a snapshot. Refresh before actionable claims and let the registration link remain authoritative at submission. |
-| Stale ticket information | Show availability only as of `updated_at`, never as a live guarantee. Refresh before prominent purchase or availability claims ([Display an imported event](/docs/display-an-imported-event/#show-how-fresh-the-data-is)). |
-
-Redirects apply here as they do for first retrieval. Consumers should follow at most five and should reject HTTPS-to-HTTP downgrades unless explicitly configured, and the retrieval safety rules apply to every target ([§8.3](/spec/#83-redirects-caching-and-refresh), [§10](/spec/#10-security-and-operational-requirements)).
+Re-run full redirect (max 5 recommended, no HTTPS-to-HTTP downgrades) and SSRF checks on every refresh and rediscovery hop ([spec §8.3](/spec/#83-redirects-caching-and-refresh), [§10](/spec/#10-security-and-operational-requirements)).
 
 ## Conditional requests
 
-Publishers should send cache controls and `ETag` or `Last-Modified` ([§8.3](/spec/#83-redirects-caching-and-refresh)). Stored-event consumers must send available validators on revalidation, honoring HTTP precedence rules in RFC 9110 and RFC 9111 ([§11](/spec/#11-references-and-companion-status)).
+Store valid `ETag` (including weak tags) and `Last-Modified` values from each `200 OK`. Discard malformed entity-tags such as `*` so you never send them in `If-None-Match`.
 
-Save valid [`ETag`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/ETag) and [`Last-Modified`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Last-Modified) values from each `200 OK` as `provenance.validators`. Store and send only single valid HTTP entity-tags (weak tags are allowed); ignore malformed values such as `*` rather than retaining them or sending them as `If-None-Match`. On the next refresh, send [`If-None-Match`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-None-Match) and [`If-Modified-Since`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Modified-Since) on the initial request only: conditional headers belong to the representation whose validators they hold and must not be forwarded across redirects to unrelated targets ([§8.3](/spec/#83-redirects-caching-and-refresh)). `refreshOpenAjang` handles this header construction and scoping for you.
+Send `If-None-Match` and `If-Modified-Since` on the initial request to the stored Document URL only. Never forward conditional headers across redirects to unrelated targets. `refreshOpenAjang` enforces this scoping and rejects unsolicited `304` responses.
 
-On [`304 Not Modified`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/304), keep your stored copy and retain the validators. On a fresh `200 OK`, validate the body and apply the refresh table above.
+<aside class="doc-note doc-note--tip" aria-label="Validators and updated_at do different jobs">
+<p class="doc-note-title">Validators and updated_at do different jobs</p>
 
-Validators and `updated_at` do different jobs. Publishers must advance `updated_at` for material changes even when serving validators, and consumers must not skip a fetch solely because a stored timestamp is recent ([§8.3](/spec/#83-redirects-caching-and-refresh)). When fetched content changes without an advancing `updated_at`, emit a publisher-quality warning and rely on HTTP fetch results, provenance and local history instead of blind timestamp sorting across publishers.
-
-## Three clocks
-
-Three different timestamps can show up for one event. They measure different things and are not interchangeable.
-
-| Clock | Set by | Means |
-| --- | --- | --- |
-| Feed entry `updated` | A directory | The directory's significant modification of its entry. It is not a copy of the organizer's `updated_at`, not a retrieval timestamp, and not a global conflict-resolution clock ([Feeds §1](/feeds/#1-feed-contract)). |
-| Document `updated_at` | The document publisher | A material change to the event: dates, venue, lifecycle, registration, ticket prices or availability. When a directory or converter publishes the document because the organizer does not yet host one, that publisher maintains `updated_at`. Unchanged fetches and rebuilds must not advance it ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). |
-| Your retrieval time | Your app | When you last received a valid representation. HTTP validators and consumer retrieval time remain separate from `updated_at` ([§5.3](/spec/#53-updates-postponement-rescheduling-cancellation)). |
-
-Store all three when you have them, and never use `updated_at` values from different publishers to decide which source is right ([§8.3](/spec/#83-redirects-caching-and-refresh)).
-
-## Saved events keep refreshing
-
-Feeds discover listings; saved events should keep refreshing directly even after they leave a feed window ([§8.3](/spec/#83-redirects-caching-and-refresh), [Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)).
-
-<aside class="doc-note" aria-label="Saved events can leave a feed">
-<p class="doc-note-title">Saved events can leave a feed</p>
-
-Feeds are bounded. An entry can drop out of a feed before the event is cancelled, and omission from a feed means neither cancellation nor deletion ([Feeds §3](/feeds/#3-changes-cancellation-and-disappearance)). A consumer that only reads a feed must not promise reliable cancellation delivery for saved events ([Feeds §2](/feeds/#2-refresh-identity-and-source-provenance)). Direct refresh of the Document URL is how your app learns about a late cancellation.
+Never skip a conditional fetch just because `updated_at` looks recent. Publishers must advance `updated_at` on material changes even when sending `ETag`. If fetched content changes without an advancing `updated_at`, emit a publisher-quality warning and decide from HTTP results, content diffing, and provenance rather than sorting timestamps across hosts.
 
 </aside>
 
-Following and running directory feeds, including feed withdrawal, replacement, and multi-feed retention, is covered in [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds).
+## Removal, staleness, retry, and manual refresh
 
-## Rediscovery from the HTML Event URL
+Document your removal policy for `410 Gone` and for `404 Not Found` when rediscovery finds no replacement. Common options include marking the listing removed, hiding it from upcoming views, or keeping a tombstone with provenance. Never display a Cancelled banner for `410`, failed `404` rediscovery, or feed omission. Only a valid `200 OK` document with `status: "cancelled"` establishes cancellation ([spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)).
 
-If an event was found through an HTML page, keep that URL. Rediscover retained HTML Event URLs occasionally, and always after a document's relationship or provenance changes ([§8.3](/spec/#83-redirects-caching-and-refresh)), using the discovery rules in [§8.2](/spec/#82-html-discovery).
+On invalid `200`, network errors, timeouts, or `5xx` responses, keep the last valid event and mark it stale visibly. Show when you last retrieved valid data and avoid claiming live registration or ticket availability until refresh succeeds.
 
-Rediscovery also runs when a Document URL returns `404`. If the alternate link now points somewhere else, require the same Event ID and source continuity before switching ([§8.3](/spec/#83-redirects-caching-and-refresh)).
+OpenAjang sets no fixed polling intervals or retry counts. Use backoff, reduce frequency after repeated failures or once an event ends, and route manual user refreshes through the exact same validation, identity, and continuity checks.
 
-## How often to refresh
+## Significant changes and notifications
 
-Polling frequency is consumer policy, not a JSON property ([§8.3](/spec/#83-redirects-caching-and-refresh)). Reduce polling after repeated failures and for ended events. Show the retrieval time wherever attendance or purchase decisions depend on freshness ([§10](/spec/#10-security-and-operational-requirements)).
+Notifications are consumer policy and delivery is best effort. Keep user notification preferences out of public event documents.
+
+Diff newly validated representations by meaningful fields rather than `updated_at` alone. A `304`, unchanged rebuild, or timestamp-only bump is never a new change. Store a local revision key or change summary so retries do not create duplicate alerts.
+
+| Change | Classification | Notification guidance |
+| --- | --- | --- |
+| High impact | Cancellation, postponement, reschedule, material start/end change, confirmed venue change, virtual URL change. | Notify opted-in users and highlight prominently when opened. |
+| Potentially important | Registration state, ticket availability or price, attendance instructions. | Notify per policy and refresh before time-sensitive prompts. |
+| Lower impact | Minor description, editorial, or metadata edits. | Update silently in most apps. |
+| Not a change | `304`, unchanged rebuild, identical content, failed refresh. | No change alert. Show stale or failure state separately. |
+| Conflict or removal | Unverified same-ID claim, different ID, `410` removal. | Never label as an event update or cancellation. |
+
+Adding clock times to an unchanged date is a precision refinement, not a reschedule ([spec §4.3](/spec/#43-precision-changes)). Alert users if the new time matters, without showing a Rescheduled banner.
+
+<details class="doc-disclosure">
+<summary>Edge-case decision checklist (11 common scenarios)</summary>
+
+| Scenario | Expected behavior |
+| --- | --- |
+| `304 Not Modified` | Keep stored copy, update check time, emit no change alert. |
+| Venue changes, same ID, confirmed continuity | Replace copy, diff fields, send venue-change alert if enabled. |
+| Start postponed, new date unknown | Save postponed document, label retained start unconfirmed, suppress actions, send high-impact alert. |
+| Event cancelled with old registration fields | Show Cancelled banner, suppress actions, keep page reachable, send high-impact alert. |
+| Feed drops an older entry | Keep saved event and refresh Document URL directly. Never infer removal or cancellation. |
+| Network error or invalid `200` | Keep last valid copy, mark stale, retry with backoff, keep manual refresh available. |
+| `404` after a document path move | Rediscover from retained HTML Event URL; require same ID and continuity before switching. |
+| `410 Gone` | Apply removal policy separately from cancellation. No Cancelled banner. |
+| Same-ID copy from another origin | Keep prior copy and registration URL; quarantine competing claim. |
+| External registration form closes | Treat published state as a snapshot; refresh before active claims; form stays authoritative. |
+| Stale ticket information | Show availability only as of `updated_at`, never as live inventory ([Display an imported event](/docs/display-an-imported-event/#show-how-fresh-the-data-is)). |
+
+</details>
+
+## Three clocks
+
+Three timestamps can exist for one event. Store each separately and never treat them as interchangeable:
+
+| Clock | Set by | Meaning |
+| --- | --- | --- |
+| Feed entry `updated` | Directory | Significant change to the directory's feed entry. Never a copy of `updated_at` ([Feeds §1](/feeds/#1-feed-contract)). |
+| Document `updated_at` | Document publisher | Last material change to the event document (maintained by the directory or converter if it hosts the JSON). Unchanged rebuilds must not advance it. |
+| Retrieval time | Your app | When your app last received a valid representation. |
+
+## Saved events keep refreshing
+
+<aside class="doc-note doc-note--warning" aria-label="Saved events can leave a feed">
+<p class="doc-note-title">Saved events can leave a feed</p>
+
+Feeds are bounded discovery windows. An entry can disappear before the event is cancelled, and omission means neither cancellation nor deletion ([Feeds §3](/feeds/#3-changes-cancellation-and-disappearance)). Always refresh saved events directly at their Document URL so late cancellations still arrive.
+
+</aside>
+
+For feed withdrawal, replacement, and multi-feed retention, see [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds).
+
+## Rediscovery and polling cadence
+
+If an event arrived via HTML discovery, retain that page URL. Re-run discovery periodically, on `404`, and whenever a document's relationship or provenance changes ([spec §8.2](/spec/#82-html-discovery), [§8.3](/spec/#83-redirects-caching-and-refresh)). Require the same Event ID and continuity before accepting a changed alternate link.
+
+Polling frequency is consumer policy. Slow down after repeated failures and for ended events, and display the last retrieval time wherever attendance or purchase decisions rely on freshness.
 
 ## Before you ship
 
-Verify these behaviors before persisting events for users:
+- Key records by exact effective Event ID and validate before saving. Opt into `validateForConsumer` or `validationMode: 'resilient'` so harmless slips never block `status: "cancelled"` updates. Never silently merge conflicting claims or unknown `openajang` versions.
+- Store the followed source binding, document provenance, feed provenance, and source relationship separately; require continuity before switching sources.
+- Send valid `ETag` and `Last-Modified` validators only on the initial request to the stored Document URL, discard malformed tags like `*`, and never skip fetches because `updated_at` looks recent.
+- Retain the last valid copy on `304`, invalid `200`, network errors, and `5xx`; surface staleness, retry with backoff, and run manual refreshes through the same checks.
+- Rediscover from the retained HTML Event URL on `404` or provenance change, document your `410` removal policy, and never show `410`, failed `404`, or feed omission as a cancellation.
+- Continue direct refreshes for saved events after they leave a feed, treat all data as untrusted, and apply SSRF protections on every hop.
 
-- Key records by the exact effective Event ID, validate before saving (strict by default; opt in to [resilient consumer ingestion](/spec/#resilient-consumer-ingestion) via `validateForConsumer` or `validationMode: 'resilient'` to strip empty optional fields, uppercase valid country and currency codes, and deduplicate tags with warnings so harmless slips do not block `status: "cancelled"` updates), and never silently merge conflicting claims or unknown `openajang` versions.
-- Keep the followed source binding, full provenance, feed provenance, and source relationship record separate; require continuity from the previous source before switching on a same-ID update or migration.
-- Send valid `ETag` and `Last-Modified` validators on revalidation (ignoring malformed entity-tags like `*`, never forwarding conditional headers to unrelated redirect targets), and never skip a fetch because `updated_at` looks recent.
-- Retain the last valid copy on `304`, invalid `200`, network errors, or `5xx`; surface staleness, retry with backoff, and keep manual refresh on the same validation and continuity path.
-- Rediscover from the retained HTML Event URL on `404` or provenance change, document your removal policy for `410`, and never show `410`, failed `404`, or feed omission as a cancellation.
-- Refresh saved events directly even after they leave a feed, treat all data as untrusted, and apply [spec §10](/spec/#10-security-and-operational-requirements) retrieval protections on every refresh and rediscovery.
+## Spec references
 
-Normative requirements for Storing Consumers live in [spec §8.3](/spec/#83-redirects-caching-and-refresh), [§9](/spec/#9-extensions-versions-and-conformance), and [§10](/spec/#10-security-and-operational-requirements).
+- Terminology and host control: [Spec §2](/spec/#2-terminology)
+- Precision refinements: [Spec §4.3](/spec/#43-precision-changes)
+- Identity and migrations: [Spec §5.1](/spec/#51-identity)
+- Updates, `updated_at`, and cancellation: [Spec §5.3](/spec/#53-updates-postponement-rescheduling-cancellation)
+- Inputs and resilient ingestion: [Spec §8.1](/spec/#81-inputs-and-direct-json), [Resilient consumer ingestion](/spec/#resilient-consumer-ingestion)
+- HTML discovery: [Spec §8.2](/spec/#82-html-discovery)
+- Redirects, caching, and refresh: [Spec §8.3](/spec/#83-redirects-caching-and-refresh)
+- Storing Consumer role and security: [Spec §9](/spec/#9-extensions-versions-and-conformance), [§10](/spec/#10-security-and-operational-requirements)
+- HTTP caching standards (RFC 9110/9111): [Spec §11](/spec/#11-references-and-companion-status)
+- Feed clocks, provenance, and omission: [Feeds §1](/feeds/#1-feed-contract), [§2](/feeds/#2-refresh-identity-and-source-provenance), [§3](/feeds/#3-changes-cancellation-and-disappearance)
 
 ## Next
 
 - [Display an imported event](/docs/display-an-imported-event/)
-- [Directory feeds](/docs/directory-feeds/)
+- [Bridges, converters, and native handoff](/docs/bridges-and-reconciliation/)
+- [Follow or run a directory feed](/docs/directory-feeds/)
 - [SDKs and tools](/docs/sdks-and-tools/)
