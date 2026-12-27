@@ -135,6 +135,17 @@ Validity, source relationship and organizer identity are separate questions. A d
 
 Keep these labels in your source metadata, not as OpenAjang event fields. An **unverified source** is a valid document with no established relationship to the claimed Event URL. A **source-linked** document has relationship evidence, which you should reassess if the page, redirect or discovery link changes. **Organizer verified** requires additional directory policy evidence and should state what was checked. No central account, signature or mandatory organizer field is involved ([Spec §2](/spec/#2-terminology), [§10](/spec/#10-security-and-operational-requirements)).
 
+### What stops copycats, and what does not
+
+OpenAjang uses observed HTTP retrieval and HTML discovery to prevent silent spoofing without introducing a central registry:
+
+- A copycat hosting JSON that claims another site's `url` stays `unverified` unless the real event page explicitly links to it in its HTML `<head>` ([§8.2](/spec/#82-html-discovery)).
+- A copycat reusing an existing effective Event ID from another origin cannot overwrite a saved event or swap its `registration.url`; storing consumers bind to the followed source origin and quarantine competing claims ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts)).
+- Observed HTTP provenance (`documentUrl`, `sourceHost`, `redirectHistory`, and `sourceRelationship`) always takes precedence over self-asserted JSON fields (`organizer`, `publisher`, `same_as`, and optional provenance extensions).
+- A third-party or copycat Atom feed listing an event proves only feed discovery and grants no authority over the linked document ([Directory feeds](/docs/directory-feeds/#keep-directory-provenance-separate)).
+
+What OpenAjang cannot prove on its own is whether a lookalike domain (for example, `realconf-tickets.example` impersonating `realconf.example`) belongs to the real-world organizer. If a copycat controls both the lookalike HTML page and its linked JSON, HTML discovery only proves that `realconf-tickets.example` published that JSON. Defending against lookalike domains depends on always displaying the real source host and registration domain in the UI ([Source attribution](/docs/display-an-imported-event/#source-attribution)) and, for directories, applying out-of-band curation or domain verification in directory metadata.
+
 ### Direct imports and source binding
 
 A direct JSON import does not need the declared Event URL to link back. Accept it visibly as an unverified source rather than rejecting static-hosted or community events. Show the Document URL host as the source and say the link to the declared Event page is unverified, as described in [Source attribution](/docs/display-an-imported-event/#source-attribution).
