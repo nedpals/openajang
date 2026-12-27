@@ -7,17 +7,24 @@ import { getNav, guideHref } from '../lib/docs-nav';
 interface Props {
   id: string;
   title: string;
+  heading?: string;
   description: string;
   headings: { depth: number; slug: string; text: string }[];
+  sectionLabel?: string;
 }
 
-const { id, title, description, headings } = Astro.props;
+const { id, title, heading, description, headings, sectionLabel } = Astro.props;
 const groups = getNav(await getCollection('guides'));
-const contents = headings.filter((heading) => heading.depth === 2);
+const resolvedSectionLabel =
+  sectionLabel ?? groups.find((group) => group.entries.some((entry) => entry.id === id))?.label;
+const h2s = headings.filter((item) => item.depth === 2);
+const h2AndH3 = headings.filter((item) => item.depth === 2 || item.depth === 3);
+const contents = h2AndH3.length <= 14 ? h2AndH3 : h2s;
+const showToc = contents.length > 1;
 const editUrl = `https://github.com/nedpals/openajang/edit/master/packages/site/src/content/guides/${id}.md`;
 ---
 <Base title={id === 'start' ? 'OpenAjang documentation' : `${title} | OpenAjang docs`} description={description} sidebar skipTarget="guide-content">
-  <div class="guide-layout">
+  <div class:list={['guide-layout', { 'has-toc': showToc }]}>
     <details class="guide-side" open>
       <summary>Browse documentation</summary>
       <nav class="guide-nav" aria-label="Documentation">
@@ -33,21 +40,48 @@ const editUrl = `https://github.com/nedpals/openajang/edit/master/packages/site/
           </div>
         ))}
       </nav>
-      {contents.length > 1 && (
-        <nav class="on-page" aria-label="On this page">
-          <p class="side-label"><Icon name="list" size={16} /><strong>On this page</strong></p>
-          <ul>
-            {contents.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}
-          </ul>
-        </nav>
-      )}
     </details>
     <article class="guide" id="guide-content" tabindex="-1">
+      {id !== 'start' && resolvedSectionLabel && (
+        <nav class="guide-breadcrumb" aria-label="Breadcrumb">
+          <a href="/docs/">Docs</a>
+          <span class="crumb-sep" aria-hidden="true"><Icon name="chevronRight" size={14} /></span>
+          <span>{resolvedSectionLabel}</span>
+        </nav>
+      )}
+      <h1>{heading ?? title}</h1>
+      {description && <p class="guide-lead">{description}</p>}
+      {showToc && (
+        <details class="on-page-inline">
+          <summary><Icon name="list" size={15} />On this page<span class="toc-chevron" aria-hidden="true"><Icon name="chevronRight" size={14} /></span></summary>
+          <ul>
+            {contents.map((item) => (
+              <li class={item.depth === 3 ? 'toc-sub' : undefined}>
+                <a href={`#${item.slug}`}>{item.text}</a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <slot />
       <p class="edit-on-github">
         <a href={editUrl}><Icon name="edit" size={15} />Edit this page on GitHub</a>
       </p>
     </article>
+    {showToc && (
+      <aside class="on-page-rail" aria-label="Table of contents">
+        <nav class="on-page" aria-label="On this page">
+          <p class="side-label"><Icon name="list" size={16} /><strong>On this page</strong></p>
+          <ul>
+            {contents.map((item) => (
+              <li class={item.depth === 3 ? 'toc-sub' : undefined}>
+                <a href={`#${item.slug}`}>{item.text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+    )}
   </div>
 </Base>
 
@@ -121,31 +155,104 @@ const editUrl = `https://github.com/nedpals/openajang/edit/master/packages/site/
 <style>
   .guide-layout {
     display: grid;
-    grid-template-columns: 14rem minmax(0, 1fr);
+    grid-template-columns: 14.5rem minmax(0, 1fr);
     gap: 2rem;
     align-items: start;
-    padding-top: 1rem;
+    padding-top: 1.25rem;
   }
-  .guide-side {
+  .guide-layout.has-toc {
+    grid-template-columns: 14.5rem minmax(0, 1fr) 12.5rem;
+    gap: 1.75rem;
+  }
+  .guide-side,
+  .on-page-rail {
     position: sticky;
     top: 1.5rem;
     max-height: calc(100dvh - 3rem);
     overflow-y: auto;
     font-size: .85rem;
-    padding: .5rem;
+    padding: .25rem .25rem .5rem;
   }
   .guide-side > summary { display: none; }
-  .side-label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem; }
-  .side-label strong { font-weight: 500; }
+  .side-label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem; color: var(--heading); }
+  .side-label strong { font-weight: 600; }
   .group-label { margin: 1rem 0 .25rem; color: var(--muted); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-  .guide-side ul { margin: 0; padding: 0; list-style: none; }
+  .guide-side ul,
+  .on-page ul,
+  .on-page-inline ul { margin: 0; padding: 0; list-style: none; }
   .guide-side li { margin: 0 0 .25rem; }
-  .guide-nav a { text-decoration: none; display: block; padding: .15rem 0 .15rem .6rem; border-left: 2px solid transparent; }
+  .guide-nav a { text-decoration: none; display: block; padding: .15rem 0 .15rem .6rem; border-left: 2px solid transparent; line-height: 1.45; }
   .guide-nav a:hover { text-decoration: underline; }
   .guide-nav a[aria-current='page'] { border-left-color: var(--accent); color: var(--heading); font-weight: 600; }
-  .on-page { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-  .on-page ul { padding-left: 1.25rem; list-style: disc; }
-  .guide { min-width: 0; max-width: 72ch; }
+  .on-page-rail { padding-left: 1rem; border-left: 1px solid var(--line); }
+  .on-page li,
+  .on-page-inline li { margin: 0 0 .35rem; line-height: 1.4; }
+  .on-page a,
+  .on-page-inline a { color: var(--muted); text-decoration: none; display: block; padding: .1rem 0; }
+  .on-page a:hover,
+  .on-page a:focus-visible,
+  .on-page-inline a:hover,
+  .on-page-inline a:focus-visible { color: var(--accent); text-decoration: underline; }
+  .on-page .toc-sub a,
+  .on-page-inline .toc-sub a { padding-left: .85rem; font-size: .8rem; }
+  .on-page-inline {
+    display: none;
+    margin: 0 0 1.5rem;
+    padding: .65rem .9rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: .85rem;
+  }
+  .on-page-inline > summary {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    cursor: pointer;
+    color: var(--heading);
+    font-weight: 600;
+    list-style: none;
+  }
+  .on-page-inline > summary::-webkit-details-marker { display: none; }
+  .toc-chevron { display: inline-flex; margin-left: auto; color: var(--muted); transition: transform .15s ease; }
+  .on-page-inline[open] .toc-chevron { transform: rotate(90deg); }
+  .on-page-inline[open] > summary { margin-bottom: .5rem; }
+  .guide { min-width: 0; }
+  .guide-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem;
+    margin: 0 0 .5rem;
+    font-size: .8125rem;
+    color: var(--muted);
+  }
+  .guide-breadcrumb a { color: var(--muted); text-decoration: none; }
+  .guide-breadcrumb a:hover,
+  .guide-breadcrumb a:focus-visible { color: var(--accent); text-decoration: underline; }
+  .crumb-sep { display: inline-flex; color: var(--muted); }
+  .guide-lead {
+    margin: -.25rem 0 1.5rem;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .guide :global(h1),
+  .guide :global(h2),
+  .guide :global(h3),
+  .guide :global(h4),
+  .guide :global(p),
+  .guide :global(ul),
+  .guide :global(ol),
+  .guide :global(blockquote),
+  .guide :global(.doc-note),
+  .guide :global(.doc-disclosure),
+  .guide-breadcrumb,
+  .guide-lead,
+  .on-page-inline,
+  .edit-on-github {
+    max-width: 72ch;
+  }
   .edit-on-github {
     margin: 2.25rem 0 0;
     padding-top: 1rem;
@@ -168,17 +275,70 @@ const editUrl = `https://github.com/nedpals/openajang/edit/master/packages/site/
   .guide :global(h3) { margin-top: 1.5rem; }
   .guide :global(ul), .guide :global(ol) { padding-left: 1.25rem; margin: 0 0 1.25rem; }
   .guide :global(li) { margin-bottom: .5rem; }
-  .guide :global(table) { margin: 1.25rem 0 1.5rem; font-size: .875rem; }
-  .guide :global(.audience) { margin: -.25rem 0 1rem; font-size: .8125rem; color: var(--muted); }
+  .guide :global(table) { margin: 1.25rem 0 1.5rem; font-size: .875rem; max-width: 100%; }
+  .guide :global(pre) { max-width: 100%; }
   .guide :global(.doc-note) {
+    --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
     margin: 1.5rem 0;
-    padding: 1rem 1.25rem;
+    padding: .9rem 1.15rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--heading);
+    border-radius: 4px;
+  }
+  .guide :global(.doc-note--info) {
+    --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
+    border-left-color: var(--heading);
+  }
+  .guide :global(.doc-note--tip) {
+    --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'/%3E%3Cpath d='M9 18h6'/%3E%3Cpath d='M10 22h4'/%3E%3C/svg%3E");
+    border-left-color: var(--good);
+  }
+  .guide :global(.doc-note--warning) {
+    --note-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
+    border-left-color: var(--accent);
+  }
+  .guide :global(.doc-note-title) {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--heading);
+    font-weight: 600;
+    margin: 0 0 .45rem;
+  }
+  .guide :global(.doc-note-title:not(:has(svg))::before) {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    background-color: currentColor;
+    -webkit-mask: var(--note-icon) center / contain no-repeat;
+    mask: var(--note-icon) center / contain no-repeat;
+  }
+  .guide :global(.doc-note--tip .doc-note-title) { color: var(--good); }
+  .guide :global(.doc-note--warning .doc-note-title) { color: var(--accent); }
+  @media (forced-colors: active) {
+    .guide :global(.doc-note-title:not(:has(svg))::before) {
+      forced-color-adjust: none;
+      background-color: CanvasText;
+    }
+  }
+  .guide :global(.doc-note > :last-child) { margin-bottom: 0; }
+  .guide :global(details.doc-disclosure) {
+    margin: 1.25rem 0;
+    padding: .75rem 1rem;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 4px;
+    font-size: .925rem;
   }
-  .guide :global(.doc-note-title) { color: var(--heading); font-weight: 600; margin-bottom: .5rem; }
-  .guide :global(.doc-note > :last-child) { margin-bottom: 0; }
+  .guide :global(details.doc-disclosure > summary) {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .guide :global(details.doc-disclosure[open] > summary) { margin-bottom: .65rem; }
+  .guide :global(details.doc-disclosure > :last-child) { margin-bottom: 0; }
   .guide :global(.mermaid-container) {
     margin: 1.75rem 0;
     padding: 1.25rem 1rem;
@@ -186,6 +346,7 @@ const editUrl = `https://github.com/nedpals/openajang/edit/master/packages/site/
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow-x: auto;
+    max-width: 100%;
     -webkit-overflow-scrolling: touch;
   }
   .guide :global(.mermaid-container svg) {
@@ -193,16 +354,26 @@ const editUrl = `https://github.com/nedpals/openajang/edit/master/packages/site/
     margin: 0 auto;
     height: auto;
   }
+  @media (max-width: 1119px) {
+    .guide-layout,
+    .guide-layout.has-toc { grid-template-columns: 14.5rem minmax(0, 1fr); gap: 2rem; }
+    .on-page-rail { display: none; }
+    .on-page-inline { display: block; }
+  }
   @media (max-width: 900px) {
-    .guide-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; max-width: 54rem; margin: auto; }
+    .guide-layout,
+    .guide-layout.has-toc { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 54rem; margin: auto; }
     .guide-side { position: static; max-height: none; padding: 0; border-bottom: 1px solid var(--line); }
     .guide-side > summary { display: list-item; padding: .75rem .25rem; cursor: pointer; color: var(--heading); font-weight: 600; }
     .guide-side[open] { padding-bottom: 1rem; }
     .guide-side .side-label { margin-top: .75rem; }
-    .guide-nav a, .on-page a { display: block; padding-top: .65rem; padding-bottom: .65rem; }
+    .guide-nav a, .on-page-inline a { display: block; padding-top: .55rem; padding-bottom: .55rem; }
   }
   @media print {
-    .guide-layout { display: block; }
-    .guide-side { display: none; }
+    .guide-layout,
+    .guide-layout.has-toc { display: block; }
+    .guide-side,
+    .on-page-rail,
+    .on-page-inline { display: none; }
   }
 </style>

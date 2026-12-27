@@ -1,12 +1,20 @@
 ---
 import { getEntry, render } from 'astro:content';
 import GuideLayout from '../../layouts/GuideLayout.astro';
+import { sections } from '../../lib/docs-nav';
 
 const guide = (await getEntry('guides', 'start'))!;
+const sectionLabel = sections.find((s) => s.id === guide.data.section)?.label;
 const { Content, headings } = await render(guide);
 ---
-<GuideLayout id={guide.id} title={guide.data.title} description={guide.data.description} headings={headings}>
-  <h1>Documentation</h1>
+<GuideLayout
+  id={guide.id}
+  title={guide.data.title}
+  heading="Documentation"
+  description={guide.data.description}
+  headings={headings}
+  sectionLabel={sectionLabel}
+>
   <Content />
 </GuideLayout>
 <script is:inline>
