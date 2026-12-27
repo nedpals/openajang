@@ -1,7 +1,7 @@
 # Product marketing context
 
-**Document version:** v1
-**Last updated:** 2026-12-26
+**Document version:** v2
+**Last updated:** 2026-12-27
 
 ## Product overview
 
@@ -17,7 +17,7 @@
 
 ## Target audience and tool split
 
-OpenAjang serves two distinct audiences across different pages on the site.
+OpenAjang serves two primary audiences across different pages on the site, plus converter and bridge maintainers who use Validate & Inspect and publish converted listings.
 
 ### Event Builder (`/builder/`)
 
@@ -38,6 +38,15 @@ OpenAjang serves two distinct audiences across different pages on the site.
   - Inspect how resilient consumer normalization (`validateForConsumer`) handles harmless optional-field slips with warnings.
   - Review format conversions (Schema.org, JSCalendar, iCalendar) and live consumer display policy (`eventActionPolicy`).
 - **Success:** Confirms exact document validity, JSON Pointer diagnostics, normalization behavior, conversion output, and action policy before shipping an integration.
+
+### Converter and bridge maintainers
+
+- **Who:** Developers and directory operators who convert existing event pages or feeds into OpenAjang JSON before an organizer publishes natively.
+- **Setup:** They serve converted, editorially corrected, or merged documents from their own host alongside optional directory Atom feeds and reconcile listings when an organizer later publishes a native document.
+- **Jobs to be done:**
+  - Keep `publisher` naming the serving host, maintain monotonic `updated_at`, and publish truthful caveats when fields are converted or conflicted.
+  - Compare revisions and handle cross-identity handoffs cleanly in Validate & Inspect (`Compare` tab, identity source, and read-only `openajang:provenance-unstable` disclosure).
+- **Success:** Downstream apps attribute converted listings honestly as unverified and avoid overwriting organizer-native records or breaking HTTP caching.
 
 ### Bridging entry points
 
@@ -86,6 +95,7 @@ OpenAjang serves two distinct audiences across different pages on the site.
 | "Will this pull my events from Facebook automatically?" | No. Publishers need to expose compatible JSON data. OpenAjang does not scrape Facebook or convert existing platforms on its own. |
 | "Does a valid file get my event listed in directories?" | No. Validation confirms the JSON meets the implemented checks. Organizer verification, directory inclusion, and live registration availability are separate checks. |
 | "Do I have to give up Google Forms or Eventbrite?" | No. Point `registration.url` at your existing registration or ticketing page and keep running sign-ups there. |
+| "How do apps know an event file is authoritative and not a copycat?" | OpenAjang uses observed HTTP retrieval and HTML discovery rather than a central registry. A file claiming another site's `url` stays `unverified` unless that event page links to it in its HTML `<head>` with a matching `url` or canonical link (`source-linked`), and storing consumers bind to the followed source origin so a copied Event ID from another host cannot overwrite a saved event or swap its `registration.url`. Observed HTTP provenance always takes precedence over self-asserted JSON fields. It cannot prove on its own whether a lookalike domain (such as `realconf-tickets.example`) belongs to the real organizer; UIs mitigate that by displaying the source host and registration domain, and directories apply out-of-band curation. |
 
 ## Anti-personas
 
@@ -155,13 +165,15 @@ The site uses a split register matched to each tool's reader.
 
 **Evidence on hand:**
 - Eight illustrative `.openajang.json` event fixtures in `examples/` plus Atom and RSS directory feed examples.
-- Core specification (`SPEC.md`), JSON Schema (`schema/0.1/event.json`), feed profile (`FEEDS.md`), conversion guide (`CONVERSIONS.md`), and conformance tests.
-- Working release-candidate packages: `@openajang/core`, `@openajang/resolver`, `@openajang/feeds`, and Python `openajang`.
-- Browser-based Event Builder and Validate & Inspect tools that run locally with zero uploads.
+- Core specification (`SPEC.md`), JSON Schema (`schema/0.1/event.json`), feed profile (`FEEDS.md`), conversion guide (`CONVERSIONS.md`), and shared conformance suites (`tests/conformance/`).
+- Working release-candidate packages verified locally: TypeScript `0.1.0-rc.8` (`@openajang/core`, `@openajang/resolver`, `@openajang/feeds`) and Python `openajang` `0.1.0rc5`.
+- Automated test and interop evidence from `TEST-REPORT.md`: 710 root TypeScript tests, 495 Python pytest cases, 6 clean-room Go test suites, and `42/42` multi-origin HTTP interoperability scenarios passing across TypeScript, Python, and clean-room Go with zero cross-adapter discrepancies (IDNA UTS #46 host normalization remains a documented nonblocking 0.1 difference).
+- Live HTTPS checks against `https://openajang.nedpals.xyz` verified schema SHA-256 parity, HTML `rel="alternate"` discovery, and conditional `304` refresh across all three adapters.
+- Browser-based Event Builder and Validate & Inspect tools (including the `Compare` tab, identity source, and read-only `openajang:provenance-unstable` disclosure) that run locally with zero uploads.
 - Origin story from building Naonao.ph in Davao's local tech community.
 
 **Not yet available (do not claim):**
-- Live adoption counts, third-party production directory metrics, or testimonials.
+- Live adoption counts, third-party production directory metrics, external organizer field-testing, third-party consumer implementations outside this repository, or testimonials.
 
 ## Goals
 
@@ -178,9 +190,13 @@ The site uses a split register matched to each tool's reader.
 
 | Date | Learning | Evidence | Applies to | Status |
 | --- | --- | --- | --- | --- |
+| 2026-12-27 | Address copycats and authority without a registry upfront in positioning and overview docs instead of burying the answer in resolver docs. | Docs audit and trust update (`ebafdcd`, `resolve-and-import-a-url.md`) showed readers raise spoofing and authority questions before adopting the format. | Homepage, README, `product-marketing.md`, overview guides | active |
+| 2026-12-27 | Do not give end-user participants a standalone landing CTA while no hosted participant app exists; keep audience cards on organizers, event platforms, and app/directory builders, and explain attendee benefits under How it works. | Cross-surface positioning audit matched the participant anti-persona against `index.astro` and `README.md`. | Homepage, README, site navigation | active |
+| 2026-12-27 | Pair every verification claim with its exact boundary (first-party reference implementations, not yet field-tested with external organizers or third-party production apps). | `TEST-REPORT.md` evidence-limits section and `0.1` working-draft honesty rules. | Positioning, versioning docs, release notes | active |
 
 ## Changelog
 
 *Newest first. One line per revision: what changed and why.*
 
+- v2 (2026-12-27): Added converter/bridge maintainers, added the copycat and lookalike-domain objection, refreshed proof points from `TEST-REPORT.md` (`0.1.0-rc.8` TS, `0.1.0rc5` Python, `42/42` 3-adapter HTTP interop, live HTTPS, Validator Compare tab), and logged three active positioning/docs learnings.
 - v1 (2026-12-26): Initial context documenting OpenAjang positioning, tool-level audience split, anti-personas, and split brand voice.

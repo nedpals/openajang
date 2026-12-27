@@ -50,18 +50,19 @@ Previously published schema contracts stay available at their original public UR
 
 ## Separate SDK versions
 
-The TypeScript packages `@openajang/core` and `@openajang/resolver` are optional. You can publish and consume OpenAjang documents without them.
+The TypeScript packages `@openajang/core`, `@openajang/resolver`, and `@openajang/feeds` are optional. You can publish and consume OpenAjang documents without them.
 
-Both packages share one version number that is independent of the schema version, so an SDK release does not create a new event contract. The packages are currently release candidates for testing and feedback:
+All three packages share one version number that is independent of the schema version, so an SDK release does not create a new event contract. The packages are currently release candidates for testing and feedback:
 
 - Their APIs may change before `0.1.0`.
 - `@openajang/core`'s validation behavior may still change before `0.1.0`.
 - `@openajang/resolver`'s network retrieval has further security testing planned.
+- `@openajang/feeds` builds on `@openajang/core` and `@openajang/resolver` and shares the same release-candidate status.
 
 Install prereleases from npm's `next` tag:
 
 ```sh
-npm install @openajang/core@next @openajang/resolver@next
+npm install @openajang/core@next @openajang/resolver@next @openajang/feeds@next
 ```
 
 ## For publishers
@@ -75,6 +76,17 @@ npm install @openajang/core@next @openajang/resolver@next
 - Maintain an explicit list of supported `openajang` versions. Today that list contains `"0.1"`.
 - Check `openajang` against that list. Reject or report any document naming a version outside that list. Do not assume an unknown version is close enough to `0.1` ([spec §9](/spec/#9-extensions-versions-and-conformance)).
 - Validate against bundled or cached copies of known schemas. Do not fetch `$schema` or arbitrary schemas from untrusted documents ([spec §9](/spec/#9-extensions-versions-and-conformance)).
+
+## Current 0.1 verification status
+
+As recorded in [`TEST-REPORT.md`](https://github.com/nedpals/openajang/blob/master/TEST-REPORT.md) (run date 27 December 2026), local checks cover:
+
+- 710 root TypeScript tests (`pnpm test`, TypeScript packages `0.1.0-rc.8`), 495 Python pytest cases (`openajang` `0.1.0rc5`), and 6 clean-room Go test suites (`go test ./...`).
+- 42/42 multi-origin HTTP interoperability scenarios passing across three independent consumer implementations (TypeScript, Python, and clean-room Go) with zero cross-adapter discrepancies; see [`tests/interop/README.md`](https://github.com/nedpals/openajang/blob/master/tests/interop/README.md).
+- Live HTTPS checks against `https://openajang.nedpals.xyz` confirming schema SHA-256 parity, HTML `rel="alternate"` discovery, and conditional `304` refresh across all three adapters.
+- Shared TypeScript and Python conformance suites, with IDNA UTS #46 host normalization remaining a documented nonblocking `0.1` difference.
+
+All three consumer implementations share no runtime code, though all three are first-party reference codebases authored in this repository rather than by external organizations. OpenAjang `0.1` has not yet been field-tested with external organizers or third-party production apps.
 
 ## Next
 

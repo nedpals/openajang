@@ -21,7 +21,7 @@ If you do not want to write JSON by hand, start in the browser-based [Event buil
    - Choose **Download JSON** if you already have a webpage and only need the `.openajang.json` file.
 5. Upload the downloaded file or website folder to your website or GitHub Pages, then jump to [Verify your live URL](#verify-your-live-url) below.
 
-Everything in the builder runs in your browser, so your draft never leaves your computer. Drafts are not saved automatically; click **Save draft** before closing the tab if you plan to come back later.
+Everything in the builder runs in your browser, so your draft never leaves your computer. Your draft saves automatically in this browser; click **Save draft file** if you want a local backup file to reopen later.
 
 If you maintain events in a GitHub repository and want automated deployments and checks, use the [event-site starter](https://github.com/nedpals/openajang-starter). It builds event pages (with per-event Open Graph tags and OpenAjang discovery links) and an Atom feed from JSON files in `events/`, and ships with a GitHub Pages workflow.
 

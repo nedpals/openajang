@@ -208,8 +208,8 @@ When an organizer does not yet host an OpenAjang document, a conversion service 
 Core 0.1 does not add mandatory or optional core provenance fields. Cooperative directories that want downstream consumers to distinguish `"converted"`, `"editorial"`, and `"merged"` listings, or cite public upstream URLs, `upstream_modified_at`, and `conflicted_fields` (field names only), can experiment with the worked candidate extension profile in `extensions/openajang-provenance-unstable/PROFILE.md`.
 
 - **Privacy:** Keep private editor identities, moderation notes, raw scrape traces, and tokened/internal URLs out of published JSON.
-- **Stability (#25):** Never place volatile `retrieved_at` clocks inside the event JSON; mutating bytes on unchanged re-fetches breaks `ETag` caching and `updated_at` discipline.
-- **Compatibility and trust (#6):** Core validity and truthful caveats in `description`/`status_note` must hold when extensions are stripped. An in-document provenance extension is always a self-assertion by the serving publisher, never proof of source linkage or organizer identity.
+- **Stability:** Never place volatile `retrieved_at` clocks inside the event JSON; mutating bytes on unchanged re-fetches breaks `ETag` caching and `updated_at` discipline.
+- **Compatibility and trust:** Core validity and truthful caveats in `description`/`status_note` must hold when extensions are stripped. An in-document provenance extension is always a self-assertion by the serving publisher, never proof of source linkage or organizer identity.
 
 Reproducible decision-table fixtures for converted, editorially corrected, and merged listings live in `tests/fixtures/trust/`.
 

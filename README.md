@@ -176,14 +176,18 @@ The project earns its place only if it reduces publishing and integration work.
 If it merely adds another copy to maintain, it has missed the point. Publishing
 tools should generate pages and compatibility outputs from the same event record.
 
-## For organizers, participants, and platforms
+## For organizers, platforms, and app developers
 
-| You are…              | OpenAjang lets you…                                                                                        |
-| --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| An organizer          | Publish an event document on hosting you choose and link to your existing registration process.            |
-| A participant         | Import an event into a compatible consumer, or discover events through a directory's feed.                 |
-| A platform developer  | Export event documents and provide discovery links while continuing to offer your own management features. |
-| A directory developer | Fetch and validate events, retain source provenance, refresh them, and distribute links through feeds.     |
+| You are…                        | OpenAjang lets you…                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| An organizer                    | Publish an event document on hosting you choose and link to your existing registration process.            |
+| A platform developer            | Export event documents and provide discovery links while continuing to offer your own management features. |
+| An app or directory developer   | Fetch and validate events, retain source provenance, refresh them, and distribute links through feeds.     |
+
+Participants benefit when compatible apps and directories follow these event
+files directly or through feeds, so updates arrive from the organizer's site
+with no central account. OpenAjang itself does not ship a hosted participant app
+or directory.
 
 Atom is the recommended subscription format in the optional
 [feed profile](FEEDS.md). Ordinary feed readers can display event
@@ -212,15 +216,16 @@ The example listings are snapshots, and `openajang.discovery` is offline only;
 see [PUBLISHING.md](PUBLISHING.md) for provenance, setup details, and
 operational limits.
 
-The optional TypeScript packages [`@openajang/core`](packages/core/README.md)
-and [`@openajang/resolver`](packages/resolver/README.md) and the optional Python
-package [`openajang`](packages/python/README.md) are release candidates for
-testing and feedback. Validation has known limitations, and the resolver needs
-additional security testing. Their APIs may change before `0.1.0`. OpenAjang
-documents can be published and consumed without installing any of these packages.
+The optional TypeScript packages [`@openajang/core`](packages/core/README.md),
+[`@openajang/resolver`](packages/resolver/README.md), and
+[`@openajang/feeds`](packages/feeds/README.md) and the optional Python package
+[`openajang`](packages/python/README.md) are release candidates for testing and
+feedback. Validation has known limitations, and the resolver needs additional
+security testing. Their APIs may change before `0.1.0`. OpenAjang documents can
+be published and consumed without installing any of these packages.
 
 ```sh
-npm install @openajang/core@next @openajang/resolver@next
+npm install @openajang/core@next @openajang/resolver@next @openajang/feeds@next
 uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packages/python"
 ```
 
