@@ -1,0 +1,49 @@
+[
+  {
+    "name": "converted and conflicted event states caveats in core publisher and status_note",
+    "inline": {
+      "publisher": { "name": "Regional Events Directory" },
+      "status_note": "Converted from the public event page by Regional Events Directory. A secondary listing reports a later start time; confirm details on the event page.",
+      "extensions": {
+        "openajang:provenance-unstable": {
+          "method": "merged",
+          "sources": [
+            { "url": "https://luma.com/3nzv58t2", "role": "primary", "format": "html" },
+            { "url": "https://listings.example.net/webdavao-2026", "role": "conflicting", "format": "schema.org" }
+          ],
+          "conflicted_fields": ["starts_at"],
+          "note": "Secondary listing reports a later start time; core keeps the primary page reading."
+        }
+      }
+    },
+    "claims": [
+      { "term": "Regional Events Directory", "field": "publisher.name" },
+      { "term": "secondary listing", "field": "status_note" }
+    ],
+    "fallbackAdequate": true
+  },
+  {
+    "name": "extension alone flags source conflict while core text is silent",
+    "inline": {
+      "publisher": { "name": "Regional Events Directory" },
+      "description": "Community meetup in Davao City.",
+      "extensions": {
+        "openajang:provenance-unstable": {
+          "method": "merged",
+          "sources": [
+            { "url": "https://luma.com/3nzv58t2", "role": "primary", "format": "html" },
+            { "url": "https://listings.example.net/webdavao-2026", "role": "conflicting", "format": "schema.org" }
+          ],
+          "conflicted_fields": ["starts_at"],
+          "note": "Secondary listing reports a later start time."
+        }
+      }
+    },
+    "claims": [
+      { "term": "Regional Events Directory", "field": "publisher.name" },
+      { "term": "secondary listing", "field": "description" }
+    ],
+    "fallbackAdequate": false,
+    "review": "A core-only consumer loses the conflict caveat when the extension is stripped. State the unresolved source disagreement in core description or status_note."
+  }
+]

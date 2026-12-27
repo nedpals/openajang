@@ -141,11 +141,15 @@ shows each element for event-wide age limits. Its schema and fixtures are checke
 the core test suite, together with a check that core validation accepts every
 fixture value in a document.
 
-### Worked candidate
+### Worked candidates
 
-[extensions/openajang-event-languages-unstable](extensions/openajang-event-languages-unstable/PROFILE.md)
-applies the checklist to the existing `openajang:event-languages-unstable` shape. It stays
-`experimental` because the independent implementation item is unmet.
+- [extensions/openajang-event-languages-unstable](extensions/openajang-event-languages-unstable/PROFILE.md)
+  applies the checklist to the existing `openajang:event-languages-unstable` shape. It stays
+  `experimental` because the independent implementation item is unmet.
+- [extensions/openajang-provenance-unstable](extensions/openajang-provenance-unstable/PROFILE.md)
+  applies the checklist to optional, self-asserted derivation provenance for
+  converted, editorially corrected, or merged documents. It stays `experimental`
+  because the independent implementation item is unmet.
 
 ## Writing a profile
 

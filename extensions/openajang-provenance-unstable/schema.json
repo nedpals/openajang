@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/openajang/extensions/openajang-provenance-unstable/schema.json",
+  "title": "openajang:provenance-unstable value (worked candidate)",
+  "description": "Optional, self-asserted derivation provenance for converted, editorially corrected, or merged OpenAjang documents. Procedural URL, timestamp, non-blank text, primary-role uniqueness, and conflicted_fields rules live in PROFILE.md.",
+  "type": "object",
+  "required": ["method"],
+  "properties": {
+    "method": {
+      "type": "string",
+      "enum": ["converted", "editorial", "merged"]
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "url": { "type": "string", "minLength": 1 },
+          "role": {
+            "type": "string",
+            "enum": ["primary", "supplemental", "conflicting"]
+          },
+          "format": { "type": "string", "minLength": 1 },
+          "upstream_modified_at": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": true
+      }
+    },
+    "conflicted_fields": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "converted_by": { "type": "string", "minLength": 1 },
+    "note": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "method": { "const": "converted" } },
+        "required": ["method"]
+      },
+      "then": {
+        "required": ["sources"],
+        "properties": {
+          "sources": { "type": "array", "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "method": { "const": "merged" } },
+        "required": ["method"]
+      },
+      "then": {
+        "required": ["sources"],
+        "properties": {
+          "sources": { "type": "array", "minItems": 2 }
+        }
+      }
+    }
+  ],
+  "additionalProperties": true
+}
