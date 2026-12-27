@@ -51,52 +51,41 @@ Feed discovery is separate provenance. A directory or publisher feed entry can p
 
 ## Reconciling converted and native identities
 
-OpenAjang 0.1 core invariants hold without change in this workflow. There is no schema or core-contract change for cross-ID handoff: linking, migrating, and retiring across two distinct effective Event IDs stays application and directory policy.
+OpenAjang 0.1 needs no new HTTP headers, schema fields, or merge protocol for converted-to-native handoff. Treat a `source-linked` native document as the authoritative origin, and treat an `unverified` converted or bridge copy as a cautious proxy cache standing in until the organizer publishes natively.
 
-The common case starts when a directory or an internal converter bridge converts an existing event page and assigns a generated effective Event ID (such as a `urn:uuid:` value). Later, the organizer publishes a native OpenAjang document for that same page with a different effective Event ID (for example, the canonical event URL). Because the two documents carry different effective Event IDs, a storing consumer cannot treat the native document as a revision of the converted record.
+| Source type | Caching posture | Precedence |
+| --- | --- | --- |
+| Native (`source-linked`) | Cache normally with `ETag`, `Last-Modified`, and `Cache-Control`. | Authoritative for updates, reschedules, and cancellations. Never let an `unverified` third-party copy overwrite or demote it. |
+| Converted or bridge (`unverified`) | Cache cautiously, refresh conservatively before active registration prompts, and keep `unverified` attribution visible. | Temporary stand-in. Check `saved.event.url` periodically, on `404` or `410`, or after a bridge redirect, and promote to a `source-linked` native publisher if one appears. |
 
-### Record an explicit cross-ID link
+### Promoting from a bridge cache to a native publisher
 
-Store the link between both records in internal application metadata, outside the OpenAjang event JSON. Never merge the two documents silently or transfer authority solely because their URLs, titles, or IDs look alike. Keep both Event IDs, both Document URLs and origins, the observed verification basis (such as HTML `source-linked` discovery), and the time the decision was recorded:
+When a storing consumer holds an `unverified` converted event, run ordinary HTML discovery on `saved.event.url` (following safe HTTP redirects on the organizer's page) periodically and whenever the bridge returns `404`, `410 Gone`, or a redirect:
 
-```jsonc
-{
-  "priorEventId": "urn:uuid:2f7d6c4e-8b3a-4c1f-9a2e-6d5b8c7a1042",
-  "priorDocumentUrl": "https://directory.example.net/events/autumn-meetup-2026.openajang.json",
-  "priorOrigin": "https://directory.example.net",
-  "successorEventId": "https://organizer.example.org/events/autumn-meetup-2026",
-  "successorDocumentUrl": "https://organizer.example.org/events/autumn-meetup-2026.openajang.json",
-  "successorOrigin": "https://organizer.example.org",
-  "verificationBasis": "html-source-linked",
-  "decidedAt": "2026-10-18T11:30:00Z"
-}
-```
+- If `saved.event.url` resolves to a `source-linked` native document with the **same effective Event ID**, promote automatically from the `unverified` bridge copy to the organizer's native Document URL (including across a `301` or `308` redirect confirmed by HTML discovery).
+- If `saved.event.url` resolves to a `source-linked` native document with a **different effective Event ID**, never overwrite `event` inside the old ID's key slot, because every later refresh would trigger an identity conflict again. Re-key under the new effective Event ID and separately archive or remove the old record. When event dates and registration or ticket URLs match, a personal app can switch cleanly with a quiet notice; when registration or ticket URLs or edition dates changed (for example, a reused conference homepage now showing next year's edition), prompt the user to review before switching.
+- If `saved.event.url` still has no OpenAjang document after a `410 Gone`, apply your normal removal policy (`removed`, never `cancelled`).
+- Never run cross-ID auto-replacement on an already `source-linked` native event; a new edition at a reused homepage stays a separate event.
 
-### Choose one lifecycle path for the older converted ID
+### Keeping converters and feeds simple
 
-Once the native document is known, pick one of three paths for the older converted ID so downstream consumers following it are never left with a frozen `scheduled` ghost.
+Converters and directory bridges avoid most cross-ID complexity with three defaults:
 
-1. Keep serving a directory-owned survivor revision under the old converted ID. The directory remains the `publisher` and continues to own `updated_at`, advancing it monotonically on material changes. Never copy an earlier upstream `updated_at` back onto the survivor, because rolling `updated_at` backward breaks consumer freshness checks. Propagate critical lifecycle changes such as cancellation or rescheduling so apps still bound to the old ID learn about them. An optional `openajang:provenance-unstable` block with `method: "merged"` can cite both public upstream URLs, while core `description` or `status_note` carries plain-text caveats that stay truthful if extensions are stripped.
-2. Retire the old converted ID explicitly with `410 Gone` and link or publish the native listing separately. Drop the old converted entry from the directory feed and return `410 Gone` at the old converted Document URL. Downstream consumers bound to the old ID record `removed` with `cancelled: false`, keeping removal separate from event cancellation and avoiding a silent ID swap.
-3. Run a bounded overlap window. Keep both entries visibly distinct during a documented transition period with plain-text guidance in `status_note` pointing readers toward the organizer's native listing. Refresh the older record throughout the overlap window so it never detaches into an unrefreshed `scheduled` copy while the native event cancels or moves.
+1. Omit `id` when converting a public event page that has a canonical URL, so a later native document at that URL shares the same effective Event ID.
+2. Once a native document exists, link directly to the organizer's Document URL (or return a `301`/`308` redirect when IDs match). If the native document has a different ID, drop the old converted entry from the feed and return `410 Gone` on the old converted Document URL so no unrefreshed `scheduled` ghost lingers after a native cancellation.
+3. Pass through native documents untouched to preserve the organizer's `source-linked` authority and `updated_at`. If you re-host a copy on your own origin and rewrite `updated_at`, set `publisher` to your service instead of leaving the organizer's `publisher` on a re-timestamped mirror.
 
-### Mirroring versus linking native documents
+In Atom feeds, reusing an existing `<entry>` with a JSON link whose document carries a different effective Event ID produces an `id_mismatch` profile error. A different-ID native listing requires a new `<entry>` carrying the native ID. Replacing a converted Document URL in place (or redirecting it to a different-ID document without HTML confirmation) causes storing consumers to hit an identity conflict and keep the older representation.
 
-If a directory or converter bridge re-hosts a copy of a native document on its own origin and sets or rewrites `updated_at`, it is publishing a directory representation. Set `publisher` to the directory or bridge name instead of leaving the organizer's `publisher` on a re-timestamped mirror. To preserve the organizer's `source-linked` authority and native `updated_at`, point feed entries directly at the organizer's Document URL.
+### Optional edge case: keeping a legacy directory ID
 
-### What breaks when IDs are swapped in place
+Only if a directory has an explicit reason to keep serving an older converted ID (such as a generated `urn:uuid:`) after a native document appears:
 
-Replacing a converted Document URL with a different-ID native document, or returning a `301` redirect to it, makes storing consumers hit an identity conflict and keep the older representation. In Atom feeds, reusing an existing `<entry>` with a JSON link whose document carries a different effective Event ID produces an `id_mismatch` profile error. Publishing a different-ID native listing requires a new `<entry>` carrying the native ID.
+- Keep the directory in `publisher`, advance `updated_at` monotonically on material changes (never copy an earlier upstream `updated_at` backward), and propagate cancellations or reschedules so followers on the old ID are not stuck on a stale `scheduled` copy.
+- Keep any link between the old and new Event IDs in internal application metadata outside the core JSON, recording both Event IDs, both Document URLs and origins, the verification basis (such as HTML `source-linked` discovery), and the decision timestamp.
+- An optional `openajang:provenance-unstable` block with `method: "merged"` can cite both public upstream URLs, while core `description` or `status_note` carries plain-text caveats that stay truthful if extensions are stripped.
 
-### Explicit ID switches in storing consumers
-
-Personal apps and other internal storing consumers do not need a full merge interface. When a user explicitly switches from a saved converted ID to a different native ID, store and follow the new effective Event ID under its own primary key, then archive, hide, or remove the old record separately. Never overwrite `event` inside the old ID's key slot, because every subsequent refresh would trigger an identity conflict again.
-
-### Limits of `same_as` and derived exports
-
-`same_as` accepts only HTTP(S) URLs, so `urn:uuid:` identifiers cannot appear there. Even when both IDs are HTTP(S) URLs, `same_as` stays a duplicate-listing hint and provides no proof of identity or authority.
-
-Schema.org `@id`, JSCalendar `uid`, and iCalendar `UID` all derive from the effective Event ID, so converted and native documents export as two separate records in downstream tools. Because calendar exports omit `publisher`, `same_as`, and `extensions` with diagnostics, put any caveats that matter for directory-reconciled records in plain descriptive text (`description` or `status_note`).
+`same_as` accepts only HTTP(S) URLs, so `urn:uuid:` identifiers cannot appear there, and it stays a duplicate-listing hint that does not prove identity or authority. Schema.org `@id`, JSCalendar `uid`, and iCalendar `UID` derive from the effective Event ID, so distinct IDs export as separate records, and calendar exports omit `publisher`, `same_as`, and `extensions` with diagnostics.
 
 ## Refresh outcomes
 
