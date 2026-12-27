@@ -152,7 +152,7 @@ Follow these rules so every resolver agrees:
 - Point each event page to exactly one document. Linking two different JSON files from the same page triggers an ambiguity error.
 - Make sure the document `url` matches the page's final URL (or its canonical link), otherwise apps warn about a mismatch.
 
-Only add this link to pages you control.
+Only add this link to pages you control. For how this tag protects against unlinked copycats and where its guarantees stop, see [Trust, provenance, and copycats](/docs/trust-and-provenance/).
 
 ## Verify your live URL
 
@@ -176,7 +176,7 @@ If you added a discovery link on an existing page, confirm it appears in the raw
 curl -s https://example.org/events/build-night-november | grep -i openajang
 ```
 
-<aside class="doc-note" aria-label="Validation and hosting">
+<aside class="doc-note doc-note--info" aria-label="Validation and hosting">
 <p class="doc-note-title">Validation and hosting</p>
 
 The [validator](/validator/) checks your JSON fields, values, and dates. It does not check your live HTTP headers or HTML discovery link. Run `curl` for hosting and paste `curl -s <your JSON URL>` into the validator to test the exact bytes online.

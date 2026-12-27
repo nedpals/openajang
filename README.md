@@ -239,7 +239,8 @@ uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packag
 - [Example events](examples/)
 - [Optional Atom feed profile](FEEDS.md)
 - [Conversion guide](CONVERSIONS.md)
-- [Source trust, provenance and verification](https://openajang.nedpals.xyz/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)
+- [Trust, provenance, and copycats](https://openajang.nedpals.xyz/docs/trust-and-provenance/)
+- [Bridges, converters, and native handoff](https://openajang.nedpals.xyz/docs/bridges-and-reconciliation/)
 - [Saved-event refresh and change notification](https://openajang.nedpals.xyz/docs/store-and-refresh-events/)
 - [Test report](TEST-REPORT.md)
 

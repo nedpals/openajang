@@ -109,7 +109,12 @@ Keep a cancelled event online as `200 OK` so everyone who saved it sees that it 
 }
 ```
 
+<aside class="doc-note doc-note--warning" aria-label="410 Gone is not cancellation">
+<p class="doc-note-title">410 Gone is not cancellation</p>
+
 Returning `410 Gone` tells apps you intentionally deleted the document; apps apply their own removal policy and never treat `410` as proof the event was cancelled. Returning `404` only says the link is currently unavailable.
+
+</aside>
 
 ## Tickets sold out
 
