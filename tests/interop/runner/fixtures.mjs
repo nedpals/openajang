@@ -10,6 +10,7 @@
 
 export const SCHEMA_URL = 'https://openajang.nedpals.xyz/schema/0.1/event.json';
 export const FIXED_NOW = '2026-12-26T12:00:00Z';
+export const CONVERTED_AUTUMN_ID = 'urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 /**
  * Builds the canonical primary scheduled event (v1: Hall A, open registration).
@@ -788,6 +789,156 @@ ${entryXml}
 }
 
 /**
+ * Converted directory event (initial UUID-identified record pointing to organizer URL).
+ */
+export function buildConvertedAutumnInitial({ originA, originB }) {
+  return {
+    $schema: SCHEMA_URL,
+    openajang: '0.1',
+    type: 'event',
+    id: CONVERTED_AUTUMN_ID,
+    url: `${originA}/events/autumn-meetup`,
+    title: 'Autumn Civic Meetup 2027',
+    summary: 'Evening gathering for local organizers and open-standards maintainers.',
+    language: 'en',
+    status: 'scheduled',
+    starts_at: '2027-10-18T18:00:00+08:00',
+    ends_at: '2027-10-18T21:00:00+08:00',
+    time_zone: 'Asia/Kuala_Lumpur',
+    location: {
+      type: 'physical',
+      physical: {
+        status: 'confirmed',
+        name: 'Community Hub',
+        address: {
+          street: '42 Station Road',
+          locality: 'Kuala Lumpur',
+          country: 'MY'
+        }
+      }
+    },
+    organizer: {
+      name: 'Civic Meetup Hosts',
+      url: `${originA}/organizer`
+    },
+    publisher: {
+      name: 'Regional Events Directory',
+      url: originB
+    },
+    registration: {
+      required: true,
+      status: 'open',
+      url: `${originA}/register/autumn-meetup`
+    },
+    updated_at: '2026-12-20T12:00:00Z'
+  };
+}
+
+/**
+ * Directory-owned survivor revision under the same UUID with advancing updated_at.
+ */
+export function buildConvertedAutumnSurvivor({ originA, originB }) {
+  const initial = buildConvertedAutumnInitial({ originA, originB });
+  return {
+    ...initial,
+    location: {
+      ...initial.location,
+      physical: {
+        ...initial.location.physical,
+        name: 'Community Hub Hall B'
+      }
+    },
+    updated_at: '2026-12-22T10:00:00Z'
+  };
+}
+
+/**
+ * Directory survivor revision that updates venue while copying an earlier native updated_at.
+ */
+export function buildConvertedAutumnSurvivorRollback({ originA, originB }) {
+  const initial = buildConvertedAutumnInitial({ originA, originB });
+  return {
+    ...initial,
+    location: {
+      ...initial.location,
+      physical: {
+        ...initial.location.physical,
+        name: 'Community Hub Hall C'
+      }
+    },
+    updated_at: '2026-12-18T09:00:00Z'
+  };
+}
+
+/**
+ * Directory survivor revision marking the converted UUID event cancelled.
+ */
+export function buildConvertedAutumnSurvivorCancelled({ originA, originB }) {
+  const initial = buildConvertedAutumnInitial({ originA, originB });
+  return {
+    ...initial,
+    status: 'cancelled',
+    status_note: 'Cancelled by the organizer; mirrored from the organizer listing.',
+    updated_at: '2026-12-23T12:00:00Z'
+  };
+}
+
+/**
+ * Organizer-published native event with URL-based effective Event ID.
+ */
+export function buildNativeAutumnEvent({ originA }) {
+  return {
+    $schema: SCHEMA_URL,
+    openajang: '0.1',
+    type: 'event',
+    id: `${originA}/events/autumn-meetup`,
+    url: `${originA}/events/autumn-meetup`,
+    title: 'Autumn Civic Meetup 2027',
+    summary: 'Evening gathering for local organizers and open-standards maintainers.',
+    language: 'en',
+    status: 'scheduled',
+    starts_at: '2027-10-18T18:00:00+08:00',
+    ends_at: '2027-10-18T21:00:00+08:00',
+    time_zone: 'Asia/Kuala_Lumpur',
+    location: {
+      type: 'physical',
+      physical: {
+        status: 'confirmed',
+        name: 'Community Hub Hall B',
+        address: {
+          street: '42 Station Road',
+          locality: 'Kuala Lumpur',
+          country: 'MY'
+        }
+      }
+    },
+    organizer: {
+      name: 'Civic Meetup Hosts',
+      url: `${originA}/organizer`
+    },
+    registration: {
+      required: true,
+      status: 'open',
+      url: `${originA}/register/autumn-meetup`
+    },
+    updated_at: '2026-12-18T09:00:00Z'
+  };
+}
+
+/**
+ * Organizer-published cancellation for the native URL-based event.
+ */
+export function buildNativeAutumnCancelled({ originA }) {
+  const native = buildNativeAutumnEvent({ originA });
+  return {
+    ...native,
+    status: 'cancelled',
+    status_note: 'Cancelled by the organizer; no replacement date is planned.',
+    updated_at: '2026-12-24T09:00:00Z'
+  };
+}
+
+/**
  * Returns all valid event fixtures keyed by name for schema/conformance verification.
  */
 export function buildAllValidFixtures(origins) {
@@ -811,6 +962,12 @@ export function buildAllValidFixtures(origins) {
     removable: buildRemovableEvent(origins),
     feedF1V1: buildFeedEventF1V1(origins),
     feedF1V2: buildFeedEventF1V2(origins),
-    feedF2: buildFeedEventF2(origins)
+    feedF2: buildFeedEventF2(origins),
+    convertedAutumnInitial: buildConvertedAutumnInitial(origins),
+    convertedAutumnSurvivor: buildConvertedAutumnSurvivor(origins),
+    convertedAutumnSurvivorRollback: buildConvertedAutumnSurvivorRollback(origins),
+    convertedAutumnSurvivorCancelled: buildConvertedAutumnSurvivorCancelled(origins),
+    nativeAutumnEvent: buildNativeAutumnEvent(origins),
+    nativeAutumnCancelled: buildNativeAutumnCancelled(origins)
   };
 }

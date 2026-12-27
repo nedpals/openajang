@@ -7,7 +7,7 @@ This directory contains the reproducible end-to-end interoperability harness for
 One **Scenario Runner** (`tests/interop/runner/`) drives all **Consumer Adapters** (`tests/interop/consumers/*`) across a single small CLI + state-file seam defined in [ADAPTER-PROTOCOL.md](ADAPTER-PROTOCOL.md):
 
 - **Seam:** `<adapter> --state <file> [--allow-private-ips] [--timeout-ms <ms>] [--max-bytes <bytes>] [--max-redirects <n>] [--now <iso8601>] <import|refresh|ingest-feed|inspect> ...` → one canonical JSON object on `stdout`.
-- **Leverage:** Any external third-party OpenAjang consumer can plug into the exact same 38-scenario HTTP matrix using `--adapter name="command..."` without editing the runner.
+- **Leverage:** Any external third-party OpenAjang consumer can plug into the exact same 42-scenario HTTP matrix using `--adapter name="command..."` without editing the runner.
 
 ## Consumer Implementations & Independence Accounting
 
@@ -22,7 +22,7 @@ One **Scenario Runner** (`tests/interop/runner/`) drives all **Consumer Adapters
 ## Reproducible Commands
 
 ```sh
-# 1. Run the full 38-scenario multi-origin HTTP matrix across TS, Python, and clean-room Go
+# 1. Run the full 42-scenario multi-origin HTTP matrix across TS, Python, and clean-room Go
 pnpm run test:interop
 
 # Optional: write a structured JSON report or run a single group / custom third-party adapter
@@ -46,7 +46,7 @@ node scripts/interop-live-check.mjs --strict-fixture          # after /interop/d
 node scripts/interop-live-check.mjs --event-url https://your-host.example/events/demo/
 ```
 
-## Scenario Matrix Coverage (38 Scenarios)
+## Scenario Matrix Coverage (42 Scenarios)
 
 1. **Discovery & first import (`1.1`–`1.3`):** Direct JSON import (`unverified-direct`), HTML `<link rel="alternate" type="application/vnd.openajang+json">` discovery (`source-linked`), useful user-facing announcement + `Register` action, and persisted state inspection.
 2. **Conditional refresh & revisions (`2.1`–`2.4`):** `If-None-Match`/`If-Modified-Since` → `304 Not Modified` (no false change), unchanged rebuild with reordered keys (`unchanged-rebuild`, `notify: false`), same-ID venue change with `updated_at` progression (`updated`, `notify: true`), and content change with non-advancing `updated_at` (`non-advancing-updated-at` publisher warning).
@@ -54,6 +54,7 @@ node scripts/interop-live-check.mjs --event-url https://your-host.example/events
 4. **Failures, removal, & optional Atom feeds (`4.1`–`4.7`):** Invalid `200` (schema error and duplicate JSON keys retain last valid event + validators, `stale: true`), `503` (retain + `stale: true`), slow-stream timeout (retain + `stale: true`), `404` → automatic HTML rediscovery to moved same-ID document, `410 Gone` (marked `removed: true`, **not** `cancelled`), and optional Atom 1.0 feed ingestion with subsequent entry disappearance (saved event retained, not cancelled, and still refreshes directly to `v2`).
 5. **Discovery & provenance edge cases (`5.1`–`5.8`):** Duplicate distinct HTML alternate links (`ambiguous-links`), mismatched `event.url` (`relationship-mismatch` + warning), implicit `<head>` + inert `<template>` HTML5 semantics, cross-origin explicitly linked JSON (Origin A HTML → Origin B JSON, both origins preserved), HTTP redirect chain stripping conditional headers after hop 0, HTML page redirect move + `404` rediscovery, changed effective Event ID (`conflict-identity`, old event retained), and competing unverified Origin C serving the same Event ID with an altered `registration.url` (`conflict-unverified-source`, prior event & registration URL preserved).
 6. **Adversarial security (`6.1`–`6.10`):** Direct loopback (`127.0.0.1`) and link-local metadata (`169.254.169.254`) SSRF blocking, credential-bearing URLs (`user:pass@` and empty `@`) and credential-bearing HTML alternate links, redirect-to-private-IP blocking (paired with hop-2 DNS-pinned redirect/rebinding tests in `packages/resolver/tests/dns-rebinding.test.ts`), gzip decompression bomb (`size-limit`), oversized wire body (`size-limit`), slow-stream timeout (`timeout`), and zero `Cookie` header echo after `Set-Cookie`.
+7. **Reconciliation across event identities (`7.1` to `7.4`):** A directory-hosted converted document under a `urn:uuid:` ID updates in place on a same-ID survivor revision while staying `unverified-direct` (`7.1`). A survivor revision that copies an earlier organizer `updated_at` updates the event and emits `non-advancing-updated-at` (`7.2`). A `301` redirect and an in-place `200` swap from the converted URL to a native document with a different Event ID both record `conflict-identity` and leave the saved UUID intact while a separate HTML-discovered import of the native ID coexists as `source-linked` (`7.3`). Retiring the converted URL with `410 Gone` stays distinct from a native `status: "cancelled"` update across both isolated IDs (`7.4`).
 
 ## Real Discrepancies & Findings Uncovered
 

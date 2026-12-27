@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { FIXED_NOW } from './fixtures.mjs';
+import { CONVERTED_AUTUMN_ID, FIXED_NOW } from './fixtures.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -13,7 +13,8 @@ export const GROUP_NAMES = [
   'lifecycle',
   'failure-removal',
   'edge-cases',
-  'security'
+  'security',
+  'reconciliation'
 ];
 
 /**
@@ -977,13 +978,244 @@ async function runSecurityGroup(adapter, server, workDir, results) {
   });
 }
 
+/**
+ * Group 7: Cross-identity reconciliation and republication (Issue #26).
+ */
+async function runReconciliationGroup(adapter, server, workDir, results) {
+  const group = 'reconciliation';
+  const { originA, originB } = server.origins;
+  const nativeUrl = `${originA}/events/autumn-meetup`;
+  const convertedUrl = `${originB}/events/converted-autumn.openajang.json`;
+
+  await runScenario(results, group, '7.1-converted-to-survivor-revision', 'Directory survivor revision updates same UUID without warnings or false verification', async () => {
+    server.reset();
+    const statePath = makeStatePath(workDir, 'g7-survivor');
+
+    const imported = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'import',
+      args: [convertedUrl]
+    });
+    assert.equal(imported.ok, true, `initial import failed: ${JSON.stringify(imported)}`);
+    assert.equal(imported.eventId, CONVERTED_AUTUMN_ID);
+    assert.equal(imported.sourceRelationship, 'unverified-direct');
+    assert.equal(imported.venueName, 'Community Hub');
+
+    server.setConvertedMode('survivor');
+    const res = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'refresh',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.outcome, 'updated');
+    assert.equal(res.replaced, true);
+    assert.equal(res.materialChange, true);
+    assert.equal(res.venueName, 'Community Hub Hall B');
+    assert.deepEqual(res.publisherWarnings, []);
+
+    const inspected = await invokeAdapter(adapter, {
+      statePath,
+      subcommand: 'inspect',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(inspected.found, true);
+    assert.equal(inspected.venueName, 'Community Hub Hall B');
+    assert.equal(inspected.sourceRelationship, 'unverified-direct');
+    return { outcome: extractOutcome(res), parity: extractParity(res), summary: `venue=${res.venueName}, relationship=${inspected.sourceRelationship}` };
+  });
+
+  await runScenario(results, group, '7.2-survivor-timestamp-rollback', 'Survivor revision copying earlier native updated_at emits non-advancing-updated-at', async () => {
+    server.reset();
+    const statePath = makeStatePath(workDir, 'g7-rollback');
+
+    const imported = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'import',
+      args: [convertedUrl]
+    });
+    assert.equal(imported.ok, true);
+    assert.equal(imported.eventId, CONVERTED_AUTUMN_ID);
+
+    server.setConvertedMode('survivor-rollback');
+    const res = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'refresh',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.outcome, 'updated');
+    assert.equal(res.replaced, true);
+    assert.equal(res.venueName, 'Community Hub Hall C');
+    assert.ok(
+      Array.isArray(res.publisherWarnings) && res.publisherWarnings.includes('non-advancing-updated-at'),
+      `expected non-advancing-updated-at warning, got ${JSON.stringify(res.publisherWarnings)}`
+    );
+    return { outcome: extractOutcome(res), parity: extractParity(res), summary: `warnings=${res.publisherWarnings.join(',')}` };
+  });
+
+  await runScenario(results, group, '7.3-converted-redirect-and-swap-to-native-id', '301 redirect to different native ID records identity conflict and allows separate coexistence', async () => {
+    server.reset();
+    const statePath = makeStatePath(workDir, 'g7-redirect-swap');
+
+    const imported = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'import',
+      args: [convertedUrl]
+    });
+    assert.equal(imported.ok, true);
+    assert.equal(imported.eventId, CONVERTED_AUTUMN_ID);
+
+    server.setNativeAutumnMode('native');
+    server.setConvertedMode('redirect-to-native');
+
+    const redirRes = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'refresh',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(redirRes.ok, true);
+    assert.equal(redirRes.outcome, 'conflict-identity');
+    assert.equal(redirRes.replaced, false);
+
+    // An in-place 200 swap to the different native ID must also fail as conflict-identity.
+    server.setConvertedMode('swap-native-id');
+    const swapRes = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'refresh',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(swapRes.ok, true);
+    assert.equal(swapRes.outcome, 'conflict-identity');
+    assert.equal(swapRes.replaced, false);
+
+    const uuidAfterConflict = await invokeAdapter(adapter, {
+      statePath,
+      subcommand: 'inspect',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(uuidAfterConflict.found, true);
+    assert.equal(uuidAfterConflict.venueName, 'Community Hub');
+    assert.ok(
+      Array.isArray(uuidAfterConflict.conflicts) && uuidAfterConflict.conflicts.some((c) => c.kind === 'identity'),
+      `expected identity conflict recorded on UUID, got ${JSON.stringify(uuidAfterConflict.conflicts)}`
+    );
+
+    const nativeImport = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'import',
+      args: [nativeUrl]
+    });
+    assert.equal(nativeImport.ok, true);
+    assert.equal(nativeImport.outcome, 'imported');
+    assert.equal(nativeImport.eventId, nativeUrl);
+    assert.equal(nativeImport.viaDiscovery, true);
+    assert.equal(nativeImport.sourceRelationship, 'source-linked');
+
+    const uuidStillIntact = await invokeAdapter(adapter, {
+      statePath,
+      subcommand: 'inspect',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(uuidStillIntact.found, true);
+    assert.equal(uuidStillIntact.venueName, 'Community Hub');
+    assert.equal(uuidStillIntact.sourceRelationship, 'unverified-direct');
+    assert.ok(
+      Array.isArray(uuidStillIntact.conflicts) && uuidStillIntact.conflicts.some((c) => c.kind === 'identity')
+    );
+    return { outcome: extractOutcome(redirRes), parity: extractParity(redirRes), summary: 'conflict-identity recorded, native source-linked coexists' };
+  });
+
+  await runScenario(results, group, '7.4-converted-410-retirement-with-native-coexistence', 'Converted 410 retirement remains distinct from native cancellation across isolated IDs', async () => {
+    server.reset();
+    const statePath = makeStatePath(workDir, 'g7-gone-coexist');
+
+    const convertedImport = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'import',
+      args: [convertedUrl]
+    });
+    assert.equal(convertedImport.ok, true);
+    assert.equal(convertedImport.eventId, CONVERTED_AUTUMN_ID);
+
+    server.setNativeAutumnMode('native');
+    const nativeImport = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'import',
+      args: [nativeUrl]
+    });
+    assert.equal(nativeImport.ok, true);
+    assert.equal(nativeImport.eventId, nativeUrl);
+
+    server.setConvertedMode('gone');
+    server.setNativeAutumnMode('cancelled');
+
+    const goneRes = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'refresh',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(goneRes.ok, true);
+    assert.equal(goneRes.outcome, 'gone');
+    assert.equal(goneRes.httpStatus, 410);
+    assert.equal(goneRes.removed, true);
+    assert.equal(goneRes.cancelled, false);
+    assert.equal(goneRes.registrationSuppressed, true);
+
+    const nativeRes = await invokeAdapter(adapter, {
+      statePath,
+      allowPrivateIps: true,
+      subcommand: 'refresh',
+      args: [nativeUrl]
+    });
+    assert.equal(nativeRes.ok, true);
+    assert.equal(nativeRes.outcome, 'updated');
+    assert.equal(nativeRes.status, 'cancelled');
+    assert.equal(nativeRes.registrationSuppressed, true);
+    assert.equal(nativeRes.actionLabel, null);
+
+    const uuidInspected = await invokeAdapter(adapter, {
+      statePath,
+      subcommand: 'inspect',
+      args: [CONVERTED_AUTUMN_ID]
+    });
+    assert.equal(uuidInspected.removed, true);
+    assert.equal(uuidInspected.cancelled, false);
+    assert.equal(uuidInspected.registrationSuppressed, true);
+
+    const nativeInspected = await invokeAdapter(adapter, {
+      statePath,
+      subcommand: 'inspect',
+      args: [nativeUrl]
+    });
+    assert.equal(nativeInspected.found, true);
+    assert.equal(nativeInspected.status, 'cancelled');
+    assert.equal(nativeInspected.removed, false);
+    assert.equal(nativeInspected.registrationSuppressed, true);
+    assert.equal(nativeInspected.actionLabel, null);
+    return { outcome: extractOutcome(goneRes), parity: extractParity(goneRes), summary: 'uuid=gone(410), native=cancelled' };
+  });
+}
+
 const GROUP_RUNNERS = {
   discovery: runDiscoveryGroup,
   refresh: runRefreshGroup,
   lifecycle: runLifecycleGroup,
   'failure-removal': runFailureRemovalGroup,
   'edge-cases': runEdgeCasesGroup,
-  security: runSecurityGroup
+  security: runSecurityGroup,
+  reconciliation: runReconciliationGroup
 };
 
 /**
