@@ -2,7 +2,6 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import ResourceLinks from '../components/ResourceLinks.astro';
 interface Props {
   title: string;
   description?: string;
@@ -21,8 +20,12 @@ const nav = [
   { href: 'https://github.com/nedpals/openajang', label: 'GitHub' }
 ];
 const pathname = Astro.url.pathname;
-const isNavCurrent = (href: string) =>
-  !href.startsWith('http') && href !== '/' && (pathname === href || pathname.startsWith(href));
+const specRoutes = new Set(['/spec/', '/feeds/', '/conversions/', '/extension-profiles/']);
+const isNavCurrent = (href: string) => {
+  if (href.startsWith('http') || href === '/') return false;
+  if (href === '/spec/') return specRoutes.has(pathname);
+  return pathname === href || pathname.startsWith(href);
+};
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://openajang.nedpals.xyz');
 const ogImageURL = new URL('/openajang-og.png', Astro.site ?? 'https://openajang.nedpals.xyz');
 const resolveCommitSha = (): string | undefined => {
@@ -86,13 +89,6 @@ const shortCommitSha = commitSha?.slice(0, 7);
     </aside>
     <main id="main-content" tabindex="-1" class:list={{ home: title === 'OpenAjang', 'with-sidebar': sidebar, wide }}><slot /></main>
     <footer>
-      <nav class="footer-resources" aria-label="Project resources">
-        <ResourceLinks items={[
-          { title: 'Documentation', icon: 'file', href: '/docs/', description: 'Guides for publishing, exporting, and reading OpenAjang events.' },
-          { title: 'Specification', icon: 'book', href: '/spec/', description: 'Normative event format, discovery, and lifecycle rules.' },
-          { title: 'Issues and feedback', icon: 'message', href: 'https://github.com/nedpals/openajang/issues', description: 'Report a problem or share your experience with the draft.' },
-        ]} />
-      </nav>
       <nav class="footer-directory" aria-label="Site directory">
         <div class="footer-directory-inner">
           <div class="footer-col">
@@ -201,7 +197,7 @@ const shortCommitSha = commitSha?.slice(0, 7);
     color: var(--fg);
     font: 400 16px/1.7 'Merriweather Sans', sans-serif;
   }
-  main, .footer-inner, .footer-resources, .footer-directory-inner, .navbar-inner, .test-banner-inner {
+  main, .footer-inner, .footer-directory-inner, .navbar-inner, .test-banner-inner {
     max-width: 48rem;
     margin: 0 auto;
     padding: 1rem 1.25rem;
@@ -209,10 +205,10 @@ const shortCommitSha = commitSha?.slice(0, 7);
   main { width: 100%; flex: 1; }
   main.home { max-width: none; padding: 0; }
   main.with-sidebar, main.wide { max-width: 56.5rem; }
-  .footer-inner, .footer-resources, .footer-directory-inner, .navbar-inner, .test-banner-inner { max-width: 56.5rem; }
-  body[data-docs='true'] :is(main.with-sidebar, .navbar-inner, .test-banner-inner, .footer-inner, .footer-resources, .footer-directory-inner) { max-width: 74rem; }
-  body[data-workbench='builder'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-resources, .footer-directory-inner) { max-width: 72rem; }
-  body[data-workbench='validator'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-resources, .footer-directory-inner) { max-width: 75rem; }
+  .footer-inner, .footer-directory-inner, .navbar-inner, .test-banner-inner { max-width: 56.5rem; }
+  body[data-docs='true'] :is(main.with-sidebar, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 74rem; }
+  body[data-workbench='builder'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 72rem; }
+  body[data-workbench='validator'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 75rem; }
   header { background: #2b2a47; }
   .navbar-inner {
     display: flex;
@@ -265,14 +261,12 @@ const shortCommitSha = commitSha?.slice(0, 7);
     font-size: .8rem;
     margin-top: 2rem;
   }
-  .footer-resources { padding-top: 1.75rem; padding-bottom: 1.5rem; }
-  .footer-directory { border-top: 1px solid var(--line); }
   .footer-directory-inner {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.25rem 1.5rem;
-    padding-top: 1.25rem;
-    padding-bottom: 1.25rem;
+    padding-top: 1.75rem;
+    padding-bottom: 1.5rem;
   }
   .footer-col-label {
     margin: 0 0 .45rem;

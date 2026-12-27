@@ -37,10 +37,10 @@ Suppose an organizer has an HTML page at `https://organizer.example.org/events/a
 
 | Hop | What changes | What survives in core `0.1` + HTTP | Private or optional disclosure |
 | --- | --- | --- | --- |
-| 1. Conversion | Page `organizer.example.org/...` to JSON | `id`/`url`, `organizer`, serving `publisher`, converter `updated_at`. | Raw HTML, selectors, confidence, crawl clocks, separate extraction URL. |
-| 2. Editorial edit or merge | Directory fixes a room or flags a time conflict | Revised fields, plain-text caveats in `description`/`status_note`, directory `publisher`, advancing `updated_at`. | Editor names/emails, queues, raw competing values, field edit history. |
-| 3. Publication | Direct JSON + optional Atom feed | Valid `0.1` JSON, `ETag`/`Last-Modified`, separate Atom `entry.updated` and feed `author`. | Verification notes and relationship audit trail outside JSON. |
-| 4. Downstream fetch | App reads `directory.example.net/...json` | Observed `documentUrl`, `declaredEventUrl`, and `sourceRelationship: "unverified"`; served `publisher` and `updated_at`. | Cannot tell conversion from edit or merge without an extension; attribution stays accurate. |
+| 1. Convert | Organizer HTML page to JSON | `id`/`url`, `organizer`, serving `publisher`, converter `updated_at`. | Raw HTML, selectors, confidence, crawl clocks, separate extraction URL. |
+| 2. Edit or merge | Directory fixes a room or flags a time conflict | Revised fields, plain-text caveats in `description`/`status_note`, directory `publisher`, advancing `updated_at`. | Editor names/emails, queues, raw competing values, field edit history. |
+| 3. Publish | Direct JSON + optional Atom feed | Valid `0.1` JSON, `ETag`/`Last-Modified`, separate Atom `entry.updated` and feed `author`. | Verification notes and relationship audit trail outside JSON. |
+| 4. Fetch | App fetches directory JSON | Observed `documentUrl`, `declaredEventUrl`, and `sourceRelationship: "unverified"`; served `publisher` and `updated_at`. | Cannot tell conversion from edit or merge without an extension; attribution stays accurate. |
 
 ### Core `0.1` field rules
 

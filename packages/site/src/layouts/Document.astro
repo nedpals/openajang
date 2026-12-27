@@ -23,7 +23,7 @@ const editUrl = sourcePath ? `https://github.com/nedpals/openajang/edit/master/$
 <Base title={title} description={description} sidebar skipTarget="document-content">
   <div class="document-layout">
     <details class="doc-side" open>
-      <summary>Document navigation</summary>
+      <summary><Icon name="book" size={15} />Document navigation<span class="doc-chevron" aria-hidden="true"><Icon name="chevronRight" size={14} /></span></summary>
       <nav class="companion-nav" aria-label="Companion documents">
         <a class="back-docs" href="/docs/"><Icon name="arrowLeft" size={14} />All documentation</a>
         <p class="side-heading">Specifications</p>
@@ -133,6 +133,7 @@ const editUrl = sourcePath ? `https://github.com/nedpals/openajang/edit/master/$
     max-width: 72ch;
   }
   .document-article :global(table) { margin: 1.25rem 0 1.5rem; font-size: .875rem; max-width: 100%; }
+  .document-article :global(table code) { overflow-wrap: break-word; }
   .document-article :global(pre) { max-width: 100%; }
   .edit-on-github {
     margin: 2.25rem 0 0;
@@ -157,7 +158,19 @@ const editUrl = sourcePath ? `https://github.com/nedpals/openajang/edit/master/$
   @media (max-width: 900px) {
     .document-layout { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 54rem; margin: auto; }
     .doc-side { position: static; max-height: none; padding: 0; border-bottom: 1px solid var(--line); }
-    .doc-side > summary { display: list-item; padding: .75rem .25rem; cursor: pointer; color: var(--heading); font-weight: 600; }
+    .doc-side > summary {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .75rem .25rem;
+      cursor: pointer;
+      color: var(--heading);
+      font-weight: 600;
+      list-style: none;
+    }
+    .doc-side > summary::-webkit-details-marker { display: none; }
+    .doc-chevron { display: inline-flex; margin-left: auto; color: var(--muted); transition: transform .15s ease; }
+    .doc-side[open] > summary .doc-chevron { transform: rotate(90deg); }
     .doc-side[open] { padding-bottom: 1rem; }
     .companion-nav { padding-top: .5rem; }
     .companion-nav ul a, .contents a { display: block; padding-top: .5rem; padding-bottom: .5rem; }
