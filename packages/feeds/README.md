@@ -50,7 +50,7 @@ const { xml, updatedAt, entryCount } = renderAtomFeed({
 
 ## Hardened parser
 
-`parseAtomFeed(xml, options)` parses Atom 1.0 feeds without network access or Node-only APIs. It rejects DOCTYPE/ENTITY declarations, unknown entities, non-UTF-8 declarations, excessive nesting depth, and excessive namespace declarations with `FeedParseError`. Feed- and entry-level profile issues (such as ambiguous links, duplicate IDs, or unsafe URLs) are reported on `feed.issues` and `entry.issues`.
+`parseAtomFeed(xml, options)` parses Atom 1.0 feeds without network access or Node-only APIs. It rejects DOCTYPE/ENTITY declarations, unknown entities, non-UTF-8 declarations, excessive nesting depth, and excessive namespace declarations with `FeedParseError`. Feed- and entry-level profile issues (such as ambiguous links, duplicate IDs, or unsafe URLs) are reported on `feed.issues` and `entry.issues`. `inferredRole` classifies single-host converted or bridge feeds with third-party `text/html` event links as `'directory'`, and `idStatus` compares HTTP(S) entry IDs against the linked JSON document host when present (marking third-party IDs `'unverified'`).
 
 ```ts
 import { looksLikeAtomXml, parseAtomFeed } from '@openajang/feeds/pure';
@@ -81,7 +81,7 @@ An unsolicited `304` (without conditional headers sent), non-200 HTTP status, or
 
 ## Entry hydration
 
-`hydrateFeedEntries(feed, options?)` resolves usable entries with bounded concurrency (default `4`), preserves input entry order, respects `AbortSignal`, and enforces `eventId(resolved.event) === entry.id` at the seam. Each item returns one of:
+`hydrateFeedEntries(feed, options?)` resolves usable entries with bounded concurrency (default `4`), preserves input entry order, respects `AbortSignal`, and enforces `eventId(resolved.event) === entry.id` at the seam. When an entry includes a `text/html` `eventUrl` that disagrees with `resolved.event.url` after discovery URL normalization, it appends a non-fatal message to `resolved.relationshipWarnings`. Each item returns one of:
 
 - `outcome: 'resolved'`
 - `outcome: 'id_mismatch'`

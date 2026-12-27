@@ -697,7 +697,7 @@ function classifyEntryId(
     const eventHost = eventUrl
       ? normalizeHost(new URL(eventUrl).hostname)
       : undefined;
-    if (idHost === documentHost || idHost === eventHost) {
+    if (documentHost !== undefined ? idHost === documentHost : idHost === eventHost) {
       return 'origin-matched';
     }
 
@@ -705,7 +705,9 @@ function classifyEntryId(
       issue(
         'id_authority_unverified',
         'warning',
-        'The entry id host does not match the linked JSON or HTML hosts.',
+        documentHost !== undefined
+          ? 'The entry id host does not match the linked JSON document host.'
+          : 'The entry id host does not match the linked JSON or HTML hosts.',
         path,
         entryIndex,
         rawId,
@@ -1006,19 +1008,29 @@ function inferFeedRole(
   }
 
   const docOrigins = new Set<string>();
+  const eventOrigins = new Set<string>();
   for (const entry of entries) {
-    if (!entry.documentUrl) continue;
-    try {
-      docOrigins.add(new URL(entry.documentUrl).origin);
-    } catch {
-      // Ignore malformed entry URLs when inferring role.
+    if (entry.documentUrl) {
+      try {
+        docOrigins.add(new URL(entry.documentUrl).origin);
+      } catch {
+        // Ignore malformed entry URLs when inferring role.
+      }
+    }
+    if (entry.eventUrl) {
+      try {
+        eventOrigins.add(new URL(entry.eventUrl).origin);
+      } catch {
+        // Ignore malformed entry URLs when inferring role.
+      }
     }
   }
 
   if (docOrigins.size > 0) {
-    return docOrigins.size === 1 && docOrigins.has(finalOrigin)
-      ? 'publisher'
-      : 'directory';
+    const docsSameOrigin = docOrigins.size === 1 && docOrigins.has(finalOrigin);
+    const eventsCompatible =
+      eventOrigins.size === 0 || (eventOrigins.size === 1 && eventOrigins.has(finalOrigin));
+    return docsSameOrigin && eventsCompatible ? 'publisher' : 'directory';
   }
 
   for (const candidate of [selfUrl, alternateUrl]) {

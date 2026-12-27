@@ -72,6 +72,7 @@ test('two subscribed feeds resolve the same established Document URL and Event I
             redirectChain: [],
             validators: {}
           },
+          sourceRelationship: 'unverified' as const,
           relationshipWarnings: []
         };
       }
@@ -114,6 +115,10 @@ test('bridge-to-native verified handoff parses both feeds, discovers native feed
   assert.equal(discoveredFeeds.length, 1);
   assert.equal(discoveredFeeds[0]!.url, row.new_feed.feed_url);
 
+  assert.equal(bridgeFeed.inferredRole, 'directory');
+  assert.equal(bridgeFeed.entries[0]!.idStatus, 'unverified');
+  assert.equal(nativeFeed.inferredRole, 'publisher');
+  assert.equal(nativeFeed.entries[0]!.idStatus, 'origin-matched');
   assert.equal(bridgeFeed.entries[0]!.id, eventId(bridgeDoc));
   assert.equal(nativeFeed.entries[0]!.id, eventId(nativeDoc));
   assert.equal(eventId(bridgeDoc), eventId(nativeDoc));
@@ -133,6 +138,7 @@ test('bridge-to-native verified handoff parses both feeds, discovers native feed
         redirectChain: [],
         validators: {}
       },
+      sourceRelationship: 'unverified' as const,
       relationshipWarnings: []
     })
   });

@@ -320,6 +320,7 @@ test('hydrateFeedEntries respects concurrency and preserves entry order across o
               contentType: MEDIA_TYPE,
               validators: {}
             },
+            sourceRelationship: 'unverified' as const,
             relationshipWarnings: [],
             validationWarnings: []
           };
@@ -339,6 +340,7 @@ test('hydrateFeedEntries respects concurrency and preserves entry order across o
               contentType: MEDIA_TYPE,
               validators: {}
             },
+            sourceRelationship: 'unverified' as const,
             relationshipWarnings: [],
             validationWarnings: []
           };
@@ -676,10 +678,135 @@ test('hydrateFeedEntries handles empty feeds and non-finite concurrency safely',
         contentType: MEDIA_TYPE,
         validators: {}
       },
+      sourceRelationship: 'unverified' as const,
       relationshipWarnings: [],
       validationWarnings: []
     })
   });
   assert.equal(nanResults.length, 1);
   assert.equal(nanResults[0]?.outcome, 'resolved');
+});
+
+test('hydrateFeedEntries emits a non-fatal relationship warning when document url differs from entry eventUrl', async () => {
+  const feed = parseAtomFeed(
+    makeFeedXml([
+      {
+        id: 'https://organizer.example.net/events/1',
+        documentUrl: 'https://directory.example.org/converted/1.json'
+      }
+    ]),
+    { feedUrl: 'https://directory.example.org/events.atom' }
+  );
+
+  const mismatchedEvent = {
+    ...makeEvent('https://organizer.example.net/events/1'),
+    url: 'https://other.example.net/events/1'
+  };
+  const hydrated = await hydrateFeedEntries(feed, {
+    resolve: async (documentUrl) => ({
+      event: mismatchedEvent,
+      provenance: {
+        suppliedUrl: documentUrl,
+        finalFetchedUrl: documentUrl,
+        documentUrl,
+        declaredEventUrl: mismatchedEvent.url,
+        retrievedAt: '2026-09-10T00:00:00Z',
+        sourceHost: 'directory.example.org',
+        redirectHistory: [],
+        viaDiscovery: false,
+        contentType: MEDIA_TYPE,
+        validators: {}
+      },
+      sourceRelationship: 'unverified' as const,
+      relationshipWarnings: [],
+      validationWarnings: []
+    })
+  });
+
+  assert.equal(hydrated.length, 1);
+  assert.equal(hydrated[0]?.outcome, 'resolved');
+  if (hydrated[0]?.outcome === 'resolved') {
+    assert.equal(hydrated[0].resolved.relationshipWarnings.length, 1);
+    assert.match(
+      hydrated[0].resolved.relationshipWarnings[0]!,
+      /does not match the feed entry HTML event URL/
+    );
+  }
+});
+
+test('hydrateFeedEntries normalizes equivalent eventUrls and handles unnormalizable URLs without throwing', async () => {
+  const feed = parseAtomFeed(
+    makeFeedXml([
+      {
+        id: 'https://organizer.example.net/events/1',
+        documentUrl: 'https://directory.example.org/converted/1.json'
+      }
+    ]),
+    { feedUrl: 'https://directory.example.org/events.atom' }
+  );
+
+  // Equivalent after discovery URL normalization (case, default port, fragment).
+  const normalizedMatchEvent = {
+    ...makeEvent('https://organizer.example.net/events/1'),
+    url: 'https://ORGANIZER.EXAMPLE.NET:443/events/1#top'
+  };
+  const matchResult = await hydrateFeedEntries(feed, {
+    resolve: async (documentUrl) => ({
+      event: normalizedMatchEvent,
+      provenance: {
+        suppliedUrl: documentUrl,
+        finalFetchedUrl: documentUrl,
+        documentUrl,
+        declaredEventUrl: normalizedMatchEvent.url,
+        retrievedAt: '2026-09-10T00:00:00Z',
+        sourceHost: 'directory.example.org',
+        redirectHistory: [],
+        viaDiscovery: false,
+        contentType: MEDIA_TYPE,
+        validators: {}
+      },
+      sourceRelationship: 'unverified' as const,
+      relationshipWarnings: [],
+      validationWarnings: []
+    })
+  });
+  assert.equal(matchResult[0]?.outcome, 'resolved');
+  if (matchResult[0]?.outcome === 'resolved') {
+    assert.deepEqual(matchResult[0].resolved.relationshipWarnings, []);
+  }
+
+  // Unnormalizable URL from a custom resolver produces a scrubbed non-fatal warning, not outcome: 'error'.
+  const badUrlEvent = {
+    ...makeEvent('https://organizer.example.net/events/1'),
+    url: 'https://user:secret@other.example.net/events/1'
+  };
+  const badUrlResult = await hydrateFeedEntries(feed, {
+    resolve: async (documentUrl) => ({
+      event: badUrlEvent,
+      provenance: {
+        suppliedUrl: documentUrl,
+        finalFetchedUrl: documentUrl,
+        documentUrl,
+        declaredEventUrl: badUrlEvent.url,
+        retrievedAt: '2026-09-10T00:00:00Z',
+        sourceHost: 'directory.example.org',
+        redirectHistory: [],
+        viaDiscovery: false,
+        contentType: MEDIA_TYPE,
+        validators: {}
+      },
+      sourceRelationship: 'unverified' as const,
+      relationshipWarnings: [],
+      validationWarnings: []
+    })
+  });
+  assert.equal(badUrlResult[0]?.outcome, 'resolved');
+  if (badUrlResult[0]?.outcome === 'resolved') {
+    assert.equal(badUrlResult[0].resolved.relationshipWarnings.length, 1);
+    assert.doesNotMatch(badUrlResult[0].resolved.relationshipWarnings[0]!, /user:secret/);
+    assert.match(
+      badUrlResult[0].resolved.relationshipWarnings[0]!,
+      /does not match the feed entry HTML event URL/
+    );
+  }
 });

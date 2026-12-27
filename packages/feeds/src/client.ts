@@ -7,6 +7,7 @@ import {
 import {
   fetchSafeResource,
   mergeValidators,
+  normalizeDiscoveryUrl,
   resolveOpenAjang,
   ResolverDiscoveryError,
   ResolverSecurityError,
@@ -248,6 +249,14 @@ function sourceHostOf(urlString: string | null): string | null {
   if (!urlString) return null;
   try {
     return new URL(urlString).hostname;
+  } catch {
+    return null;
+  }
+}
+
+function safeNormalizeDiscoveryUrl(rawUrl: string): string | null {
+  try {
+    return normalizeDiscoveryUrl(rawUrl);
   } catch {
     return null;
   }
@@ -516,10 +525,33 @@ export async function hydrateFeedEntries(
           message: `Event ID mismatch: feed entry declares "${entry.id}" but document has "${actualId}".`
         };
       }
+      const extraWarnings: string[] = [];
+      if (entry.eventUrl) {
+        const normEntryEventUrl = safeNormalizeDiscoveryUrl(entry.eventUrl);
+        const normResolvedEventUrl = safeNormalizeDiscoveryUrl(resolved.event.url);
+        const matches =
+          normEntryEventUrl !== null && normResolvedEventUrl !== null
+            ? normEntryEventUrl === normResolvedEventUrl
+            : entry.eventUrl === resolved.event.url;
+        if (!matches) {
+          extraWarnings.push(
+            scrubSensitiveText(
+              `Document "url" (${resolved.event.url}) does not match the feed entry HTML event URL (${entry.eventUrl}).`
+            )
+          );
+        }
+      }
+      const hydratedResolved =
+        extraWarnings.length > 0
+          ? {
+              ...resolved,
+              relationshipWarnings: [...resolved.relationshipWarnings, ...extraWarnings]
+            }
+          : resolved;
       return {
         entry,
         outcome: 'resolved',
-        resolved
+        resolved: hydratedResolved
       };
     } catch (error) {
       if (options.signal?.aborted) {
