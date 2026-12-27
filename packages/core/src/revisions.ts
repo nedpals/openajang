@@ -31,6 +31,7 @@ const IMPORTANT_FIELDS = new Set([
   'status_note',
   'organizer',
   'co_organizers',
+  'publisher',
   'extensions'
 ]);
 

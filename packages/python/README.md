@@ -88,7 +88,7 @@ Cancelled, postponed, and completed events suppress registration and purchase pr
 
 - `same_id` compares the effective Event IDs (`id` if present, otherwise `url`).
 - `changed_fields` is a sorted tuple of differing top-level field names.
-- `impact` is `"none"` when nothing changed, `"high-impact"` when any changed field is in `status`, `starts_at`, `ends_at`, `time_zone`, `previous_starts_at`, `location`, `url`, or `id`, `"important"` when any changed field is in `registration`, `tickets`, `status_note`, `organizer`, `co_organizers`, or `extensions`, and `"minor"` otherwise.
+- `impact` is `"none"` when nothing changed, `"high-impact"` when any changed field is in `status`, `starts_at`, `ends_at`, `time_zone`, `previous_starts_at`, `location`, `url`, or `id`, `"important"` when any changed field is in `registration`, `tickets`, `status_note`, `organizer`, `co_organizers`, `publisher`, or `extensions`, and `"minor"` otherwise.
 - `stale_updated_at` is `True` when content changed and `next_event["updated_at"]` is less than or equal to `previous["updated_at"]` (or `False` if either timestamp cannot be parsed).
 
 ## Output adapters

@@ -60,7 +60,7 @@ The policy keeps the publisher's document fields separate from what is safe to s
 
 - `sameId` compares the effective Event IDs (`id ?? url`).
 - `changedFields` is the sorted list of differing top-level field names.
-- `impact` is `none` when nothing changed, `high-impact` when any changed field is in `status`, `starts_at`, `ends_at`, `time_zone`, `previous_starts_at`, `location`, `url`, or `id`, `important` when any changed field is in `registration`, `tickets`, `status_note`, `organizer`, `co_organizers`, or `extensions`, and `minor` otherwise.
+- `impact` is `none` when nothing changed, `high-impact` when any changed field is in `status`, `starts_at`, `ends_at`, `time_zone`, `previous_starts_at`, `location`, `url`, or `id`, `important` when any changed field is in `registration`, `tickets`, `status_note`, `organizer`, `co_organizers`, `publisher`, or `extensions`, and `minor` otherwise.
 - `staleUpdatedAt` is `true` when content changed and `next.updated_at` is less than or equal to `previous.updated_at` (returning `false` if either timestamp cannot be parsed).
 
 ## Diagnostics
