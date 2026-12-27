@@ -13,6 +13,7 @@ generic validator may require that support.
 | `openajang:participation-unstable` | Object with integer `minimum_team_size`, `maximum_team_size`, boolean `individual_matching_available`, text `prerequisite`. | Registration instructions state team sizes, matching, and prior conference attendance. |
 | `openajang:event-languages-unstable` | Object with arrays `working` and `presentations` of language tags. Worked as a [graduation candidate](extensions/openajang-event-languages-unstable/PROFILE.md). | Belgrade description names Serbian and English. Document `language` remains English. |
 | `openajang:broadcast-unstable` | Object with URL `recordings_url` and boolean `counts_as_attendance`. | FOSDEM description says recordings remain available; core location remains physical. |
+| `openajang:provenance-unstable` | Object with `method` (`converted`, `editorial`, or `merged`), `sources[]`, optional `conflicted_fields`, `converted_by`, and `note`. Worked as a [graduation candidate](extensions/openajang-provenance-unstable/PROFILE.md). | Core `publisher` identifies the serving party; `description` or `status_note` states conversion, editorial, or conflict caveats. |
 
 No extension may change the meaning of the core. Stripping every extension must
 leave an accurate useful listing, though automation loses detail. Weekly visiting

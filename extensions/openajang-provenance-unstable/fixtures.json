@@ -1,0 +1,301 @@
+[
+  {
+    "name": "converted from third-party event page",
+    "valid": true,
+    "value": {
+      "method": "converted",
+      "sources": [
+        {
+          "url": "https://luma.com/3nzv58t2",
+          "role": "primary",
+          "format": "html",
+          "upstream_modified_at": "2026-09-12T04:30:00Z"
+        }
+      ],
+      "converted_by": "openajang-converter/0.1",
+      "note": "Converted from public event page; organizer does not host OpenAjang JSON."
+    }
+  },
+  {
+    "name": "editorial correction with public upstream source",
+    "valid": true,
+    "value": {
+      "method": "editorial",
+      "sources": [
+        {
+          "url": "https://community.example.net/feed/build-night.ics",
+          "role": "primary",
+          "format": "icalendar"
+        }
+      ],
+      "note": "Venue name corrected from the venue's public notice."
+    }
+  },
+  {
+    "name": "editorial record from offline source without public URL",
+    "valid": true,
+    "value": {
+      "method": "editorial",
+      "note": "Curated from a public community poster; no canonical upstream feed available."
+    }
+  },
+  {
+    "name": "editorial record with conflicting source and conflicted_fields",
+    "valid": true,
+    "value": {
+      "method": "editorial",
+      "sources": [
+        {
+          "url": "https://events.example.org/summit-2026",
+          "role": "conflicting",
+          "format": "html"
+        }
+      ],
+      "conflicted_fields": ["location.physical.name"],
+      "note": "Editor kept the venue's direct room notice while flagging disagreement with the event page."
+    }
+  },
+  {
+    "name": "merged sources with conflicting field names only",
+    "valid": true,
+    "value": {
+      "method": "merged",
+      "sources": [
+        {
+          "url": "https://luma.com/3nzv58t2",
+          "role": "primary",
+          "format": "html"
+        },
+        {
+          "url": "https://listings.example.net/webdavao-2026",
+          "role": "conflicting",
+          "format": "schema.org",
+          "upstream_modified_at": "2026-09-15T10:00:00Z"
+        }
+      ],
+      "conflicted_fields": ["starts_at", "location.physical.name"],
+      "note": "Secondary listing reports a later start time and different room; core keeps primary page reading."
+    }
+  },
+  {
+    "name": "unknown optional property from compatible later revision",
+    "valid": true,
+    "value": {
+      "method": "converted",
+      "sources": [
+        {
+          "url": "https://events.example.org/summit-2026",
+          "role": "primary",
+          "extractor_hint": "json-ld"
+        }
+      ],
+      "revision_note_id": "rev-2"
+    }
+  },
+  {
+    "name": "native method is forbidden to prevent self-asserted verification",
+    "valid": false,
+    "value": {
+      "method": "native"
+    }
+  },
+  {
+    "name": "converted without sources",
+    "valid": false,
+    "value": {
+      "method": "converted"
+    }
+  },
+  {
+    "name": "merged with only one source",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://events.example.org/summit-2026", "role": "primary" }
+      ]
+    }
+  },
+  {
+    "name": "conflicted_fields without a conflicting source role",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://events.example.org/summit-2026", "role": "primary" },
+        { "url": "https://listings.example.net/summit-2026", "role": "supplemental" }
+      ],
+      "conflicted_fields": ["starts_at"]
+    }
+  },
+  {
+    "name": "multiple primary sources",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://events.example.org/summit-2026", "role": "primary" },
+        { "url": "https://listings.example.net/summit-2026", "role": "primary" }
+      ]
+    }
+  },
+  {
+    "name": "duplicate source URLs after discovery normalization",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://EVENTS.EXAMPLE.ORG:443/summit#top", "role": "primary" },
+        { "url": "https://events.example.org/summit", "role": "supplemental" }
+      ]
+    }
+  },
+  {
+    "name": "duplicate source URLs via percent-encoded dot segments",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://events.example.org/a/%2e%2e/summit", "role": "primary" },
+        { "url": "https://events.example.org/summit", "role": "supplemental" }
+      ]
+    }
+  },
+  {
+    "name": "editorial with empty sources array",
+    "valid": false,
+    "value": {
+      "method": "editorial",
+      "sources": []
+    }
+  },
+  {
+    "name": "source URL with credentials",
+    "valid": false,
+    "value": {
+      "method": "converted",
+      "sources": [
+        { "url": "https://user:pass@events.example.org/summit" }
+      ]
+    }
+  },
+  {
+    "name": "source URL with non-HTTP scheme",
+    "valid": false,
+    "value": {
+      "method": "converted",
+      "sources": [
+        { "url": "urn:uuid:514f2697-c7d6-4fa0-975b-8c682a5dcf87" }
+      ]
+    }
+  },
+  {
+    "name": "invalid upstream_modified_at without offset",
+    "valid": false,
+    "value": {
+      "method": "converted",
+      "sources": [
+        {
+          "url": "https://events.example.org/summit",
+          "upstream_modified_at": "2026-09-12T04:30:00"
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid upstream_modified_at with unknown -00:00 offset",
+    "valid": false,
+    "value": {
+      "method": "converted",
+      "sources": [
+        {
+          "url": "https://events.example.org/summit",
+          "upstream_modified_at": "2026-09-12T04:30:00-00:00"
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid upstream_modified_at with leap second :60",
+    "valid": false,
+    "value": {
+      "method": "converted",
+      "sources": [
+        {
+          "url": "https://events.example.org/summit",
+          "upstream_modified_at": "2026-09-12T04:30:60Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blank note string",
+    "valid": false,
+    "value": {
+      "method": "editorial",
+      "note": "   \uFEFF  "
+    }
+  },
+  {
+    "name": "blank format string",
+    "valid": false,
+    "value": {
+      "method": "converted",
+      "sources": [
+        { "url": "https://events.example.org/summit", "format": "  \t  " }
+      ]
+    }
+  },
+  {
+    "name": "blank converted_by string",
+    "valid": false,
+    "value": {
+      "method": "converted",
+      "sources": [
+        { "url": "https://events.example.org/summit" }
+      ],
+      "converted_by": "\u001C\u001F"
+    }
+  },
+  {
+    "name": "blank item in conflicted_fields",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://events.example.org/summit", "role": "primary" },
+        { "url": "https://listings.example.net/summit", "role": "conflicting" }
+      ],
+      "conflicted_fields": ["   "]
+    }
+  },
+  {
+    "name": "duplicate items in conflicted_fields",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://events.example.org/summit", "role": "primary" },
+        { "url": "https://listings.example.net/summit", "role": "conflicting" }
+      ],
+      "conflicted_fields": ["starts_at", "starts_at"]
+    }
+  },
+  {
+    "name": "empty conflicted_fields array",
+    "valid": false,
+    "value": {
+      "method": "merged",
+      "sources": [
+        { "url": "https://events.example.org/summit", "role": "primary" },
+        { "url": "https://listings.example.net/summit", "role": "conflicting" }
+      ],
+      "conflicted_fields": []
+    }
+  },
+  {
+    "name": "null value",
+    "valid": false,
+    "value": null
+  }
+]

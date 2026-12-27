@@ -17,13 +17,17 @@ A feed entry points at a publisher-hosted event document. Your app fetches the f
 
 Apply the same network safety checks to links taken from a feed as you would to any other fetched URL. Relative links in a feed follow Atom and XML Base rules, which differ from the restricted HTML discovery rules in the core spec. Do not execute XML external entities or fetch external DTDs ([§1 Feed contract](/feeds/#1-feed-contract), [spec §10](/spec/#10-security-and-operational-requirements)). The resolver side of this is covered in [Resolve and import a URL](/docs/resolve-and-import-a-url/).
 
-### Check that the entry id matches the document
+### Check that the entry id and event URL match the document
 
 The document's [effective Event ID](/spec/#2-terminology) is its `id` if it has one, otherwise its `url`. After you fetch and validate the linked document, its effective Event ID must exactly equal the entry's Atom `id`. If they differ, that is a profile error. Do not attach the document to the saved event as an update ([§2](/feeds/#2-refresh-identity-and-source-provenance), [spec §8.3](/spec/#83-redirects-caching-and-refresh)).
+
+When the entry also includes a `text/html` event link, compare it against the retrieved document's `url` (using discovery URL normalization) and record a non-fatal relationship warning if they disagree.
 
 ### Keep directory provenance separate
 
 Record that an event reached you through this directory: the feed URL, entry `id`, entry `updated` and retrieval time belong in feed provenance fields. Keep them separate from the Document URL and its origin, the Event URL, and the source relationship record ([§2 Refresh, identity, and source provenance](/feeds/#2-refresh-identity-and-source-provenance)). A directory's link, a publisher feed entry or an ID copied into a feed does not prove the organizer authorized the listing or grant authority over the document.
+
+A single-host directory or converter bridge that serves converted JSON files from its own origin for third-party event pages is still a **directory** feed, not a first-party organizer publisher feed. When an entry's HTTP(S) `id` belongs to an organizer domain while the linked JSON Document URL lives on a third-party directory host, treat entry-ID authority as **unverified** rather than origin-matched until the organizer's own event page links to that document.
 
 Keep validity, source-linked relationship and organizer verification separate ([source relationship and organizer verification](/docs/resolve-and-import-a-url/#source-relationship-and-organizer-verification)). A conflicting source, including another document with the same effective Event ID, must not silently overwrite a known event or change its saved registration URL. Keep the saved event bound to the source it followed and require continuity before switching ([Store and refresh events](/docs/store-and-refresh-events/#source-continuity-and-conflicts), [spec §5.1](/spec/#51-identity)).
 

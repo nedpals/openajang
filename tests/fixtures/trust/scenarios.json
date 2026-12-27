@@ -73,6 +73,43 @@
       "expected_source_relationship": "feed-discovery-only",
       "identity_policy": "A feed entry, directory link or copied feed ID does not establish source authority or organizer identity.",
       "consumer_decision": "Record feed URL, entry ID, entry updated and retrieval time separately from source provenance. Resolve the linked document under its own rules, bind saved events to the followed document source, and keep refreshing it directly after feed expiry."
+    },
+    {
+      "id": "converted-directory-republished-direct-fetch",
+      "title": "Independent consumer directly fetches a directory-hosted converted document",
+      "event_page_url": "https://organizer.example.org/events/autumn-meetup-2026",
+      "html": "<!doctype html><html><head><title>Autumn Community Meetup</title></head><body>No OpenAjang discovery link</body></html>",
+      "fixture": "converted-directory-event.openajang.json",
+      "document_url": "https://directory.example.net/events/autumn-meetup-2026.openajang.json",
+      "expected_discovered_json_url": null,
+      "expected_source_relationship": "unverified",
+      "identity_policy": "The serving host (directory.example.net), publisher field, and optional openajang:provenance-unstable block are directory assertions, not organizer authorization.",
+      "consumer_decision": "Accept visibly as an unverified source served by directory.example.net, display updated_at as a listing update rather than an organizer update, keep core valid if extensions are stripped, and bind refreshes to directory.example.net until verified handoff."
+    },
+    {
+      "id": "editorial-correction-on-converted-document",
+      "title": "Directory publishes an editorial correction to a previously converted document",
+      "event_page_url": "https://organizer.example.org/events/autumn-meetup-2026",
+      "html": "<!doctype html><html><head><title>Autumn Community Meetup</title></head><body>No OpenAjang discovery link</body></html>",
+      "prior_fixture": "converted-directory-event.openajang.json",
+      "fixture": "editorial-corrected-event.openajang.json",
+      "document_url": "https://directory.example.net/events/autumn-meetup-2026.openajang.json",
+      "expected_discovered_json_url": null,
+      "expected_source_relationship": "unverified",
+      "identity_policy": "Editorial corrections belong to the serving directory (publisher and updated_at); they do not establish organizer endorsement or write back to the organizer page.",
+      "consumer_decision": "Update the saved listing from the followed directory source because effective Event ID and source binding match; show the directory as source and label updated_at as the directory listing update."
+    },
+    {
+      "id": "merged-sources-with-unresolved-conflict",
+      "title": "Directory publishes a merged document retaining a conservative reading while flagging conflicting claims",
+      "event_page_url": "https://organizer.example.org/events/autumn-meetup-2026",
+      "html": "<!doctype html><html><head><title>Autumn Community Meetup</title></head><body>No OpenAjang discovery link</body></html>",
+      "fixture": "merged-conflicting-event.openajang.json",
+      "document_url": "https://directory.example.net/events/autumn-meetup-2026.openajang.json",
+      "expected_discovered_json_url": null,
+      "expected_source_relationship": "unverified",
+      "identity_policy": "A directory's conflict note or exploratory provenance extension discloses competing claims without proving which party represents the organizer.",
+      "consumer_decision": "Render the conservative core event reading plus status_note caveat (which stays truthful even if extensions are stripped), keep sourceRelationship unverified, and never rank competing sources by upstream_modified_at."
     }
   ]
 }

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
+  "type": "event",
+  "id": "https://organizer.example.org/events/autumn-meetup-2026",
+  "url": "https://organizer.example.org/events/autumn-meetup-2026",
+  "title": "Autumn Community Meetup",
+  "description": "Compiled by Regional Events Directory from the public organizer page and a secondary listing. Confirm start time on the organizer page.",
+  "status": "scheduled",
+  "status_note": "A secondary listing reports a 19:00 start time; this listing retains the 18:00 start from the organizer page.",
+  "starts_at": "2026-11-20T18:00:00+08:00",
+  "ends_at": "2026-11-20T20:30:00+08:00",
+  "time_zone": "Asia/Manila",
+  "organizer": {
+    "name": "Example Community",
+    "url": "https://organizer.example.org/"
+  },
+  "publisher": {
+    "name": "Regional Events Directory",
+    "url": "https://directory.example.net/"
+  },
+  "location": {
+    "type": "physical",
+    "physical": {
+      "name": "Community Hub — Hall B",
+      "address": {
+        "locality": "Davao City",
+        "country": "PH"
+      }
+    }
+  },
+  "registration": {
+    "required": true,
+    "status": "open",
+    "url": "https://forms.example.net/autumn-meetup"
+  },
+  "updated_at": "2026-10-31T10:00:00Z",
+  "extensions": {
+    "openajang:provenance-unstable": {
+      "method": "merged",
+      "sources": [
+        {
+          "url": "https://organizer.example.org/events/autumn-meetup-2026",
+          "role": "primary",
+          "format": "html",
+          "upstream_modified_at": "2026-10-28T11:30:00Z"
+        },
+        {
+          "url": "https://listings.example.com/autumn-meetup-2026",
+          "role": "conflicting",
+          "format": "schema.org",
+          "upstream_modified_at": "2026-10-31T08:00:00Z"
+        }
+      ],
+      "conflicted_fields": ["starts_at"],
+      "note": "Secondary listing reports a 19:00 start; core retains the primary page's 18:00 start and flags the disagreement in status_note."
+    }
+  }
+}

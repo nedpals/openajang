@@ -1,0 +1,52 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
+  "type": "event",
+  "id": "https://organizer.example.org/events/autumn-meetup-2026",
+  "url": "https://organizer.example.org/events/autumn-meetup-2026",
+  "title": "Autumn Community Meetup",
+  "description": "Converted from the public organizer event page by Regional Events Directory. Venue hall corrected from the venue's public notice.",
+  "status": "scheduled",
+  "status_note": "Regional Events Directory updated the hall name after the venue posted a room change.",
+  "starts_at": "2026-11-20T18:00:00+08:00",
+  "ends_at": "2026-11-20T20:30:00+08:00",
+  "time_zone": "Asia/Manila",
+  "organizer": {
+    "name": "Example Community",
+    "url": "https://organizer.example.org/"
+  },
+  "publisher": {
+    "name": "Regional Events Directory",
+    "url": "https://directory.example.net/"
+  },
+  "location": {
+    "type": "physical",
+    "physical": {
+      "name": "Community Hub — Hall B",
+      "address": {
+        "locality": "Davao City",
+        "country": "PH"
+      }
+    }
+  },
+  "registration": {
+    "required": true,
+    "status": "open",
+    "url": "https://forms.example.net/autumn-meetup"
+  },
+  "updated_at": "2026-10-30T09:15:00Z",
+  "extensions": {
+    "openajang:provenance-unstable": {
+      "method": "editorial",
+      "sources": [
+        {
+          "url": "https://organizer.example.org/events/autumn-meetup-2026",
+          "role": "primary",
+          "format": "html",
+          "upstream_modified_at": "2026-10-28T11:30:00Z"
+        }
+      ],
+      "note": "Directory editor updated location.physical.name to Hall B based on the venue's public notice."
+    }
+  }
+}

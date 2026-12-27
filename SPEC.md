@@ -202,13 +202,13 @@ sufficient if it serves the accepted media type. Raw repository URLs that serve
 | `location` | object | Required, section 6. |
 | `organizer` | party | Required primary host, section 6. |
 | `co_organizers` | array of parties | Optional nonempty list of co-hosts, section 6. |
-| `publisher` | party | Optional publishing-party assertion. |
+| `publisher` | party | Optional assertion identifying the party serving the retrieved JSON document. |
 | `registration` | object | Optional, section 7. |
 | `tickets` | array | Optional admission options, section 7. |
 | `image` | object | Optional primary image. |
 | `tags` | array of text | Optional free-form labels. |
 | `series` | object | Optional related-occurrence collection. |
-| `same_as` | array of URLs | Optional duplicate hints, not authority proof. |
+| `same_as` | array of URLs | Optional duplicate-listing hints, not authority proof or extraction-source pointers. |
 | `updated_at` | date-time | Required material modification instant maintained by the document publisher. |
 | `extensions` | object | Optional namespaced additions. |
 
@@ -307,7 +307,10 @@ SHOULD use event-zone context where available and be conservative near day bound
 
 The document publisher maintains `updated_at`. When the organizer does not yet
 host an OpenAjang document, that publisher may be a directory or third-party
-converter. A material change MUST advance `updated_at`; unchanged fetches and
+converter, and a directory republishing or editing a converted document assumes
+ownership of both `publisher` and `updated_at` for the document it serves. Consumers
+MUST NOT present `updated_at` as an organizer modification time unless organizer
+authorship is independently established. A material change MUST advance `updated_at`; unchanged fetches and
 rebuilds MUST NOT advance it. For converted documents without an upstream
 modification time, preserve the stored `updated_at` across unchanged re-fetches
 and advance it only on material changes. Material changes include dates, venue,
@@ -343,7 +346,10 @@ strings `email`, `phone`. Email MUST be a syntactically valid public mailbox
 address. No particular phone format is required. These fields MUST NOT contain
 private information without permission. Use `organizer` for the primary host and
 optional `co_organizers` (a nonempty array of party objects) for co-hosted
-events, keeping the primary host separate from co-hosts.
+events, keeping the primary host separate from co-hosts. Use `publisher` for
+the party serving the retrieved JSON document; when a directory republishes or
+editorially modifies a converted document, `publisher` identifies that directory
+rather than an upstream converter or the organizer.
 
 ### 6.2 Location
 
@@ -392,7 +398,9 @@ event virtual or hybrid.
 - `tags`: text array, unique after Unicode case folding (MUST). No controlled taxonomy.
 - `series`: required absolute URI `id`; optional text `title` and URL `url`.
   It groups listings but does not generate recurrence or establish shared admission.
-- `same_as`: unique URLs asserted to describe the same listing. Duplicate hints only.
+- `same_as`: unique URLs asserted to describe the same listing. Duplicate hints
+  only; do not repurpose `same_as` as an unlabelled extraction-source pointer
+  for converted documents.
 - `language`: a well-formed BCP 47 tag for human-readable document text. It does not
   assert the event's spoken or presentation languages.
 

@@ -499,9 +499,10 @@ test('initialResponse handles HTML discovery with exactly one transport call', a
   assert.strictEqual(resolved.provenance.finalFetchedUrl, 'https://events.example.org/pycon');
   assert.strictEqual(resolved.provenance.documentUrl, 'https://events.example.org/events/pycon.openajang.json');
   assert.deepStrictEqual(resolved.provenance.validators, { etag: 'W/"json-2"' });
+  assert.strictEqual(resolved.sourceRelationship, 'source-linked');
   assert.deepStrictEqual(resolved.relationshipWarnings, []);
 
-  // Without matching canonical link, relationship warning is still emitted.
+  // Without matching canonical link, relationship warning is still emitted and sourceRelationship is unverified.
   const warnRes = await resolveOpenAjang('https://events.example.org/pycon', {
     transport,
     initialResponse: {
@@ -510,8 +511,22 @@ test('initialResponse handles HTML discovery with exactly one transport call', a
       text: '<head><base href="https://evil.example/"><link rel="alternate" type="application/vnd.openajang+json" href="/events/pycon.openajang.json"></head>'
     }
   });
+  assert.strictEqual(warnRes.sourceRelationship, 'unverified');
   assert.strictEqual(warnRes.relationshipWarnings.length, 1);
   assert.strictEqual(requestedUrls.length, 2);
+
+  // Direct JSON import has no HTML link-back so sourceRelationship is unverified with no relationshipWarnings.
+  const directRes = await resolveOpenAjang('https://directory.example.net/events/pycon.openajang.json', {
+    transport,
+    initialResponse: {
+      url: 'https://directory.example.net/events/pycon.openajang.json',
+      contentType: 'application/vnd.openajang+json',
+      text: sampleEventRaw
+    }
+  });
+  assert.strictEqual(directRes.provenance.viaDiscovery, false);
+  assert.strictEqual(directRes.sourceRelationship, 'unverified');
+  assert.deepStrictEqual(directRes.relationshipWarnings, []);
 });
 
 test('initialResponse enforces URL safety, byte limits, status, and content-type', async () => {

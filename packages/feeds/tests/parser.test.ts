@@ -440,19 +440,23 @@ test('parseAtomFeed truncates entries and infers feed roles accurately', () => {
 
 test('parseAtomFeed parses checked-in example feeds cleanly', () => {
   const repoRoot = resolve(import.meta.dirname, '..', '..', '..');
-  const fixtures: Array<[string, string, number]> = [
-    ['examples/publisher/events.atom', 'https://community.example.org/events.atom', 3],
-    ['examples/publisher/events-before.atom', 'https://community.example.org/events.atom', 2],
-    ['examples/directory.atom', 'https://directory.example.org/feeds/examples.atom', 8],
+  const fixtures: Array<[string, string, number, 'publisher' | 'directory']> = [
+    ['examples/publisher/events.atom', 'https://community.example.org/events.atom', 3, 'publisher'],
+    ['examples/publisher/events-before.atom', 'https://community.example.org/events.atom', 2, 'publisher'],
+    ['examples/directory.atom', 'https://directory.example.org/feeds/examples.atom', 8, 'directory'],
   ];
-  for (const [relPath, feedUrl, expectedCount] of fixtures) {
+  for (const [relPath, feedUrl, expectedCount, expectedRole] of fixtures) {
     const xml = readFileSync(resolve(repoRoot, relPath), 'utf8');
     const feed = parseAtomFeed(xml, { feedUrl });
     assert.equal(feed.totalEntries, expectedCount, relPath);
+    assert.equal(feed.inferredRole, expectedRole, relPath);
     assert.equal(feed.issues.length, 0, `${relPath} feed issues: ${feed.issues.map((i) => i.code).join(',')}`);
     for (const entry of feed.entries) {
       assert.equal(entry.usable, true, `${relPath} entry ${entry.id} should be usable`);
-      assert.equal(entry.issues.length, 0, `${relPath} entry ${entry.id} issues: ${entry.issues.map((i) => i.code).join(',')}`);
+      const unexpected = entry.issues.filter(
+        (i) => !(expectedRole === 'directory' && i.code === 'id_authority_unverified'),
+      );
+      assert.equal(unexpected.length, 0, `${relPath} entry ${entry.id} issues: ${unexpected.map((i) => i.code).join(',')}`);
     }
   }
 });
@@ -549,4 +553,21 @@ test('parseAtomFeed infers feed role from all entries even when truncated to zer
   assert.equal(parsed.totalEntries, 1);
   assert.equal(parsed.truncated, true);
   assert.equal(parsed.inferredRole, 'directory');
+});
+
+test('parseAtomFeed treats single-host converted directory/bridge feeds as directory with unverified third-party IDs', () => {
+  const bridgeXml = wrapFeed(`
+    ${makeEntry({
+      id: 'https://organizer.example.net/events/meetup-2026',
+      links: `
+        <link rel="alternate" type="${MEDIA_TYPE}" href="https://events.example.org/converted/meetup-2026.openajang.json"/>
+        <link rel="alternate" type="text/html" href="https://organizer.example.net/events/meetup-2026"/>
+      `,
+    })}
+  `);
+  const parsed = parseAtomFeed(bridgeXml, { feedUrl: BASE_FEED_URL });
+  assert.equal(parsed.inferredRole, 'directory');
+  assert.equal(parsed.entries[0]?.idStatus, 'unverified');
+  assert.equal(parsed.entries[0]?.usable, true);
+  assert.ok(parsed.entries[0]?.issues.some((i) => i.code === 'id_authority_unverified'));
 });

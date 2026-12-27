@@ -12,6 +12,7 @@ import unittest
 
 from openajang import (
     OpenAjangValidationError,
+    compare_event_revisions,
     event_id,
     is_full_date,
     is_valid_url,
@@ -233,6 +234,53 @@ class SourceTrustTest(unittest.TestCase):
         doc = load_doc(self.directory / scenario["fixture"])
         validate(doc)
         self.assertEqual(scenario["feed_entry_id"], event_id(doc))
+
+    def test_converted_editorial_and_merged_provenance_scenarios(self):
+        for scenario_id in (
+            "converted-directory-republished-direct-fetch",
+            "editorial-correction-on-converted-document",
+            "merged-sources-with-unresolved-conflict",
+        ):
+            with self.subTest(scenario=scenario_id):
+                scenario = self.scenarios[scenario_id]
+                doc = load_doc(self.directory / scenario["fixture"])
+                validate(doc)
+                stripped = {k: v for k, v in doc.items() if k != "extensions"}
+                validate(stripped)
+                self.assertIsNone(discover_openajang_url(scenario["html"], scenario["event_page_url"]))
+                self.assertEqual(scenario["expected_source_relationship"], "unverified")
+                self.assertEqual(doc["publisher"]["name"], "Regional Events Directory")
+                self.assertNotEqual(
+                    urlsplit(scenario["document_url"]).hostname,
+                    urlsplit(doc["url"]).hostname,
+                )
+
+        converted = load_doc(self.directory / "converted-directory-event.openajang.json")
+        editorial = load_doc(self.directory / "editorial-corrected-event.openajang.json")
+        merged = load_doc(self.directory / "merged-conflicting-event.openajang.json")
+        self.assertEqual(event_id(converted), event_id(editorial))
+        self.assertEqual(
+            refresh_decision(200, converted, editorial, source_continuity=True),
+            "replace",
+        )
+        self.assertEqual(
+            refresh_decision(200, converted, editorial, source_continuity=False),
+            "unverified-source-conflict",
+        )
+        rev = compare_event_revisions(converted, editorial)
+        self.assertTrue(rev.same_id)
+        self.assertTrue(rev.changed)
+        self.assertFalse(rev.stale_updated_at)
+        self.assertIn("location", rev.changed_fields)
+        # Merged fixture keeps primary start time even though conflicting source is newer,
+        # and retains the conflict caveat in core status_note when extensions are stripped.
+        stripped_merged = {k: v for k, v in merged.items() if k != "extensions"}
+        self.assertEqual(merged["starts_at"], converted["starts_at"])
+        self.assertIn("19:00", stripped_merged["status_note"])
+        sources = merged["extensions"]["openajang:provenance-unstable"]["sources"]
+        primary = next(s for s in sources if s.get("role") == "primary")
+        conflicting = next(s for s in sources if s.get("role") == "conflicting")
+        self.assertGreater(conflicting["upstream_modified_at"], primary["upstream_modified_at"])
 
 
 class ConsumerScenariosTest(unittest.TestCase):

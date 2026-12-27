@@ -144,9 +144,12 @@ export interface RetrievalProvenance {
   validators: HttpValidators;
 }
 
+export type SourceRelationship = 'source-linked' | 'unverified';
+
 export interface ResolvedEvent {
   event: OpenAjangEvent;
   provenance: RetrievalProvenance;
+  sourceRelationship: SourceRelationship;
   relationshipWarnings: string[];
   validationWarnings: Diagnostic[];
 }
@@ -179,6 +182,7 @@ export type RefreshOutcome =
       status: 200;
       event: OpenAjangEvent;
       provenance: RetrievalProvenance;
+      sourceRelationship: SourceRelationship;
       relationshipWarnings: string[];
       validationWarnings: Diagnostic[];
     }

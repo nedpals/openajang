@@ -31,6 +31,7 @@ _IMPORTANT_FIELDS = frozenset(
         "status_note",
         "organizer",
         "co_organizers",
+        "publisher",
         "extensions",
     )
 )

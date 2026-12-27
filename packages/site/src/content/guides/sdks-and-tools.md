@@ -97,14 +97,14 @@ Helpers in `@openajang/core/adapters` decide what a Register or ticket control s
 ```ts
 import { resolveOpenAjang } from '@openajang/resolver';
 
-const { event, provenance, relationshipWarnings } = await resolveOpenAjang(
+const { event, provenance, sourceRelationship, relationshipWarnings } = await resolveOpenAjang(
   'https://example.org/events/build-night-2026'
 );
 ```
 
 #### Provenance
 
-Provenance keeps three URLs apart. `finalFetchedUrl` is the supplied URL after redirects. `documentUrl` is the retrieved JSON endpoint. `declaredEventUrl` is the event page URL the document claims. For direct JSON the first two are the same. A declared URL does not by itself establish authority or endorsement. Provenance also includes `validators` (`ETag` and `Last-Modified`) for the final JSON response at `documentUrl`. Validators from an HTML discovery page are ignored.
+Provenance keeps three URLs apart. `finalFetchedUrl` is the supplied URL after redirects. `documentUrl` is the retrieved JSON endpoint. `declaredEventUrl` is the event page URL the document claims. For direct JSON the first two are the same. A declared URL does not by itself establish authority or endorsement. Provenance also includes `validators` (`ETag` and `Last-Modified`) for the final JSON response at `documentUrl`. Validators from an HTML discovery page are ignored. Alongside `provenance`, `sourceRelationship` is `"source-linked"` only when retrieved via HTML discovery with no `relationshipWarnings`, and `"unverified"` otherwise (including direct JSON fetches and `refreshOpenAjang` `updated` outcomes).
 
 #### Refreshing a saved event
 
@@ -153,10 +153,10 @@ if (poll.status === 'modified') {
 What the package provides:
 
 - `selectFeedEntries`, `renderAtomFeed`, and `formatEventSummary` validate, deduplicate, sort, cap, and render deterministic UTF-8 Atom 1.0 XML.
-- `parseAtomFeed` and `looksLikeAtomXml` parse Atom XML offline and reject `DOCTYPE`/`ENTITY` declarations, unknown entities, non-UTF-8 declarations, and excessive nesting or namespaces with `FeedParseError`.
+- `parseAtomFeed` and `looksLikeAtomXml` parse Atom XML offline and reject `DOCTYPE`/`ENTITY` declarations, unknown entities, non-UTF-8 declarations, and excessive nesting or namespaces with `FeedParseError`. `inferredRole` classifies single-host converted or bridge feeds with third-party HTML event links as `'directory'`, and `idStatus` checks HTTP(S) entry IDs against the linked JSON document host when present.
 - `discoverAtomFeeds(html, baseUrl)` extracts deduplicated `application/atom+xml` alternate links from HTML5 `<head>` markup.
 - `fetchAtomFeed` polls with `If-None-Match` and `If-Modified-Since` and returns `{ status: 'modified', feed, validators, redirectChain }` or `{ status: 'not_modified', validators, redirectChain }`.
-- `hydrateFeedEntries` resolves usable entries with bounded concurrency and verifies `eventId(resolved.event) === entry.id` before returning `outcome: 'resolved'`.
+- `hydrateFeedEntries` resolves usable entries with bounded concurrency, verifies `eventId(resolved.event) === entry.id` before returning `outcome: 'resolved'`, and appends a non-fatal relationship warning if `resolved.event.url` disagrees with the entry's `text/html` `eventUrl` after discovery URL normalization.
 - `inspectUrl` classifies a URL in one safe fetch as `event`, `feed`, or `unsupported`.
 
 `@openajang/feeds` does not store subscriptions, enforce retention windows, or decide retirement and cross-source conflict policies. See [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds) for subscription lifecycle guidance.
