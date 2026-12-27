@@ -1,0 +1,64 @@
+{
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "openajang": "0.1",
+  "type": "event",
+  "id": "urn:uuid:7b1e4c92-3f6a-4d18-9c52-8e0a1b2c3d4e",
+  "url": "https://organizer.example.org/events/autumn-meetup-2026",
+  "title": "Autumn Community Meetup",
+  "description": "Compiled by Regional Events Directory from the organizer event page and the organizer's native OpenAjang document.",
+  "status": "cancelled",
+  "status_note": "Cancelled by the organizer due to venue maintenance. Propagated from the organizer's native OpenAjang document by Regional Events Directory.",
+  "starts_at": "2026-11-20T18:00:00+08:00",
+  "ends_at": "2026-11-20T20:30:00+08:00",
+  "time_zone": "Asia/Manila",
+  "organizer": {
+    "name": "Example Community",
+    "url": "https://organizer.example.org/"
+  },
+  "publisher": {
+    "name": "Regional Events Directory",
+    "url": "https://directory.example.net/"
+  },
+  "location": {
+    "type": "physical",
+    "physical": {
+      "name": "Community Hub, Room 204",
+      "address": {
+        "street": "123 Mabini Street",
+        "locality": "Davao City",
+        "country": "PH"
+      }
+    }
+  },
+  "registration": {
+    "required": true,
+    "status": "open",
+    "url": "https://forms.example.net/autumn-meetup"
+  },
+  "same_as": [
+    "https://organizer.example.org/events/autumn-meetup-2026",
+    "https://organizer.example.org/events/autumn-meetup-2026.openajang.json"
+  ],
+  "updated_at": "2026-11-05T16:00:00Z",
+  "extensions": {
+    "openajang:provenance-unstable": {
+      "method": "merged",
+      "sources": [
+        {
+          "url": "https://organizer.example.org/events/autumn-meetup-2026.openajang.json",
+          "role": "primary",
+          "format": "openajang",
+          "upstream_modified_at": "2026-11-05T14:00:00Z"
+        },
+        {
+          "url": "https://organizer.example.org/events/autumn-meetup-2026",
+          "role": "supplemental",
+          "format": "html",
+          "upstream_modified_at": "2026-10-28T08:00:00Z"
+        }
+      ],
+      "converted_by": "openajang-converter/0.1",
+      "note": "Propagated cancellation from the organizer's native OpenAjang document to the existing directory listing UUID."
+    }
+  }
+}

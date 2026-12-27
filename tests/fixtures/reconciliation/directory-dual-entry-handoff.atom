@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>https://directory.example.net/feeds/events</id>
+  <title>Regional Events Directory</title>
+  <updated>2026-10-31T10:15:00Z</updated>
+  <author>
+    <name>Regional Events Directory</name>
+  </author>
+  <link rel="self" type="application/atom+xml" href="https://directory.example.net/events.atom" />
+  <link rel="alternate" type="text/html" href="https://directory.example.net/" />
+  <entry>
+    <id>urn:uuid:7b1e4c92-3f6a-4d18-9c52-8e0a1b2c3d4e</id>
+    <title>Autumn Community Meetup</title>
+    <published>2026-10-30T12:05:00Z</published>
+    <updated>2026-10-31T10:05:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://organizer.example.org/events/autumn-meetup-2026" />
+    <link rel="alternate" type="application/vnd.openajang+json" href="https://directory.example.net/events/7b1e4c92-3f6a-4d18-9c52-8e0a1b2c3d4e.openajang.json" />
+    <summary type="text">Reconciled survivor listing for 2026-11-20, 18:00 to 20:30 (Asia/Manila) at Community Hub, Room 204. Registration is open.</summary>
+  </entry>
+  <entry>
+    <id>https://organizer.example.org/events/autumn-meetup-2026</id>
+    <title>Autumn Community Meetup</title>
+    <published>2026-10-31T10:15:00Z</published>
+    <updated>2026-10-31T10:15:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://organizer.example.org/events/autumn-meetup-2026" />
+    <link rel="alternate" type="application/vnd.openajang+json" href="https://organizer.example.org/events/autumn-meetup-2026.openajang.json" />
+    <summary type="text">Organizer-published native listing for 2026-11-20, 18:00 to 20:30 (Asia/Manila) at Community Hub, Room 204.</summary>
+  </entry>
+</feed>
