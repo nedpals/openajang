@@ -86,7 +86,7 @@ As recorded in [`TEST-REPORT.md`](https://github.com/nedpals/openajang/blob/mast
 - Live HTTPS checks against `https://openajang.nedpals.xyz` confirming schema SHA-256 parity, HTML `rel="alternate"` discovery, and conditional `304` refresh across all three adapters.
 - Shared TypeScript and Python conformance suites, with IDNA UTS #46 host normalization remaining a documented nonblocking `0.1` difference.
 
-All three consumer implementations share no runtime code, though they are first-party reference codebases in this repository. Third-party `0.1` apps and converters are listed separately on [Implementations](/implementations/). OpenAjang `0.1` has not yet been widely field-tested with external organizers.
+All three consumer implementations share no runtime code, though they are reference codebases in this repository. Standalone `0.1` apps and converters are listed separately on [Implementations](/implementations/). OpenAjang `0.1` has not yet been field-tested by external organizers or independent teams.
 
 ## Next
 

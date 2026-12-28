@@ -26,7 +26,7 @@ const guides = defineCollection({
   })
 });
 
-// Independent third-party implementations; one Markdown file per project.
+// Standalone implementations outside this repository; one Markdown file per project.
 const implementations = defineCollection({
   loader: glob({ base: './src/content/implementations', pattern: '**/*.md' }),
   schema: z

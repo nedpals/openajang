@@ -171,11 +171,11 @@ The site uses a split register matched to each tool's reader.
 - Automated test and interop evidence from `TEST-REPORT.md`: 710 root TypeScript tests, 495 Python pytest cases, 6 clean-room Go test suites, and `42/42` multi-origin HTTP interoperability scenarios passing across TypeScript, Python, and clean-room Go with zero cross-adapter discrepancies (IDNA UTS #46 host normalization remains a documented nonblocking 0.1 difference).
 - Live HTTPS checks against `https://openajang.nedpals.xyz` verified schema SHA-256 parity, HTML `rel="alternate"` discovery, and conditional `304` refresh across all three adapters.
 - Browser-based Event Builder and Validate & Inspect tools (including the `Compare` tab, identity source, and read-only `openajang:provenance-unstable` disclosure) that run locally with zero uploads.
-- Third-party `0.1` implementations maintained outside this repository are cataloged at `/implementations/` (source of truth: `packages/site/src/content/implementations/*.md`).
+- Standalone `0.1` implementations maintained outside this repository are cataloged at `/implementations/` (source of truth: `packages/site/src/content/implementations/*.md`).
 - Origin story from building Naonao.ph in Davao's local tech community.
 
 **Not yet available (do not claim):**
-- Live adoption counts, third-party production directory metrics, broad external organizer field-testing, or testimonials.
+- Live adoption counts, independent external-team adoption metrics, broad external organizer field-testing, or testimonials.
 
 ## Goals
 
@@ -193,14 +193,14 @@ The site uses a split register matched to each tool's reader.
 | Date | Learning | Evidence | Applies to | Status |
 | --- | --- | --- | --- | --- |
 | 2026-12-27 | Address copycats and authority without a registry upfront in positioning and overview docs instead of burying the answer in resolver docs. | Docs audit and trust update (`ebafdcd`, `resolve-and-import-a-url.md`) showed readers raise spoofing and authority questions before adopting the format. | Homepage, README, `product-marketing.md`, overview guides | active |
-| 2026-12-28 | Do not give end-user participants a standalone landing CTA inside OpenAjang itself, since the spec repository ships no hosted participant app; keep audience cards on organizers, event platforms, and app/directory builders, explain attendee benefits under How it works, and link to third-party apps from `/implementations/`. | Cross-surface positioning audit matched the participant anti-persona against `index.astro` and `README.md`; updated 2026-12-28 as independent third-party apps are listed at `/implementations/`. | Homepage, README, site navigation | active |
-| 2026-12-28 | Pair every verification claim with its exact boundary (three first-party reference implementations in this repo, third-party `0.1` projects listed separately on `/implementations/`, and broad external organizer field-testing still open). | `TEST-REPORT.md` evidence-limits section, `/implementations/`, and `0.1` working-draft honesty rules. | Positioning, versioning docs, release notes | active |
+| 2026-12-28 | Do not give end-user participants a standalone landing CTA inside OpenAjang itself, since the spec repository ships no hosted participant app; keep audience cards on organizers, event platforms, and app/directory builders, explain attendee benefits under How it works, and link to standalone apps from `/implementations/`. | Cross-surface positioning audit matched the participant anti-persona against `index.astro` and `README.md`; updated 2026-12-28 as standalone apps are listed at `/implementations/`. | Homepage, README, site navigation | active |
+| 2026-12-28 | Pair every verification claim with its exact boundary (three reference implementations in this repo, standalone `0.1` projects listed separately on `/implementations/`, and external organizer or independent-team field-testing still open). | `TEST-REPORT.md` evidence-limits section, `/implementations/`, and `0.1` working-draft honesty rules. | Positioning, versioning docs, release notes | active |
 
 ## Changelog
 
 *Newest first. One line per revision: what changed and why.*
 
-- v4 (2026-12-28): Added `/implementations/` third-party directory to proof points, narrowed "Not yet available" accordingly, and updated learnings #2 and #3 for consistency.
+- v4 (2026-12-28): Added `/implementations/` directory to proof points, narrowed "Not yet available" accordingly, and updated learnings #2 and #3 for consistency.
 - v3 (2026-12-27) adds Open Evnt and OpenTechEvents to the competitive landscape based on the December spec review.
 - v2 (2026-12-27): Added converter/bridge maintainers, added the copycat and lookalike-domain objection, refreshed proof points from `TEST-REPORT.md` (`0.1.0-rc.8` TS, `0.1.0rc5` Python, `42/42` 3-adapter HTTP interop, live HTTPS, Validator Compare tab), and logged three active positioning/docs learnings.
 - v1 (2026-12-26): Initial context documenting OpenAjang positioning, tool-level audience split, anti-personas, and split brand voice.
