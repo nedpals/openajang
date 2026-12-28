@@ -1,20 +1,43 @@
-// Mechanical checks for the built site and the guide sources. Run after `pnpm build`.
+// Mechanical checks for the built site, guide sources, and implementation entries. Run after `pnpm build`.
 //   1. Every internal link and #anchor in dist/ resolves.
 //   2. Guide Markdown contains no em or en dashes outside code.
 //   3. Guide Markdown contains no bare internal GitHub issue references outside code.
 //   4. Every ```json fence in a guide is a complete document that passes the
 //      Python reference validator (fragments belong in ```jsonc fences).
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+//   5. Implementation entries in src/content/implementations/*.md have valid
+//      frontmatter, no em or en dashes, no bare issue references, no banned phrases,
+//      and no orphaned screenshots in src/assets/implementations/.
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { implementationRoles, parseImplementationMarkdown } from '../src/lib/implementations.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
 const repo = join(site, '..', '..');
 const dist = join(site, 'dist');
 const guides = join(site, 'src', 'content', 'guides');
+const implementationsDir = join(site, 'src', 'content', 'implementations');
+const implementationAssetsDir = join(site, 'src', 'assets', 'implementations');
 const errors = [];
+const warnings = [];
+
+const bareIssuePattern =
+  /\((?:[^()]*\b(?:issues?|prs?|see|per|from|ref)\s+)?#\d+(?:\s*,\s*#\d+)*\)|\b(?:issues?|pr)\s+#\d+\b/i;
+
+function checkMarkdownProse(label, text) {
+  const prose = text.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '');
+  prose.split('\n').forEach((line) => {
+    if (/[–—]/.test(line)) errors.push(`${label}: em or en dash in prose: ${line.trim().slice(0, 60)}`);
+    // Strip markdown link targets and inline HTML tags so fragment anchors
+    // (e.g. (/spec/#51-identity)) and attribute URLs are ignored.
+    const withoutLinks = line.replace(/\]\([^)]*\)/g, ']').replace(/<[^>]+>/g, '');
+    if (bareIssuePattern.test(withoutLinks)) {
+      errors.push(`${label}: bare GitHub issue reference in prose: ${line.trim().slice(0, 80)}`);
+    }
+  });
+}
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -65,7 +88,7 @@ for (const file of pages) {
   }
 }
 
-// 2 and 3. Guide sources.
+// 2, 3, and 4. Guide sources.
 const pythonCandidates = [
   join(repo, 'packages', 'python', '.venv', 'bin', 'python'),
   join(repo, '.venv', 'bin', 'python'),
@@ -75,16 +98,7 @@ const samples = [];
 const sources = existsSync(guides) ? readdirSync(guides).filter((name) => name.endsWith('.md')) : [];
 for (const name of sources) {
   const text = readFileSync(join(guides, name), 'utf8');
-  const prose = text.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '');
-  prose.split('\n').forEach((line) => {
-    if (/[–—]/.test(line)) errors.push(`${name}: em or en dash in prose: ${line.trim().slice(0, 60)}`);
-    // Strip markdown link targets and inline HTML tags so fragment anchors
-    // (e.g. (/spec/#51-identity)) and attribute URLs are ignored.
-    const withoutLinks = line.replace(/\]\([^)]*\)/g, ']').replace(/<[^>]+>/g, '');
-    if (/\((?:[^()]*\b(?:issues?|prs?|see|per|from|ref)\s+)?#\d+(?:\s*,\s*#\d+)*\)|\b(?:issues?|pr)\s+#\d+\b/i.test(withoutLinks)) {
-      errors.push(`${name}: bare GitHub issue reference in prose: ${line.trim().slice(0, 80)}`);
-    }
-  });
+  checkMarkdownProse(name, text);
   let count = 0;
   for (const match of text.matchAll(/^```json[ \t]*\n([\s\S]*?)^```/gm)) {
     count += 1;
@@ -108,9 +122,148 @@ if (samples.length > 0) {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// 5. Implementation Markdown listings.
+const allowedImplementationRoles = new Set(implementationRoles);
+const allowedFrontmatterKeys = new Set([
+  'name',
+  'role',
+  'tagline',
+  'repo',
+  'live',
+  'license',
+  'trustNote',
+  'featured',
+  'order',
+  'screenshotAlt',
+  'screenshotUrl',
+  'screenshotWaitForSelector',
+  'screenshotWaitForMs',
+]);
+const bannedImplementationPhrases = /\b(ecosystem|seamless|robust|leverage|crucial|platform replacement)\b/i;
+const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
+const isHttpsUrl = (value) => {
+  if (typeof value !== 'string' || !value.startsWith('https://')) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+};
+
+const implementationFiles = existsSync(implementationsDir)
+  ? readdirSync(implementationsDir).filter((name) => name.endsWith('.md')).sort()
+  : [];
+const implementationSlugs = new Set(implementationFiles.map((file) => file.slice(0, -'.md'.length)));
+
+for (const file of implementationFiles) {
+  const slug = file.slice(0, -'.md'.length);
+  const label = `implementations/${file}`;
+  const raw = readFileSync(join(implementationsDir, file), 'utf8');
+  let parsed;
+  try {
+    parsed = parseImplementationMarkdown(raw);
+  } catch (error) {
+    errors.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+    continue;
+  }
+  const { data, body } = parsed;
+
+  for (const key of Object.keys(data)) {
+    if (!allowedFrontmatterKeys.has(key)) {
+      errors.push(`${label}: unknown frontmatter key "${key}"`);
+    }
+  }
+  for (const field of ['name', 'role', 'tagline', 'repo']) {
+    if (!isNonEmptyString(data[field])) {
+      errors.push(`${label}: missing or empty required frontmatter field "${field}"`);
+    }
+  }
+  if (data.role !== undefined && !allowedImplementationRoles.has(data.role)) {
+    errors.push(`${label}: invalid role "${data.role}" (expected one of: ${implementationRoles.join(', ')})`);
+  }
+  if (typeof data.tagline === 'string' && data.tagline.length > 180) {
+    errors.push(`${label}: tagline exceeds 180 characters (${data.tagline.length})`);
+  }
+  if (data.repo !== undefined && !isHttpsUrl(data.repo)) {
+    errors.push(`${label}: repo must be a valid https:// URL`);
+  }
+  if (data.live !== undefined && !isHttpsUrl(data.live)) {
+    errors.push(`${label}: live must be a valid https:// URL`);
+  }
+  if (data.license !== undefined && !isNonEmptyString(data.license)) {
+    errors.push(`${label}: license must be a non-empty string`);
+  }
+  if (data.trustNote !== undefined && !isNonEmptyString(data.trustNote)) {
+    errors.push(`${label}: trustNote must be a non-empty string`);
+  }
+  if (data.featured !== undefined && typeof data.featured !== 'boolean') {
+    errors.push(`${label}: featured must be a boolean`);
+  }
+  if (data.order !== undefined && (typeof data.order !== 'number' || !Number.isInteger(data.order))) {
+    errors.push(`${label}: order must be an integer`);
+  }
+  if (data.screenshotAlt !== undefined && !isNonEmptyString(data.screenshotAlt)) {
+    errors.push(`${label}: screenshotAlt must be a non-empty string`);
+  }
+  if (data.screenshotUrl !== undefined && !isHttpsUrl(data.screenshotUrl)) {
+    errors.push(`${label}: screenshotUrl must be a valid https:// URL`);
+  }
+  if (data.screenshotWaitForSelector !== undefined && !isNonEmptyString(data.screenshotWaitForSelector)) {
+    errors.push(`${label}: screenshotWaitForSelector must be a non-empty string`);
+  }
+  if (
+    data.screenshotWaitForMs !== undefined &&
+    (typeof data.screenshotWaitForMs !== 'number' ||
+      !Number.isInteger(data.screenshotWaitForMs) ||
+      data.screenshotWaitForMs < 0 ||
+      data.screenshotWaitForMs > 30000)
+  ) {
+    errors.push(`${label}: screenshotWaitForMs must be an integer between 0 and 30000`);
+  }
+
+  // Frontmatter prose + Markdown body checks.
+  const proseFields = [
+    ['name', data.name],
+    ['tagline', data.tagline],
+    ['trustNote', data.trustNote],
+    ['screenshotAlt', data.screenshotAlt],
+  ];
+  for (const [field, value] of proseFields) {
+    if (typeof value !== 'string') continue;
+    if (/[–—]/.test(value)) errors.push(`${label}: em or en dash in ${field}: ${value.slice(0, 60)}`);
+    if (bareIssuePattern.test(value)) errors.push(`${label}: bare GitHub issue reference in ${field}: ${value.slice(0, 80)}`);
+    const match = bannedImplementationPhrases.exec(value);
+    if (match) errors.push(`${label}: banned phrase "${match[0]}" in ${field}`);
+  }
+  checkMarkdownProse(label, body);
+  const bodyProse = body.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '');
+  const bodyMatch = bannedImplementationPhrases.exec(bodyProse);
+  if (bodyMatch) errors.push(`${label}: banned phrase "${bodyMatch[0]}" in body`);
+
+  const pngPath = join(implementationAssetsDir, `${slug}.png`);
+  if ((data.screenshotUrl !== undefined || data.screenshotAlt !== undefined) && !existsSync(pngPath)) {
+    warnings.push(
+      `${label}: screenshot metadata set without packages/site/src/assets/implementations/${slug}.png (capture with: pnpm run site:screenshots --only ${slug})`,
+    );
+  }
+}
+
+if (existsSync(implementationAssetsDir)) {
+  for (const file of readdirSync(implementationAssetsDir).filter((name) => name.endsWith('.png')).sort()) {
+    const slug = file.slice(0, -'.png'.length);
+    if (!implementationSlugs.has(slug)) {
+      errors.push(`assets/implementations/${file}: orphaned screenshot with no matching src/content/implementations/${slug}.md`);
+    }
+  }
+}
+
+for (const warning of warnings) {
+  console.warn(`note: ${warning}`);
+}
 if (errors.length > 0) {
   console.error(errors.join('\n'));
   console.error(`\n${errors.length} problem(s).`);
   process.exit(1);
 }
-console.log(`ok: ${pages.length} pages, ${sources.length} guides, ${samples.length} json samples.`);
+console.log(`ok: ${pages.length} pages, ${sources.length} guides, ${implementationFiles.length} implementations, ${samples.length} json samples.`);

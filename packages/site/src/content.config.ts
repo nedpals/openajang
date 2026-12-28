@@ -2,6 +2,13 @@ import { defineCollection } from 'astro:content';
 import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
 import { sectionIds } from './lib/docs-nav';
+import { implementationRoles } from './lib/implementations';
+
+const nonEmptyString = z.string().trim().min(1);
+
+const httpsUrl = z
+  .url()
+  .refine((value) => value.startsWith('https://'), 'Must use https://');
 
 // The documents live at the repo root; the site renders them in place.
 const docs = defineCollection({
@@ -19,4 +26,26 @@ const guides = defineCollection({
   })
 });
 
-export const collections = { docs, guides };
+// Independent third-party implementations; one Markdown file per project.
+const implementations = defineCollection({
+  loader: glob({ base: './src/content/implementations', pattern: '**/*.md' }),
+  schema: z
+    .object({
+      name: nonEmptyString,
+      role: z.enum(implementationRoles),
+      tagline: z.string().trim().min(1).max(180),
+      repo: httpsUrl,
+      live: httpsUrl.optional(),
+      license: nonEmptyString.optional(),
+      trustNote: nonEmptyString.optional(),
+      featured: z.boolean().default(false),
+      order: z.number().int().optional(),
+      screenshotAlt: nonEmptyString.optional(),
+      screenshotUrl: httpsUrl.optional(),
+      screenshotWaitForSelector: nonEmptyString.optional(),
+      screenshotWaitForMs: z.number().int().min(0).max(30000).optional()
+    })
+    .strict()
+});
+
+export const collections = { docs, guides, implementations };

@@ -1,0 +1,361 @@
+---
+import { Image } from 'astro:assets';
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import {
+  groupImplementationsByRole,
+  resolveImplementationScreenshot,
+  roleBadgeLabel,
+} from '../lib/implementations';
+
+const entries = await getCollection('implementations');
+const groups = groupImplementationsByRole(entries);
+
+const renderedGroups = await Promise.all(
+  groups.map(async (group) => ({
+    ...group,
+    items: await Promise.all(
+      group.entries.map(async (entry) => ({
+        entry,
+        screenshot: resolveImplementationScreenshot(entry.id),
+        Content: (await render(entry)).Content,
+      })),
+    ),
+  })),
+);
+
+const newEntryTemplate = [
+  '---',
+  'name: Your Project',
+  'role: reader',
+  'tagline: One plain sentence about what it does with OpenAjang.',
+  'repo: https://github.com/you/your-project',
+  '---',
+  '',
+  'Briefly describe what your project does and which OpenAjang 0.1 features it supports.',
+  '',
+].join('\n');
+
+const addOnGitHubUrl =
+  `https://github.com/nedpals/openajang/new/master/packages/site/src/content/implementations` +
+  `?filename=your-project.md&value=${encodeURIComponent(newEntryTemplate)}`;
+const submitIssueUrl =
+  'https://github.com/nedpals/openajang/issues/new?template=list-implementation.yml';
+---
+<Base
+  title="OpenAjang implementations"
+  description="Third-party apps, converters, and tools that work with OpenAjang 0.1."
+  wide
+>
+  <div class="page-head">
+    <h1>Implementations</h1>
+    <p class="lead">
+      Third-party apps, converters, and tools that work with OpenAjang 0.1.
+    </p>
+  </div>
+
+  <aside class="independence-note" aria-label="Independence and hosting notice">
+    <p>
+      <strong>Independent projects.</strong> Listing here does not imply endorsement, official status, or organizer verification.
+      Live links point to independently hosted instances that can also be self-hosted.
+    </p>
+  </aside>
+
+  {renderedGroups.map((group) => (
+    <section id={group.id} class="role-section" aria-labelledby={`heading-${group.id}`}>
+      <h2 id={`heading-${group.id}`}>{group.label}</h2>
+      <div class="impl-list">
+        {group.items.map(({ entry, screenshot, Content }) => {
+          const { name, role, tagline, license, repo, live, trustNote, screenshotAlt } = entry.data;
+          return (
+            <article id={entry.id} class="impl-card">
+              <div class:list={['impl-top', { 'impl-top--no-media': !screenshot }]}>
+                {screenshot && (
+                  <div class="impl-media">
+                    <Image
+                      src={screenshot}
+                      alt={screenshotAlt ?? `${name} preview`}
+                      widths={[640, 1280]}
+                      sizes="(max-width: 780px) calc(100vw - 4.5rem), 352px"
+                      loading="eager"
+                    />
+                  </div>
+                )}
+                <div class="impl-overview">
+                  <div class="impl-head">
+                    <h3>{name}</h3>
+                    <div class="impl-badges">
+                      <span class="badge badge-role">{roleBadgeLabel(role)}</span>
+                      {license && <span class="badge">{license}</span>}
+                    </div>
+                  </div>
+                  <p class="impl-tagline">{tagline}</p>
+                </div>
+              </div>
+              <div class="impl-details">
+                <div class="impl-body">
+                  <Content />
+                </div>
+                {trustNote && (
+                  <div class="trust-note" role="note">
+                    <p><strong>Trust boundary:</strong> {trustNote}</p>
+                  </div>
+                )}
+                <div class="impl-actions">
+                  {live && (
+                    <a class="button" href={live}>Open {name}</a>
+                  )}
+                  <a class="button secondary" href={repo}>Source on GitHub</a>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  ))}
+
+  <section id="list-your-implementation" class="submit-section" aria-labelledby="submit-heading">
+    <h2 id="submit-heading">List your implementation</h2>
+    <p>
+      Listings are open to projects maintained outside this repository that meet three checks:
+    </p>
+    <ul>
+      <li>Reads, writes, converts, or validates OpenAjang <code>0.1</code> event documents or Atom feeds.</li>
+      <li>Keeps native organizer files distinct from unofficial or converted listings.</li>
+      <li>Links to a public HTTPS source repository.</li>
+    </ul>
+    <div class="submit-actions">
+      <a class="button" href={addOnGitHubUrl}>Add on GitHub</a>
+      <a class="button secondary" href={submitIssueUrl}>Submit via GitHub issue</a>
+    </div>
+    <p class="submit-note">
+      Add one Markdown file in your browser with four required frontmatter fields, or fill out the issue form.
+      Screenshots are optional; cards render cleanly without one, and local contributors or maintainers can capture a
+      16:10 preview with <code class="cmd">pnpm run site:screenshots --only &lt;slug&gt;</code>.
+    </p>
+  </section>
+</Base>
+
+<style>
+  .page-head {
+    max-width: 70ch;
+    margin: 1rem 0 1rem;
+  }
+  .page-head h1 { margin-top: 0; margin-bottom: .5rem; }
+  .lead { font-size: 1.15rem; font-weight: 300; line-height: 1.5; color: var(--fg); margin: 0; }
+
+  .independence-note {
+    max-width: 70ch;
+    margin: 0 0 2.25rem;
+    padding: .85rem 1.1rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--heading);
+    border-radius: 4px;
+    font-size: .92rem;
+    color: var(--fg);
+  }
+  .independence-note p { margin: 0; }
+
+  .role-section {
+    margin: 2.25rem 0;
+  }
+  .role-section h2 {
+    padding-bottom: .45rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 1.25rem;
+  }
+
+  .impl-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .impl-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    padding: 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .impl-top {
+    display: grid;
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    gap: 1.1rem 1.5rem;
+    align-items: center;
+  }
+  .impl-top--no-media {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .impl-overview {
+    min-width: 0;
+  }
+  .impl-details {
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+  }
+
+  .impl-media {
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--bg);
+  }
+  .impl-media :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+  }
+
+  .impl-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem .75rem;
+    margin-bottom: .6rem;
+  }
+  .impl-head h3 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+  }
+  .impl-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: .15rem .5rem;
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.4;
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+  }
+  .badge-role {
+    color: var(--heading);
+  }
+
+  .impl-tagline {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--fg);
+    line-height: 1.55;
+  }
+
+  .impl-body {
+    margin: 0 0 1rem;
+    font-size: .92rem;
+    line-height: 1.6;
+    color: var(--fg);
+  }
+  .impl-body :global(p) {
+    margin: 0 0 .75rem;
+  }
+  .impl-body :global(ul) {
+    margin: 0 0 .75rem;
+    padding-left: 1.25rem;
+  }
+  .impl-body :global(li) {
+    margin-bottom: .35rem;
+  }
+  .impl-body :global(code) {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: .85em;
+  }
+  .impl-body :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  .trust-note {
+    margin: 0 0 1rem;
+    padding: .75rem .95rem;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 3px;
+    font-size: .88rem;
+    line-height: 1.5;
+  }
+  .trust-note p {
+    margin: 0;
+  }
+
+  .impl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    align-items: center;
+  }
+  .impl-actions .button {
+    font-size: .88rem;
+  }
+
+  .submit-section {
+    margin: 2.75rem 0 1rem;
+    padding: 1.5rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    max-width: 70ch;
+  }
+  .submit-section h2 {
+    margin-top: 0;
+  }
+  .submit-section ul {
+    margin: 0 0 1rem;
+    padding-left: 1.35rem;
+  }
+  .submit-section li {
+    margin-bottom: .4rem;
+  }
+  .submit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    align-items: center;
+    margin: 1rem 0 .85rem;
+  }
+  .submit-actions .button {
+    font-size: .9rem;
+  }
+  .submit-note {
+    margin: 0;
+    font-size: .88rem;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .submit-section code.cmd {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 780px) {
+    .impl-top {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+    .submit-section code.cmd {
+      white-space: normal;
+    }
+  }
+  @media (max-width: 600px) {
+    .impl-card,
+    .submit-section {
+      padding: 1rem;
+    }
+  }
+</style>

@@ -1,0 +1,76 @@
+name: List an OpenAjang implementation
+description: Submit a third-party app, converter, directory, publisher, or library for /implementations/
+title: "List implementation: "
+labels:
+  - documentation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to submit a project maintained outside the OpenAjang specification repository for listing on `/implementations/`. Prefer a direct pull request? You can add a Markdown file in your browser from `packages/site/src/content/implementations/`.
+  - type: input
+    id: name
+    attributes:
+      label: Project name
+      placeholder: Example Reader
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Primary role
+      options:
+        - reader
+        - converter
+        - publisher
+        - directory
+        - library
+    validations:
+      required: true
+  - type: input
+    id: tagline
+    attributes:
+      label: One-sentence tagline
+      description: Plain, under 180 characters. Used on the homepage strip and card lead.
+      placeholder: Reads OpenAjang event files and Atom feeds in the browser.
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: Source repository URL
+      description: Must be a public HTTPS URL.
+      placeholder: https://github.com/example/event-reader
+    validations:
+      required: true
+  - type: input
+    id: live
+    attributes:
+      label: Live URL (optional)
+      description: Public HTTPS URL of a hosted instance, if one exists.
+      placeholder: https://reader.example.org
+    validations:
+      required: false
+  - type: input
+    id: license
+    attributes:
+      label: License (optional)
+      placeholder: MIT
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: Short description and OpenAjang features
+      description: Briefly describe what the project does and which OpenAjang 0.1 features or packages it uses. Mention any trust boundary (for example, unofficial or converted listings).
+      placeholder: |
+        A short paragraph plus 2 to 4 concrete OpenAjang 0.1 capabilities.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This project works with OpenAjang 0.1, keeps native and converted provenance honest (converted listings stay unverified), and is maintained outside the OpenAjang specification repository.
+          required: true

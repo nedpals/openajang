@@ -20,6 +20,7 @@
     "generate:ics": "pnpm run build && node scripts/generate-ics.mjs",
     "site:dev": "pnpm --filter @openajang/site run dev",
     "site:build": "pnpm --filter @openajang/site run build",
+    "site:screenshots": "node scripts/capture-implementation-screenshots.mjs",
     "test:ui": "pnpm --filter @openajang/site run test:ui",
     "test:site-e2e": "node scripts/site-e2e.mjs"
   },
