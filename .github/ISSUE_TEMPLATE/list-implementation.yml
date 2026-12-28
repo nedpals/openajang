@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this form to submit a project maintained outside the OpenAjang specification repository for listing on `/implementations/`. Prefer a direct pull request? You can add a Markdown file in your browser from `packages/site/src/content/implementations/`.
+        Submit a third-party project for `/implementations/`. If you'd rather open a pull request, add a Markdown file directly in `packages/site/src/content/implementations/`.
   - type: input
     id: name
     attributes:
@@ -31,7 +31,7 @@ body:
     id: tagline
     attributes:
       label: One-sentence tagline
-      description: Plain, under 180 characters. Used on the homepage strip and card lead.
+      description: One plain sentence, under 180 characters. Shown on the project card.
       placeholder: Reads OpenAjang event files and Atom feeds in the browser.
     validations:
       required: true
@@ -39,7 +39,7 @@ body:
     id: repo
     attributes:
       label: Source repository URL
-      description: Must be a public HTTPS URL.
+      description: Public HTTPS URL.
       placeholder: https://github.com/example/event-reader
     validations:
       required: true
@@ -47,7 +47,7 @@ body:
     id: live
     attributes:
       label: Live URL (optional)
-      description: Public HTTPS URL of a hosted instance, if one exists.
+      description: Public HTTPS URL, if hosted.
       placeholder: https://reader.example.org
     validations:
       required: false
@@ -62,9 +62,9 @@ body:
     id: description
     attributes:
       label: Short description and OpenAjang features
-      description: Briefly describe what the project does and which OpenAjang 0.1 features or packages it uses. Mention any trust boundary (for example, unofficial or converted listings).
+      description: What the project does, which OpenAjang 0.1 features or packages it uses, and any trust caveats (for example, if it converts or mirrors listings).
       placeholder: |
-        A short paragraph plus 2 to 4 concrete OpenAjang 0.1 capabilities.
+        A short paragraph and a few bullet points on what it supports.
     validations:
       required: true
   - type: checkboxes
@@ -72,5 +72,5 @@ body:
     attributes:
       label: Confirmation
       options:
-        - label: This project works with OpenAjang 0.1, keeps native and converted provenance honest (converted listings stay unverified), and is maintained outside the OpenAjang specification repository.
+        - label: This project works with OpenAjang 0.1, is maintained outside this repository, and labels any converted or unofficial listings as unverified.
           required: true

@@ -28,11 +28,11 @@ const newEntryTemplate = [
   '---',
   'name: Your Project',
   'role: reader',
-  'tagline: One plain sentence about what it does with OpenAjang.',
+  'tagline: One sentence on what your project does with OpenAjang.',
   'repo: https://github.com/you/your-project',
   '---',
   '',
-  'Briefly describe what your project does and which OpenAjang 0.1 features it supports.',
+  'Describe what your project does and which OpenAjang 0.1 features it uses. Note any trust caveats if it converts or mirrors listings.',
   '',
 ].join('\n');
 
@@ -56,8 +56,8 @@ const submitIssueUrl =
 
   <aside class="independence-note" aria-label="Independence and hosting notice">
     <p>
-      <strong>Independent projects.</strong> Listing here does not imply endorsement, official status, or organizer verification.
-      Live links point to independently hosted instances that can also be self-hosted.
+      These projects are maintained outside this repository. A listing does not mean endorsement,
+      official status, or organizer verification, and live links go to externally hosted instances.
     </p>
   </aside>
 
@@ -98,14 +98,14 @@ const submitIssueUrl =
                 </div>
                 {trustNote && (
                   <div class="trust-note" role="note">
-                    <p><strong>Trust boundary:</strong> {trustNote}</p>
+                    <p><strong>Trust note:</strong> {trustNote}</p>
                   </div>
                 )}
                 <div class="impl-actions">
                   {live && (
                     <a class="button" href={live}>Open {name}</a>
                   )}
-                  <a class="button secondary" href={repo}>Source on GitHub</a>
+                  <a class="button secondary" href={repo}>View source</a>
                 </div>
               </div>
             </article>
@@ -118,21 +118,21 @@ const submitIssueUrl =
   <section id="list-your-implementation" class="submit-section" aria-labelledby="submit-heading">
     <h2 id="submit-heading">List your implementation</h2>
     <p>
-      Listings are open to projects maintained outside this repository that meet three checks:
+      Built something outside this repository that works with OpenAjang 0.1? Add it here if it:
     </p>
     <ul>
       <li>Reads, writes, converts, or validates OpenAjang <code>0.1</code> event documents or Atom feeds.</li>
       <li>Keeps native organizer files distinct from unofficial or converted listings.</li>
-      <li>Links to a public HTTPS source repository.</li>
+      <li>Has a public HTTPS source repository.</li>
     </ul>
     <div class="submit-actions">
       <a class="button" href={addOnGitHubUrl}>Add on GitHub</a>
-      <a class="button secondary" href={submitIssueUrl}>Submit via GitHub issue</a>
+      <a class="button secondary" href={submitIssueUrl}>Open an issue</a>
     </div>
     <p class="submit-note">
-      Add one Markdown file in your browser with four required frontmatter fields, or fill out the issue form.
-      Screenshots are optional; cards render cleanly without one, and local contributors or maintainers can capture a
-      16:10 preview with <code class="cmd">pnpm run site:screenshots --only &lt;slug&gt;</code>.
+      Create one Markdown file in your browser (four fields required) or use the issue form.
+      Screenshots are optional. To capture a 16:10 preview locally, run
+      <code class="cmd">pnpm run site:screenshots --only &lt;slug&gt;</code>.
     </p>
   </section>
 </Base>

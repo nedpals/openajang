@@ -73,13 +73,13 @@ When multiple tools want to implement the same key, create a candidate profile d
 
 Each listed project lives in its own Markdown file under `packages/site/src/content/implementations/`, so separate pull requests do not conflict on a shared list.
 
-To list an independent project that works with OpenAjang `0.1`:
+To add a third-party project that works with OpenAjang `0.1`:
 
-- **Fastest (in your browser):** click **Add on GitHub** on `/implementations/` to create `packages/site/src/content/implementations/<slug>.md` with the 4 required frontmatter fields (`name`, `role`, `tagline`, `repo`) and a short Markdown body.
-- **No PR needed:** submit the **List an OpenAjang implementation** GitHub issue form (`.github/ISSUE_TEMPLATE/list-implementation.yml`).
-- **Locally (optional screenshot):** run `pnpm run site:screenshots --only <slug>` to capture a `1280x800` light-mode preview at `packages/site/src/assets/implementations/<slug>.png` (cards work cleanly without one), then run `pnpm --filter @openajang/site run build && pnpm --filter @openajang/site run check:docs` and open a pull request.
+- Click **Add on GitHub** on `/implementations/` to create `packages/site/src/content/implementations/<slug>.md` with the four required frontmatter fields (`name`, `role`, `tagline`, `repo`) and a short Markdown body.
+- Or submit the **List an OpenAjang implementation** issue form (`.github/ISSUE_TEMPLATE/list-implementation.yml`) instead of opening a pull request.
+- Screenshots are optional. To capture a `1280x800` light-mode preview locally, run `pnpm run site:screenshots --only <slug>`, then check the site with `pnpm --filter @openajang/site run build && pnpm --filter @openajang/site run check:docs`.
 
-Listed projects must conform to OpenAjang `0.1`, keep native vs. converted provenance honest (converted listings stay `unverified` until an organizer publishes a native `source-linked` file), and be maintained outside the specification repository. Listing a project does not imply endorsement or organizer verification.
+Listed projects must work with OpenAjang `0.1`, live outside this repository, and label converted or unofficial listings as `unverified` until an organizer publishes a native `source-linked` file. A listing does not mean endorsement or organizer verification.
 
 ## Voice and writing style
 

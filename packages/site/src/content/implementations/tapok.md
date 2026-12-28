@@ -1,7 +1,7 @@
 ---
 name: Tapok
 role: reader
-tagline: "Local-first personal event reader PWA for OpenAjang announcements and Atom feeds."
+tagline: "Browse Davao events, follow Atom feeds, and save OpenAjang links offline without an account."
 repo: https://github.com/nedpals/tapok
 live: https://tapok.nedpals.xyz
 license: MIT
@@ -11,9 +11,10 @@ screenshotAlt: "Tapok event reader showing the Davao events directory, filters, 
 screenshotWaitForMs: 1200
 ---
 
-Browse a Davao community directory, follow Atom feeds, paste OpenAjang event links, and save events offline in IndexedDB without an account. Tapok runs as a self-hostable PWA backed by a stateless Hono and Node proxy built on `@openajang/core`, `@openajang/feeds`, and `@openajang/resolver` (`0.1.0-rc.8`).
+Tapok stores saved events in IndexedDB as an installable PWA. A stateless Hono and Node proxy handles cross-origin fetches with SSRF checks and DNS pinning, built on `@openajang/core`, `@openajang/feeds`, and `@openajang/resolver` (`0.1.0-rc.8`).
 
-- Refreshes saved events with `ETag` and `Last-Modified`, backed by SSRF and DNS-pinning checks.
-- Compares changed origins, event IDs, and registration URLs side by side when conflicts appear.
-- Shares `/event?url=...` links with escaped Open Graph and Twitter meta tags, plus native and bridged labels from `openajang:provenance-unstable`.
-- Exports and imports OPML 2.0 subscription lists and JSON backups, with Docker self-hosting.
+- Refreshes saved events with `ETag` and `Last-Modified`, and falls back to HTML rediscovery on `404`.
+- Compares changed origins, event IDs, and registration URLs side by side when sources conflict.
+- Labels feeds and events as native or bridged using origin checks and `openajang:provenance-unstable`.
+- Adds escaped Open Graph and Twitter meta tags to shared `/event?url=...` links.
+- Imports and exports OPML 2.0 lists and JSON backups, with a Dockerfile for self-hosting.
