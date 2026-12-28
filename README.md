@@ -229,18 +229,12 @@ npm install @openajang/core@next @openajang/resolver@next @openajang/feeds@next
 uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packages/python"
 ```
 
-## Implementations
-
-Third-party `0.1` projects outside this repository (see [Implementations](https://openajang.nedpals.xyz/implementations/) for full details and listing instructions):
-
-- [Tapok](https://tapok.nedpals.xyz) ([source](https://github.com/nedpals/tapok)): local-first personal event reader for OpenAjang announcements and Atom feeds.
-- [Lintas](https://lintas.up.railway.app) ([source](https://github.com/nedpals/lintas)): converter turning public event listings into unofficial, `unverified` OpenAjang Atom feeds and JSON documents.
-
 ## Documentation
 
 - [Documentation site](https://openajang.nedpals.xyz/docs/)
 - [Event builder](https://openajang.nedpals.xyz/builder/)
 - [Validator](https://openajang.nedpals.xyz/validator/)
+- [Implementations](https://openajang.nedpals.xyz/implementations/)
 - [Core specification](SPEC.md)
 - [JSON Schema](schema/0.1/event.json)
 - [Example events](examples/)
