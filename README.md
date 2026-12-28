@@ -229,11 +229,21 @@ npm install @openajang/core@next @openajang/resolver@next @openajang/feeds@next
 uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packages/python"
 ```
 
+## Built with OpenAjang
+
+Two standalone projects implement the `0.1` draft outside this repository. OpenAjang is a format and specification, not a central service; listing a project does not imply endorsement or organizer verification, and live links below are independently hosted instances that can also be self-hosted.
+
+- [Tapok](https://tapok.nedpals.xyz) ([source, MIT](https://github.com/nedpals/tapok)): local-first personal event reader PWA for following OpenAjang event links and Atom feeds offline.
+- [Lintas](https://lintas.up.railway.app) ([source, MIT](https://github.com/nedpals/lintas)): event listing converter that serves OpenAjang Atom feeds and hosted JSON documents from public event pages. Its converted listings are unofficial and `unverified` until an organizer publishes a native `source-linked` file.
+
+See [Implementations](https://openajang.nedpals.xyz/implementations/) for full details, trust boundaries, and how to add a `0.1` project.
+
 ## Documentation
 
 - [Documentation site](https://openajang.nedpals.xyz/docs/)
 - [Event builder](https://openajang.nedpals.xyz/builder/)
 - [Validator](https://openajang.nedpals.xyz/validator/)
+- [Implementations](https://openajang.nedpals.xyz/implementations/)
 - [Core specification](SPEC.md)
 - [JSON Schema](schema/0.1/event.json)
 - [Example events](examples/)
@@ -252,10 +262,9 @@ particularly useful on which fields are hard to write, which descriptions lead
 to wrong assumptions, and whether venue changes, postponements, and cancellations
 reach people who saved the event.
 
-This is a working draft. The proposed authoring website, hosted directory, and
-participant app are possible implementations, not shipped services in this
-repository. The immediate goal is a small contract that independent publishers
-and consumers can implement and test.
+This is a working draft. OpenAjang does not ship a hosted directory or
+participant app in this repository. The immediate goal is a small contract
+that independent publishers and consumers can implement and test.
 
 ## License
 

@@ -21,6 +21,7 @@ Links to the OpenAjang specification, schemas, tools, sample files, provenance n
 - [Event builder](/builder/): creates and validates an event file or ready-made event webpage (ZIP) in your browser.
 - [Validator](/validator/): checks a document against the schema and the specification's rules.
 - [Repository](https://github.com/nedpals/openajang): specification sources, Python reference CLI, TypeScript packages, and tests. See [SDKs and tools](/docs/sdks-and-tools/) for usage.
+- [Implementations](/implementations/): third-party `0.1` apps and converters outside this repository.
 
 ## Examples and test results
 

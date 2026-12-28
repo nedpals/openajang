@@ -39,6 +39,7 @@ You want to accept an event URL from a visitor, save the event, refresh it, and 
 - [Display an imported event](/docs/display-an-imported-event/): dates, registration buttons, prices, and source attribution.
 - [Follow or run a directory feed](/docs/directory-feeds/): the optional Atom feed profile from both sides.
 - [Bridges, converters, and native handoff](/docs/bridges-and-reconciliation/): convert pages safely, publish converted feeds, and hand off to native organizer files.
+- [Implementations](/implementations/): third-party `0.1` apps and converters, with source links and trust notes.
 
 ### You are evaluating the format
 

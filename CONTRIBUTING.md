@@ -36,6 +36,8 @@ Keep each fact in one authoritative file and link to it from elsewhere instead o
 | Extension profiles | `extensions/*/PROFILE.md` and `experimental-extensions.md` | Candidate profile specs, schemas, fixtures, and summary index |
 | Tests and interop docs | `TEST-REPORT.md`, `tests/conformance/README.md`, `tests/interop/README.md`, `tests/interop/ADAPTER-PROTOCOL.md` | Suite descriptions, adapter protocol, verified counts, and live checks |
 | Release and local tools | `PUBLISHING.md` | Schema deployment, version maintenance, and npm OIDC releases |
+| Implementations directory | `packages/site/src/pages/implementations.astro`, `packages/site/src/content/implementations/*.md` | `/implementations/` (per-project Markdown entries) |
+| Implementation screenshots | `scripts/capture-implementation-screenshots.mjs` (`pnpm run site:screenshots`) | `packages/site/src/assets/implementations/<slug>.png` (`1280x800` light-mode previews) |
 
 Two overview guides inside `packages/site/src/content/guides/` hold shared cross-cutting concepts:
 
@@ -53,7 +55,7 @@ When a role guide touches those topics, summarize what the reader needs for the 
 - **Show concrete examples.** Pair abstract rules with a valid JSON snippet, an HTML `<link>` tag, or a runnable SDK call.
 - **Keep heading anchors stable.** Existing `#anchor` slugs may be linked from other guides or external sites. If you rename or remove a heading, update every internal link pointing to it (`check:docs` checks every built link and `#anchor`).
 
-## Two common contributor tasks
+## Common contributor tasks
 
 ### Fixing or clarifying a rule
 
@@ -66,6 +68,18 @@ If the behavior itself is ambiguous, missing, or contradicts what a test or SDK 
 For a small illustrative experiment, add a row to [experimental-extensions.md](experimental-extensions.md) and the summary table in `packages/site/src/content/guides/extensions.md`.
 
 When multiple tools want to implement the same key, create a candidate profile directory under `extensions/<name>/` with `PROFILE.md`, `schema.json`, and `fixtures.json` (plus `fallback-cases.json` if helpful), following the format in [EXTENSIONS.md](EXTENSIONS.md).
+
+### Listing an implementation
+
+Each listed project lives in its own Markdown file under `packages/site/src/content/implementations/`, so separate pull requests do not conflict on a shared list.
+
+To list an independent project that works with OpenAjang `0.1`:
+
+- **Fastest (in your browser):** click **Add on GitHub** on `/implementations/` to create `packages/site/src/content/implementations/<slug>.md` with the 4 required frontmatter fields (`name`, `role`, `tagline`, `repo`) and a short Markdown body.
+- **No PR needed:** submit the **List an OpenAjang implementation** GitHub issue form (`.github/ISSUE_TEMPLATE/list-implementation.yml`).
+- **Locally (optional screenshot):** run `pnpm run site:screenshots --only <slug>` to capture a `1280x800` light-mode preview at `packages/site/src/assets/implementations/<slug>.png` (cards work cleanly without one), then run `pnpm --filter @openajang/site run build && pnpm --filter @openajang/site run check:docs` and open a pull request.
+
+Listed projects must conform to OpenAjang `0.1`, keep native vs. converted provenance honest (converted listings stay `unverified` until an organizer publishes a native `source-linked` file), and be maintained outside the specification repository. Listing a project does not imply endorsement or organizer verification.
 
 ## Voice and writing style
 
@@ -152,6 +166,7 @@ When a change affects behavior, public APIs, or counts, update the matching file
 | Conversion adapters (`packages/core/src/{adapters,icalendar}.ts`, `tools/`) | `CONVERSIONS.md`, `generated/`, `tests/conformance/adapters.json`, `TEST-REPORT.md`, `packages/site/src/content/guides/export-from-your-platform.md` |
 | Test, fixture, or interop counts | `TEST-REPORT.md`, `packages/site/src/content/guides/versioning-and-stability.md` |
 | Core schema or `openajang` contract version | Follow [PUBLISHING.md](PUBLISHING.md#maintaining-versions) and rerun `pnpm run generate:validator` |
+| Listed implementations (`packages/site/src/content/implementations/*.md`) | Optional screenshot in `packages/site/src/assets/implementations/<slug>.png`; no page edits needed |
 
 If you add or rename a guide in `packages/site/src/content/guides/`, check `packages/site/src/pages/index.astro`, `README.md`, and `PUBLISHING.md` for outbound links that should point to it.
 

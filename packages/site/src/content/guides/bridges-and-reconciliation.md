@@ -58,7 +58,7 @@ Three boundaries apply whenever you emit or read this extension:
 - Stability: never put volatile `retrieved_at` clocks inside the event JSON. Changing bytes on unchanged re-fetches breaks `ETag` caching and `updated_at` discipline.
 - Core fallback and trust: core `0.1` fields plus plain-text caveats in `description` or `status_note` must stay truthful if extensions are stripped. An in-document provenance extension is always a self-assertion by the serving publisher, never proof of source linkage or organizer identity.
 
-For how source linkage differs from self-asserted JSON fields, see [Trust, provenance, and copycats](/docs/trust-and-provenance/).
+For how source linkage differs from self-asserted JSON fields, see [Trust, provenance, and copycats](/docs/trust-and-provenance/). For a live third-party converter that emits this extension and redirects to native `/events.atom` feeds, see [Implementations](/implementations/#lintas).
 
 ## Promoting from a bridge copy to a native publisher
 
