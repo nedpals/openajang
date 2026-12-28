@@ -37,7 +37,7 @@ Map your database columns to the public OpenAjang fields ([spec §3.2](/spec/#32
 | Tagline | `summary` | Optional short plain-text summary. |
 | Event body | `description` | Plain text. Convert HTML or Markdown to plain text before export; consumers escape markup. |
 | Status and date-change history | `status`, `status_note`, `previous_starts_at` | See [Map organizer actions to lifecycle changes](#map-organizer-actions-to-lifecycle-changes). |
-| Start, end, and venue zone | `starts_at`, `ends_at`, `time_zone` | Date-times require an explicit UTC offset. When `time_zone` is set, format `starts_at` and `ends_at` with that zone's local offset (for example `+08:00` for `Asia/Manila`) rather than UTC `Z` from `Date.prototype.toISOString()`, or consumers will flag a `timezone-offset-mismatch` warning. |
+| Start, end, and venue zone | `starts_at`, `ends_at`, `time_zone` | Date-times require an explicit UTC offset. When setting `time_zone`, emit that zone's local offset (such as `+08:00` for `Asia/Manila`). Serializing UTC `Z` via `Date.prototype.toISOString()` triggers consumer `timezone-offset-mismatch` warnings. |
 | Dates set, hours undecided | `starts_at`, `ends_at` as `YYYY-MM-DD` | Emit calendar dates, never midnight. `ends_at` is inclusive, matching `starts_at` precision. |
 | Venue name, address, map pin | `location.physical` | Uppercase ISO 3166-1 alpha-2 `address.country`. For unannounced venues set `status: "to_be_announced"` and omit `name`; never write `TBA`. |
 | Online event page | `location.virtual` | Optional `status` (`confirmed`, `tentative`, `to_be_announced`), `url`, `platform`, and `instructions`. `url` is optional when `to_be_announced` or explained in `instructions`. |
@@ -177,7 +177,7 @@ etag: "b7e4c1d0"
 access-control-allow-origin: *
 ```
 
-Derive `ETag` from the served bytes so it changes whenever the output changes, and honor `If-None-Match` (or `If-Modified-Since`) with `304 Not Modified` on dynamic server-rendered endpoints just as static hosts do. Without HTTP cache validators, every consumer refresh downloads the full document and must diff the payload to avoid duplicate change checks. Keep HTTP validators separate from `updated_at`, and advance `updated_at` on material changes even when sending `ETag`. Add `access-control-allow-origin` only if browser clients fetch the JSON directly. Keep documents compact; resolvers enforce byte caps (1 MiB recommended).
+Derive `ETag` from the served bytes so it changes whenever the output changes. Dynamic endpoints should also answer `If-None-Match` or `If-Modified-Since` with `304 Not Modified`; without cache validators, every refresh re-downloads the full document. Keep HTTP validators separate from `updated_at`, and advance `updated_at` on material changes even when sending `ETag`. Add `access-control-allow-origin` only if browser clients fetch the JSON directly. Keep documents compact; resolvers enforce byte caps (1 MiB recommended).
 
 ## Add the discovery link to each event page
 
@@ -242,16 +242,16 @@ Test one live staging or production event on a public host:
 # 1. Document URL returns 200 with accepted media type and cache headers
 curl -sI https://events.example.org/example-community/build-night-november-2026/event.openajang.json
 
-# 1b. Conditional refresh with the returned ETag returns 304 Not Modified
+# 2. Conditional refresh with that ETag returns 304 Not Modified
 curl -sI -H 'If-None-Match: "<etag-from-step-1>"' https://events.example.org/example-community/build-night-november-2026/event.openajang.json
 
-# 2. Served document passes validation
+# 3. Served document passes validation
 curl -s https://events.example.org/example-community/build-night-november-2026/event.openajang.json -o event.json
 openajang validate event.json
 # Or from a local checkout:
 # uv --project packages/python run openajang validate event.json
 
-# 3. Server-rendered HTML contains the discovery link
+# 4. Server-rendered HTML contains the discovery link
 curl -s https://events.example.org/example-community/build-night-november-2026 | grep -i 'application/vnd.openajang+json'
 ```
 
