@@ -12,8 +12,7 @@
     "properties": {
       "description": {
         "type": "string",
-        "title": "Description",
-        "default": "A small JSON format for publishing public events at a URL."
+        "title": "Description"
       },
       "logo": {
         "type": "string",

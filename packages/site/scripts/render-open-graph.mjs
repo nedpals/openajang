@@ -5,7 +5,9 @@ import { loadCanvasKit } from '@freshcoat-js/engine/node';
 import { renderTemplate, describeWarning } from '@freshcoat-js/coatfile/render';
 
 const site = new URL('../', import.meta.url);
-const template = JSON.parse(await readFile(new URL('templates/open-graph.coat.json', site), 'utf8'));
+const siteTemplate = JSON.parse(await readFile(new URL('templates/open-graph.coat.json', site), 'utf8'));
+const sectionTemplate = JSON.parse(await readFile(new URL('templates/open-graph-section.coat.json', site), 'utf8'));
+const cards = JSON.parse(await readFile(new URL('templates/open-graph-cards.json', site), 'utf8'));
 const logo = await readFile(new URL('src/assets/openajang-logo.svg', site));
 const font = await readFile(new URL('src/assets/fonts/MerriweatherSans.ttf', site));
 const renderer = await createRenderer({
@@ -13,20 +15,21 @@ const renderer = await createRenderer({
   fonts: { 'Merriweather Sans': [font] },
 });
 try {
-  const [frame] = await renderTemplate(renderer, template, {
-    description: template.fields.properties.description.default,
-    logo: `data:image/svg+xml;base64,${logo.toString('base64')}`,
-  }, {
-    exports: [{ supersample: 2 }],
-  });
-  if (frame.warnings.length) {
-    throw new Error(frame.warnings.map(describeWarning).join('\n'));
+  const logoSrc = `data:image/svg+xml;base64,${logo.toString('base64')}`;
+  for (const { filename, ...copy } of Object.values(cards)) {
+    const template = 'title' in copy ? sectionTemplate : siteTemplate;
+    const [frame] = await renderTemplate(renderer, template, { ...copy, logo: logoSrc }, {
+      exports: [{ supersample: 2 }],
+    });
+    if (frame.warnings.length) {
+      throw new Error(`${filename}: ${frame.warnings.map(describeWarning).join('\n')}`);
+    }
+    if (frame.width !== 1200 || frame.height !== 630) {
+      throw new Error(`${filename}: unexpected Open Graph dimensions ${frame.width}×${frame.height}`);
+    }
+    await writeFile(new URL(`public/${filename}`, site), frame.bytes);
   }
-  if (frame.width !== 1200 || frame.height !== 630) {
-    throw new Error(`Unexpected Open Graph dimensions: ${frame.width}×${frame.height}`);
-  }
-  await writeFile(new URL('public/openajang-og.png', site), frame.bytes);
-  console.log('Rendered Freshcoat Open Graph image (1200×630, 2× supersampling).');
+  console.log('Rendered Freshcoat Open Graph images (1200×630, 2× supersampling).');
 
   const favicon = await readFile(new URL('static/favicon.svg', site));
   const [icon] = await renderTemplate(renderer, {
