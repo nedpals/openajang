@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  formatImplementationHost,
   getFeaturedImplementations,
   groupImplementationsByRole,
   implementationRoles,
@@ -101,6 +102,12 @@ test('getFeaturedImplementations filters featured entries in display order', () 
 
 test('resolveImplementationScreenshot gracefully returns undefined outside Vite runtime', () => {
   assert.equal(resolveImplementationScreenshot('non-existent'), undefined);
+});
+
+test('formatImplementationHost returns clean hostnames without www prefix', () => {
+  assert.equal(formatImplementationHost('https://tapok.nedpals.xyz/'), 'tapok.nedpals.xyz');
+  assert.equal(formatImplementationHost('https://www.example.org/events'), 'example.org');
+  assert.equal(formatImplementationHost('not-a-url'), 'not-a-url');
 });
 
 test('parseImplementationMarkdown parses scalars, URLs, quotes, and body cleanly', () => {

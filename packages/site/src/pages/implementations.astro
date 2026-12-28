@@ -4,9 +4,9 @@ import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import {
+  formatImplementationHost,
   groupImplementationsByRole,
   resolveImplementationScreenshot,
-  roleBadgeLabel,
 } from '../lib/implementations';
 
 const entries = await getCollection('implementations');
@@ -43,118 +43,262 @@ const addOnGitHubUrl =
   `?filename=your-project.md&value=${encodeURIComponent(newEntryTemplate)}`;
 const submitIssueUrl =
   'https://github.com/nedpals/openajang/issues/new?template=list-implementation.yml';
+const listingGuideUrl =
+  'https://github.com/nedpals/openajang/blob/master/CONTRIBUTING.md#listing-an-implementation';
 ---
 <Base
   title="OpenAjang implementations"
-  description="Third-party apps, converters, and tools that work with OpenAjang 0.1."
+  description="Third-party apps, converters, and tools built for OpenAjang 0.1."
   surface="directory"
+  skipTarget="directory-content"
 >
-  <div class="directory-intro">
-    <h1>Implementations</h1>
-    <p class="lead">
-      Third-party apps, converters, and tools that work with OpenAjang 0.1.
-      These projects are maintained outside this repository; listing does not mean endorsement or organizer verification, and live links open external sites.
-    </p>
-    <nav class="reference-links" aria-label="Section and submission links">
-      {renderedGroups.map((group) => (
-        <a href={`#${group.id}`}>{group.label}</a>
-      ))}
-      <a href={addOnGitHubUrl}>Add an implementation</a>
-      <a href={submitIssueUrl}>Submit via issue</a>
-      <a href="https://github.com/nedpals/openajang/blob/master/CONTRIBUTING.md#listing-an-implementation">Listing guide</a>
-    </nav>
-  </div>
+  <div class="directory-layout">
+    <details class="directory-side" open>
+      <summary>
+        <Icon name="list" size={15} />
+        Browse directory
+        <span class="side-chevron" aria-hidden="true"><Icon name="chevronRight" size={14} /></span>
+      </summary>
+      <nav class="directory-nav" aria-label="Directory navigation">
+        <p class="side-label"><Icon name="list" size={16} /><strong>Directory</strong></p>
+        <div class="side-group">
+          <p class="group-label">Categories</p>
+          <ul>
+            {renderedGroups.map((group) => (
+              <li>
+                <a href={`#${group.id}`}>
+                  <span>{group.label}</span>
+                  <span class="nav-count">{group.items.length}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="side-group side-group--contribute">
+          <p class="group-label">Contribute</p>
+          <ul>
+            <li>
+              <a href={addOnGitHubUrl}>
+                <span>Add an implementation</span>
+                <Icon name="externalLink" size={13} />
+              </a>
+            </li>
+            <li>
+              <a href={submitIssueUrl}>
+                <span>Submit via issue</span>
+                <Icon name="externalLink" size={13} />
+              </a>
+            </li>
+            <li>
+              <a href={listingGuideUrl}>
+                <span>Listing guide</span>
+                <Icon name="externalLink" size={13} />
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+    </details>
 
-  {renderedGroups.map((group) => (
-    <section id={group.id} class="role-section" aria-labelledby={`heading-${group.id}`}>
-      <h2 id={`heading-${group.id}`}>{group.label}</h2>
-      <div class="impl-list">
-        {group.items.map(({ entry, screenshot, Content }) => {
-          const { name, role, tagline, license, repo, live, trustNote, screenshotAlt } = entry.data;
-          return (
-            <article id={entry.id} class="impl-card">
-              <div class="impl-card-head">
-                <div class="impl-identity">
-                  <h3>{name}</h3>
-                  <div class="impl-badges">
-                    <span class="badge badge-role">{roleBadgeLabel(role)}</span>
-                    {license && <span class="badge">{license}</span>}
-                  </div>
-                </div>
-                <div class="impl-actions">
-                  {live && (
-                    <a class="button" href={live}>Open {name}</a>
-                  )}
-                  {repo && (
-                    <a class={live ? 'button secondary' : 'button'} href={repo}>View source</a>
-                  )}
-                </div>
-              </div>
-              <div class:list={['impl-card-body', { 'impl-card-body--no-media': !screenshot }]}>
-                {screenshot && (
-                  <div class="impl-media-col">
-                    <div class="impl-media">
-                      <Image
-                        src={screenshot}
-                        alt={screenshotAlt ?? `${name} preview`}
-                        widths={[640, 1280]}
-                        sizes="(max-width: 900px) calc(100vw - 4.5rem), 456px"
-                        loading="eager"
-                      />
+    <div class="directory-main" id="directory-content" tabindex="-1">
+      <div class="directory-intro">
+        <h1>Implementations</h1>
+        <p class="lead">Third-party apps, converters, and tools built for OpenAjang 0.1.</p>
+      </div>
+
+      {renderedGroups.map((group) => (
+        <section id={group.id} class="role-section" aria-labelledby={`heading-${group.id}`}>
+          <h2 id={`heading-${group.id}`}>{group.label}</h2>
+          <div class="impl-list">
+            {group.items.map(({ entry, screenshot, Content }) => {
+              const { name, tagline, license, repo, live, trustNote, screenshotAlt } = entry.data;
+              const primaryUrl = live ?? repo;
+              const host = primaryUrl ? formatImplementationHost(primaryUrl) : undefined;
+              return (
+                <article id={entry.id} class="impl-card">
+                  <div class:list={['impl-card-body', { 'impl-card-body--no-media': !screenshot }]}>
+                    {screenshot && (
+                      <div class="impl-media-col">
+                        <div class="impl-media">
+                          <Image
+                            src={screenshot}
+                            alt={screenshotAlt ?? `${name} preview`}
+                            widths={[640, 1280]}
+                            sizes="(max-width: 900px) min(calc(100vw - 4.5rem), 480px), 352px"
+                            loading="eager"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div class="impl-content">
+                      <div class="impl-heading">
+                        <h3><a href={`#${entry.id}`}>{name}</a></h3>
+                        {(host || license) && (
+                          <p class="impl-meta">
+                            {host && <span>{host}</span>}
+                            {host && license && <span class="meta-sep" aria-hidden="true">·</span>}
+                            {license && <span>{license}</span>}
+                          </p>
+                        )}
+                      </div>
+                      <p class="impl-tagline">{tagline}</p>
+                      <div class="impl-body">
+                        <Content />
+                      </div>
+                      <div class="impl-actions">
+                        {live && (
+                          <a
+                            class="impl-link-primary"
+                            href={live}
+                            aria-label={`Visit ${name} (${formatImplementationHost(live)})`}
+                          >
+                            <span>Visit site</span>
+                            <Icon name="externalLink" size={14} />
+                          </a>
+                        )}
+                        {repo && (
+                          <a
+                            class={live ? 'impl-link-secondary' : 'impl-link-primary'}
+                            href={repo}
+                            aria-label={`View source for ${name}`}
+                          >
+                            <span>View source</span>
+                            <Icon name="externalLink" size={14} />
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
-                )}
-                <div class="impl-content">
-                  <p class="impl-tagline">{tagline}</p>
-                  <div class="impl-body">
-                    <Content />
-                  </div>
-                </div>
-              </div>
-              {trustNote && (
-                <div class="trust-note" role="note">
-                  <p class="trust-note-title"><Icon name="warning" size={15} />Trust note</p>
-                  <p class="trust-note-text">{trustNote}</p>
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    </section>
-  ))}
+                  {trustNote && (
+                    <div class="trust-note" role="note">
+                      <p class="trust-note-title"><Icon name="warning" size={15} />Trust note</p>
+                      <p class="trust-note-text">{trustNote}</p>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
 </Base>
 
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.directory-side');
+  const mobile = window.matchMedia('(max-width: 900px)');
+  const updateMenu = () => { if (menu) menu.open = !mobile.matches; };
+  updateMenu();
+  mobile.addEventListener('change', updateMenu);
+</script>
+
 <style>
+  .directory-layout {
+    display: grid;
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+    padding-top: 1.25rem;
+  }
+  .directory-side {
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+    font-size: .85rem;
+    padding: .45rem .5rem .5rem;
+  }
+  .directory-side > summary {
+    display: none;
+  }
+  .side-label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0 0 .5rem;
+    color: var(--heading);
+  }
+  .side-label strong {
+    font-weight: 600;
+  }
+  .group-label {
+    margin: 1rem 0 .35rem;
+    color: var(--muted);
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .side-group--contribute {
+    margin-top: 1.15rem;
+    padding-top: .25rem;
+    border-top: 1px solid var(--line);
+  }
+  .directory-nav ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .directory-nav li {
+    margin: 0 0 .2rem;
+  }
+  .directory-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    text-decoration: none;
+    padding: .22rem 0 .22rem .6rem;
+    border-left: 2px solid transparent;
+    line-height: 1.45;
+  }
+  .directory-nav a:hover,
+  .directory-nav a:focus-visible {
+    text-decoration: underline;
+  }
+  .side-group--contribute a {
+    justify-content: flex-start;
+    color: var(--muted);
+  }
+  .side-group--contribute a:hover,
+  .side-group--contribute a:focus-visible {
+    color: var(--accent);
+  }
+  .nav-count {
+    font-size: .78rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .directory-main {
+    min-width: 0;
+  }
   .directory-intro {
     max-width: 72ch;
-    margin: .5rem 0 2rem;
+    margin: 0 0 2rem;
   }
   .directory-intro h1 {
-    margin: 0 0 .5rem;
+    margin: 0 0 .45rem;
   }
   .lead {
-    margin: 0 0 .9rem;
-    font-size: 1rem;
+    margin: 0;
+    font-size: 1.0625rem;
     line-height: 1.6;
     color: var(--muted);
   }
-  .reference-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem 1.5rem;
-    font-size: .9rem;
-    margin: 0;
-  }
 
   .role-section {
-    margin: 2rem 0 2.5rem;
+    margin: 2.25rem 0 2.5rem;
+  }
+  .role-section:first-of-type {
+    margin-top: 0;
   }
   .role-section:last-of-type {
     margin-bottom: 1.5rem;
   }
   .role-section h2 {
-    font-size: 1.35rem;
+    font-size: 1.5rem;
     padding-bottom: .45rem;
     border-bottom: 1px solid var(--line);
     margin: 0 0 1.25rem;
@@ -172,69 +316,15 @@ const submitIssueUrl =
     border-radius: 4px;
     overflow: hidden;
   }
-  .impl-card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem 1.25rem;
-    padding: .8rem 1.25rem;
-    background: var(--panel);
-    border-bottom: 1px solid var(--line);
-  }
-  .impl-identity {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .45rem .85rem;
-    min-width: 0;
-  }
-  .impl-identity h3 {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--heading);
-  }
-  .impl-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .35rem;
-  }
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    padding: .12rem .5rem;
-    font-size: .75rem;
-    font-weight: 500;
-    line-height: 1.4;
-    background: var(--bg);
-    color: var(--muted);
-    border: 1px solid var(--line);
-    border-radius: 3px;
-  }
-  .badge-role {
-    color: var(--heading);
-  }
-  .impl-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    align-items: center;
-  }
-  .impl-actions .button {
-    font-size: .85rem;
-    padding: .36rem .75rem;
-  }
-
   .impl-card-body {
     display: grid;
-    grid-template-columns: minmax(0, 28.5rem) minmax(0, 1fr);
-    gap: 1.25rem 2rem;
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    gap: 1.25rem 1.75rem;
     padding: 1.25rem;
     align-items: start;
   }
   .impl-card-body--no-media {
-    grid-template-columns: minmax(0, 72ch);
+    grid-template-columns: minmax(0, 1fr);
   }
   .impl-media-col {
     min-width: 0;
@@ -259,31 +349,63 @@ const submitIssueUrl =
       background: #292731;
     }
     .impl-media :global(img) {
-      filter: brightness(.92) contrast(1.02);
-    }
-    .impl-actions .button:not(.secondary) {
-      background: linear-gradient(#535174, #3a395c);
-      border-color: #6f6d96;
-      border-bottom-color: #19182e;
-    }
-    .impl-actions .button:not(.secondary):hover {
-      background: #48466b;
-      border-color: #8482ad;
+      filter: brightness(.88) contrast(1.03);
     }
   }
 
   .impl-content {
     min-width: 0;
-    max-width: 68ch;
   }
+  .impl-heading,
+  .impl-tagline,
+  .impl-body {
+    max-width: 66ch;
+  }
+  .impl-card-body--no-media .impl-heading,
+  .impl-card-body--no-media .impl-tagline,
+  .impl-card-body--no-media .impl-body {
+    max-width: 72ch;
+  }
+  .impl-heading {
+    margin: 0 0 .7rem;
+  }
+  .impl-heading h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .impl-heading h3 a {
+    display: inline-block;
+    padding: .15rem 0;
+    color: var(--heading);
+    text-decoration: none;
+  }
+  .impl-heading h3 a:hover,
+  .impl-heading h3 a:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .impl-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .15rem .45rem;
+    margin: .1rem 0 0;
+    font-size: .84rem;
+    color: var(--muted);
+  }
+  .meta-sep {
+    opacity: .75;
+  }
+
   .impl-tagline {
-    margin: 0 0 .85rem;
-    font-size: 1rem;
+    margin: 0 0 .75rem;
+    font-size: .98rem;
     font-weight: 500;
     color: var(--heading);
     line-height: 1.5;
   }
-
   .impl-body {
     margin: 0;
     font-size: .92rem;
@@ -307,12 +429,39 @@ const submitIssueUrl =
     margin-bottom: 0;
   }
 
+  .impl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem 1.35rem;
+    margin-top: 1rem;
+    padding-top: .7rem;
+    border-top: 1px solid var(--line);
+    font-size: .9rem;
+  }
+  .impl-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 2rem;
+    padding: .2rem 0;
+  }
+  .impl-link-primary {
+    font-weight: 600;
+  }
+  .impl-link-secondary {
+    color: var(--muted);
+  }
+  .impl-link-secondary:hover,
+  .impl-link-secondary:focus-visible {
+    color: var(--accent);
+  }
+
   .trust-note {
     margin: 0;
     padding: .8rem 1.25rem;
     background: var(--panel);
     border-top: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
     font-size: .875rem;
     line-height: 1.5;
   }
@@ -322,26 +471,102 @@ const submitIssueUrl =
     gap: .4rem;
     color: var(--accent);
     font-weight: 600;
-    margin: 0 0 .25rem;
+    margin: 0 0 .2rem;
   }
   .trust-note-text {
-    max-width: 82ch;
     margin: 0;
   }
 
+  .side-chevron {
+    display: inline-flex;
+    margin-left: auto;
+    color: var(--muted);
+    transition: transform .15s ease;
+  }
+
+  @media (max-width: 1080px) {
+    .impl-card-body {
+      grid-template-columns: minmax(0, 18.5rem) minmax(0, 1fr);
+      gap: 1.15rem 1.5rem;
+    }
+  }
   @media (max-width: 900px) {
+    .directory-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+      max-width: 54rem;
+      margin: auto;
+    }
+    .directory-side {
+      position: static;
+      max-height: none;
+      overflow-y: visible;
+      padding: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .directory-side > summary {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .75rem .25rem;
+      cursor: pointer;
+      color: var(--heading);
+      font-weight: 600;
+      list-style: none;
+    }
+    .directory-side > summary::-webkit-details-marker {
+      display: none;
+    }
+    .directory-side[open] > summary .side-chevron {
+      transform: rotate(90deg);
+    }
+    .directory-side[open] {
+      padding-bottom: 1rem;
+    }
+    .directory-side[open] > summary {
+      border-bottom: 1px solid var(--line);
+      margin-bottom: .6rem;
+    }
+    .directory-side .side-label {
+      display: none;
+    }
+    .directory-side[open] .side-group:first-of-type .group-label {
+      margin-top: .4rem;
+    }
+    .directory-nav a {
+      padding-top: .5rem;
+      padding-bottom: .5rem;
+    }
     .impl-card-body {
       grid-template-columns: minmax(0, 1fr);
       gap: 1.15rem;
     }
+    .impl-heading,
+    .impl-tagline,
+    .impl-body {
+      max-width: 72ch;
+    }
+    .impl-media {
+      max-width: 30rem;
+    }
   }
   @media (max-width: 600px) {
-    .impl-card-head,
     .impl-card-body {
       padding: 1rem;
     }
+    .impl-media {
+      max-width: none;
+    }
     .trust-note {
       padding: .75rem 1rem;
+    }
+  }
+  @media print {
+    .directory-layout {
+      display: block;
+    }
+    .directory-side {
+      display: none;
     }
   }
 </style>
