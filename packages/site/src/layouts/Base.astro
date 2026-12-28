@@ -8,9 +8,10 @@ interface Props {
   sidebar?: boolean;
   wide?: boolean;
   workbench?: 'builder' | 'validator';
+  surface?: 'directory';
   skipTarget?: string;
 }
-const { title, description = 'An open web format for public events, published on your own site.', sidebar = false, wide = false, workbench, skipTarget = 'main-content' } = Astro.props;
+const { title, description = 'An open web format for public events, published on your own site.', sidebar = false, wide = false, workbench, surface, skipTarget = 'main-content' } = Astro.props;
 const examples = readdirSync(resolve(process.cwd(), '../../examples')).filter((f) => f.endsWith('.openajang.json'));
 const nav = [
   { href: '/docs/', label: 'Docs' },
@@ -73,7 +74,7 @@ const shortCommitSha = commitSha?.slice(0, 7);
     <slot name="head" />
     <title>{title}</title>
   </head>
-  <body data-workbench={workbench} data-docs={sidebar ? 'true' : undefined}>
+  <body data-workbench={workbench} data-surface={surface} data-docs={sidebar ? 'true' : undefined}>
     <a class="skip-link" href={`#${skipTarget}`}>Skip to content</a>
     <header>
       <div class="navbar-inner">
@@ -208,6 +209,7 @@ const shortCommitSha = commitSha?.slice(0, 7);
   main.with-sidebar, main.wide { max-width: 56.5rem; }
   .footer-inner, .footer-directory-inner, .navbar-inner, .test-banner-inner { max-width: 56.5rem; }
   body[data-docs='true'] :is(main.with-sidebar, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 74rem; }
+  body[data-surface='directory'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 74rem; }
   body[data-workbench='builder'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 72rem; }
   body[data-workbench='validator'] :is(main, .navbar-inner, .test-banner-inner, .footer-inner, .footer-directory-inner) { max-width: 75rem; }
   header { background: #2b2a47; }
@@ -236,19 +238,19 @@ const shortCommitSha = commitSha?.slice(0, 7);
   .test-banner-inner { display: flex; flex-wrap: wrap; gap: .2rem .75rem; padding-top: .6rem; padding-bottom: .6rem; }
   .test-banner a { color: inherit; font-weight: 600; }
   .test-banner a:focus-visible { outline-color: #19182e; }
-  body[data-docs='true'] .test-banner {
+  :is(body[data-docs='true'], body[data-surface='directory']) .test-banner {
     background: var(--panel);
     color: var(--muted);
     border-bottom: 1px solid var(--line);
     font-size: .8rem;
   }
-  body[data-docs='true'] .test-banner-inner {
+  :is(body[data-docs='true'], body[data-surface='directory']) .test-banner-inner {
     gap: .15rem .6rem;
     padding-top: .35rem;
     padding-bottom: .35rem;
   }
-  body[data-docs='true'] .test-banner a { color: var(--accent); font-weight: 600; }
-  body[data-docs='true'] .test-banner a:focus-visible { outline-color: #d36138; }
+  :is(body[data-docs='true'], body[data-surface='directory']) .test-banner a { color: var(--accent); font-weight: 600; }
+  :is(body[data-docs='true'], body[data-surface='directory']) .test-banner a:focus-visible { outline-color: #d36138; }
   a { color: var(--accent); text-underline-offset: .18em; overflow-wrap: anywhere; }
   a:hover { text-decoration-thickness: 2px; }
   :focus-visible { outline: 3px solid #d36138; outline-offset: 3px; }
