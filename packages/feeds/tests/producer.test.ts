@@ -445,6 +445,59 @@ test('renderAtomFeed rejects duplicate IDs, invalid URLs, bad timestamps, and re
 // selectFeedEntries
 // ---------------------------------------------------------------------------
 
+test('default selection keeps a sparse multi-year feed stable as events pass', () => {
+  const candidates = [
+    makeEntry(
+      { id: 'https://example.org/events/oldest', starts_at: '2020-01-01', ends_at: undefined },
+      { updatedAt: '2020-01-02T00:00:00Z' }
+    ),
+    makeEntry(
+      { id: 'https://example.org/events/past', starts_at: '2023-01-01', ends_at: undefined },
+      { updatedAt: '2023-01-02T00:00:00Z' }
+    ),
+    makeEntry()
+  ];
+  const first = selectFeedEntries(candidates, { now: '2026-10-01T00:00:00Z' });
+  const later = selectFeedEntries([...candidates].reverse(), { now: '2029-01-01T00:00:00Z' });
+  assert.deepEqual(first, {
+    entries: [...candidates].reverse(),
+    expiredUpdatedAt: null,
+    expiredExpiryMs: null
+  });
+  const config = makeConfig();
+  assert.deepEqual(renderAtomFeed({ config, entries: first.entries }),
+    renderAtomFeed({ config, entries: later.entries }));
+});
+
+test('default cap favors late revisions and cancellations and breaks update ties by ID', () => {
+  const now = '2026-10-15T04:00:00Z';
+  const burst = Array.from({ length: 499 }, (_, index) => makeEntry(
+    { id: `https://example.org/events/burst-${String(index).padStart(3, '0')}` },
+    { updatedAt: '2026-10-14T00:00:00Z' }
+  ));
+  const revisedPast = makeEntry(
+    { id: 'https://example.org/events/revised', starts_at: '2020-01-01', ends_at: undefined },
+    { updatedAt: '2026-10-15T03:00:00Z' }
+  );
+  const cancelledPast = makeEntry(
+    {
+      id: 'https://example.org/events/cancelled',
+      starts_at: '2021-01-01',
+      ends_at: undefined,
+      status: 'cancelled'
+    },
+    { updatedAt: '2026-10-15T02:00:00Z' }
+  );
+  const ongoing = makeEntry({ id: 'https://example.org/events/ongoing' });
+  const upcoming = makeEntry({ id: 'https://example.org/events/upcoming', starts_at: '2027-01-01', ends_at: undefined });
+  const candidates = [upcoming, ...burst, cancelledPast, ongoing, revisedPast];
+  const result = selectFeedEntries(candidates, { now });
+  assert.deepEqual(result.entries, [revisedPast, cancelledPast, ...burst.slice(0, 498)]);
+  assert.deepEqual(selectFeedEntries([...candidates].reverse(), { now }), result);
+  assert.equal(result.expiredUpdatedAt, null);
+  assert.deepEqual(selectFeedEntries([ongoing, upcoming], { now, recentDays: 0 }).entries, [ongoing, upcoming]);
+});
+
 test('selectFeedEntries retains recent and upcoming events, drops stale cancelled, dedups, and caps', () => {
   const now = '2026-10-01T00:00:00Z';
 
@@ -523,4 +576,20 @@ test('selectFeedEntries retains recent and upcoming events, drops stale cancelle
   );
   assert.equal(capped.entries.length, 1);
   assert.equal(capped.entries[0].event.id, 'https://example.org/events/recent-past');
+});
+
+test('an explicit age window advances the feed revision when a published entry expires', () => {
+  const entry = makeEntry(
+    { starts_at: '2026-08-01', ends_at: undefined },
+    { updatedAt: '2026-09-10T00:00:00Z' }
+  );
+  const render = (now: string) => {
+    const { entries, expiredUpdatedAt } = selectFeedEntries([entry], { now, recentDays: 1 });
+    return renderAtomFeed({ config: makeConfig({ updatedAt: expiredUpdatedAt ?? undefined }), entries });
+  };
+  assert.equal(render('2026-09-11T00:00:00Z').entryCount, 1);
+  const expired = render('2026-09-11T00:00:01Z');
+  assert.equal(expired.entryCount, 0);
+  assert.equal(expired.updatedAt, '2026-09-11T00:00:00Z');
+  assert.deepEqual(render('2026-10-01T00:00:00Z'), expired);
 });

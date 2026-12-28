@@ -154,7 +154,7 @@ Publish cancellations as ordinary entry updates. Keep the same `id`, advance `up
 
 ### Feed size, retention, and RSS
 
-Order entries by most recent significant update. Keep recently updated and cancelled entries long enough for your target polling audience, and document your feed size and retention window. Finite retention cannot guarantee that offline consumers see every change.
+Order entries by most recent significant update. Keep recently updated and cancelled entries long enough for your polling audience. Publish your entry limit and any age window. A feed with room can include past events from several years. In a busy feed, a burst of updates can push out older entries, including upcoming events. Keep source documents available according to your own publishing policy. Saved-event consumers can continue checking those documents directly.
 
 RFC 6721 tombstones and RFC 5005 paging are deferred optional capabilities. A tombstone removes only your directory's entry; it never sets event status or removes copies elsewhere.
 
@@ -162,7 +162,7 @@ RSS 2.0 is available as an informative alternative ([Feeds §5](/feeds/#5-rss-al
 
 ## Publisher feeds
 
-Organizers can run their own feed, such as `/events.atom` on static hosting, using the same entry contract. Advertise it in `<head>` with `<link rel="alternate" type="application/atom+xml" href="/events.atom" title="Events">`. Indexers poll it conditionally, validate each linked document, and still refresh saved events directly because bounded feeds drop entries ([Feeds §6](/feeds/#6-publisher-feeds)).
+Organizers can run their own feed, such as `/events.atom` on static hosting, using the same entry contract and their own size and retention policy. Advertise it in `<head>` with `<link rel="alternate" type="application/atom+xml" href="/events.atom" title="Events">`. Indexers poll it conditionally, validate each linked document, and still refresh saved events directly because bounded feeds drop entries ([Feeds §6](/feeds/#6-publisher-feeds)).
 
 ## Subscription lifecycle: withdrawal, replacement, and multiple feeds
 
@@ -172,7 +172,7 @@ Indexers and directories frequently follow several independent feeds, including 
 
 | Condition | What it means | What your app should do |
 | --- | --- | --- |
-| Feed-entry omission | The event fell outside the feed's bounded window. | Keep saved events and continue direct Document URL refreshes. |
+| Feed-entry omission | The feed may have reached its size limit or applied a retention policy. | Keep saved events and continue direct Document URL refreshes. |
 | Whole-feed unavailability or withdrawal | The feed returned `404`, `410`, invalid XML, `5xx`, or timed out, or was withdrawn. | Apply retry, backoff, or retirement policy. Keep source history and other feeds' associations intact. |
 | Explicit unsubscribe | An operator or user stopped polling the feed. | Stop polling and record retirement. Never treat saved events as cancelled. |
 | Event-document removal | The Document URL returned `410 Gone` (or `404` with no rediscovery match). | Apply your documented removal policy ([Store and refresh events](/docs/store-and-refresh-events/#removal-staleness-retry-and-manual-refresh)). |
