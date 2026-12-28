@@ -28,6 +28,14 @@ export function roleSectionLabel(role: ImplementationRole): string {
   return roleSectionLabels[role];
 }
 
+export function formatImplementationHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
 export const implementationRoleDefinitions = implementationRoles.map((id) => ({
   id,
   label: roleSectionLabels[id],
