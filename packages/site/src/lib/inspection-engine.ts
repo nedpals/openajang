@@ -972,7 +972,13 @@ function buildComparisonMessageAndGuidance(
   }
 
   const fieldCount = comparison.changedFields.length;
-  const message = `Revision changes ${fieldCount} ${fieldCount === 1 ? 'field' : 'fields'} (${comparison.impact} impact).`;
+  const impactLabel =
+    comparison.impact === 'high-impact'
+      ? 'high impact'
+      : comparison.impact === 'important'
+        ? 'important'
+        : 'minor';
+  const message = `Revision changes ${fieldCount} ${fieldCount === 1 ? 'field' : 'fields'} (${impactLabel}).`;
 
   if (comparison.impact === 'high-impact') {
     return {

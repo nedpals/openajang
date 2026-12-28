@@ -472,6 +472,26 @@ test('compareInspectedRevisions handles updates, unchanged rebuilds, rollbacks, 
     'https://mirror.example.org/events/build-night/register',
   );
   assert.equal(updateResult.exportUidSplit, false);
+  assert.equal(updateResult.comparison?.impact, 'important');
+  assert.equal(updateResult.message, 'Revision changes 2 fields (important).');
+
+  // High-impact schedule change -> clean "high impact" wording without duplication
+  const highImpact = structuredClone(baseEvent);
+  highImpact.status = 'cancelled';
+  highImpact.updated_at = '2026-10-18T12:30:00Z';
+  const highImpactResult = compareInspectedRevisions(baseEvent, JSON.stringify(highImpact));
+  assert.equal(highImpactResult.state, 'compared');
+  assert.equal(highImpactResult.comparison?.impact, 'high-impact');
+  assert.equal(highImpactResult.message, 'Revision changes 1 field (high impact).');
+
+  // Minor metadata change -> clean "minor" wording
+  const minorChange = structuredClone(baseEvent);
+  minorChange.summary = 'Updated short summary.';
+  minorChange.updated_at = '2026-10-18T12:45:00Z';
+  const minorResult = compareInspectedRevisions(baseEvent, JSON.stringify(minorChange));
+  assert.equal(minorResult.state, 'compared');
+  assert.equal(minorResult.comparison?.impact, 'minor');
+  assert.equal(minorResult.message, 'Revision changes 1 field (minor).');
 
   // Publisher URL-only change must still report publisherChanged: true
   const pubUrlOnly = structuredClone(baseEvent);
