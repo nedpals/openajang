@@ -36,19 +36,19 @@ body:
     validations:
       required: true
   - type: input
-    id: repo
-    attributes:
-      label: Source repository URL
-      description: Public HTTPS URL.
-      placeholder: https://github.com/example/event-reader
-    validations:
-      required: true
-  - type: input
     id: live
     attributes:
-      label: Live URL (optional)
-      description: Public HTTPS URL, if hosted.
+      label: Live or project URL
+      description: Public HTTPS URL, if hosted. Provide at least one URL (live site or source repository).
       placeholder: https://reader.example.org
+    validations:
+      required: false
+  - type: input
+    id: repo
+    attributes:
+      label: Source repository URL (optional)
+      description: Public HTTPS URL, if open source.
+      placeholder: https://github.com/example/event-reader
     validations:
       required: false
   - type: input

@@ -80,6 +80,35 @@ const featuredImplementations = getFeaturedImplementations(await getCollection('
     </ul>
     <p>Saved events keep refreshing directly from the organizer's site even after they leave a feed (<a href="/docs/store-and-refresh-events/">how refresh works</a>). HTML link-back and source binding also help apps spot unlinked copies (<a href="/docs/trust-and-provenance/">how trust and provenance work</a>). Attendees benefit through whichever compatible app or directory they choose: updates come from the organizer's site, registration stays with the organizer's chosen provider, and OpenAjang requires no central account.</p>
   </section>
+  <section id="publish">
+    <h2>Publish your first event</h2>
+    <div class="publish">
+      <div>
+        <p>Use the <a href="/builder/">event builder</a> to fill out a form and download a JSON file or a ready-made event webpage (ZIP). Point <code>registration.url</code> to the form or ticket page you already use.</p>
+        <p>Prefer to edit by hand? Copy this illustrative example, replace the details with your own, and check it in the <a href="/validator/">validator</a>. <code>openajang</code> is required, and <code>$schema</code> is optional editor metadata. When the date or venue changes later, edit the file and update <code>updated_at</code>.</p>
+        <p><a href="/examples/">Browse examples</a> · <a href="/validator/">Check a file in the validator</a></p>
+      </div>
+    <pre><code>{`{
+  "openajang": "0.1",
+  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
+  "type": "event",
+  "url": "https://example.org/events/build-night",
+  "title": "Community Build Night",
+  "status": "scheduled",
+  "starts_at": "2026-11-14T18:00:00+08:00",
+  "organizer": { "name": "Example Community" },
+  "location": {
+    "type": "physical",
+    "physical": { "name": "Community Hall, Davao" }
+  },
+  "registration": {
+    "required": true,
+    "status": "open",
+    "url": "https://example.org/events/build-night/register"
+  },
+  "updated_at": "2026-10-29T08:00:00Z"
+}`}</code></pre>
+  </div></section>
   {featuredImplementations.length > 0 && (
     <section id="built-with" class="built-with" aria-labelledby="built-with-heading">
       <div class="built-head">
@@ -112,9 +141,11 @@ const featuredImplementations = getFeaturedImplementations(await getCollection('
                   <span class="built-role">{roleBadgeLabel(role)}</span>
                 </div>
                 <p class="built-tagline">{tagline}</p>
+              </div>
+              <div class="built-footer">
                 <p class="built-links">
-                  {live && <a href={live}>Open {name}</a>}
-                  <a href={repo}>Source</a>
+                  {live && <a class="built-link-primary" href={live}>Open {name}</a>}
+                  {repo && <a class={live ? 'built-link-secondary' : 'built-link-primary'} href={repo}>Source</a>}
                 </p>
               </div>
             </article>
@@ -123,35 +154,6 @@ const featuredImplementations = getFeaturedImplementations(await getCollection('
       </div>
     </section>
   )}
-  <section id="publish">
-    <h2>Publish your first event</h2>
-    <div class="publish">
-      <div>
-        <p>Use the <a href="/builder/">event builder</a> to fill out a form and download a JSON file or a ready-made event webpage (ZIP). Point <code>registration.url</code> to the form or ticket page you already use.</p>
-        <p>Prefer to edit by hand? Copy this illustrative example, replace the details with your own, and check it in the <a href="/validator/">validator</a>. <code>openajang</code> is required, and <code>$schema</code> is optional editor metadata. When the date or venue changes later, edit the file and update <code>updated_at</code>.</p>
-        <p><a href="/examples/">Browse examples</a> · <a href="/validator/">Check a file in the validator</a></p>
-      </div>
-    <pre><code>{`{
-  "openajang": "0.1",
-  "$schema": "https://openajang.nedpals.xyz/schema/0.1/event.json",
-  "type": "event",
-  "url": "https://example.org/events/build-night",
-  "title": "Community Build Night",
-  "status": "scheduled",
-  "starts_at": "2026-11-14T18:00:00+08:00",
-  "organizer": { "name": "Example Community" },
-  "location": {
-    "type": "physical",
-    "physical": { "name": "Community Hall, Davao" }
-  },
-  "registration": {
-    "required": true,
-    "status": "open",
-    "url": "https://example.org/events/build-night/register"
-  },
-  "updated_at": "2026-10-29T08:00:00Z"
-}`}</code></pre>
-  </div></section>
   <section id="feedback" class="feedback">
     <div class="feedback-main">
       <div>
@@ -514,18 +516,26 @@ const featuredImplementations = getFeaturedImplementations(await getCollection('
   .built-intro { margin: 0; color: var(--muted); font-size: .95rem; }
   .built-all { font-size: .9rem; font-weight: 500; white-space: nowrap; }
   .built-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-  .built-card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  .built-media { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .built-card { display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; transition: border-color .15s ease; }
+  .built-card:hover, .built-card:focus-within { border-color: var(--muted); }
+  .built-media { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--panel); }
   .built-media:focus-visible { outline-offset: -3px; }
   .built-media :global(img) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-  .built-body { display: flex; flex-direction: column; flex: 1; padding: 1rem 1.1rem; }
-  .built-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .6rem; margin-bottom: .4rem; }
+  @media (prefers-color-scheme: dark) {
+    .built-media :global(img) { filter: brightness(.92) contrast(1.02); }
+  }
+  .built-body { display: flex; flex-direction: column; flex: 1; padding: 1rem 1.15rem; background: var(--bg); }
+  .built-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .6rem; margin-bottom: .45rem; }
   .built-title-row h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
   .built-title-row h3 a { color: var(--heading); text-decoration: none; }
-  .built-title-row h3 a:hover { text-decoration: underline; }
-  .built-role { display: inline-flex; align-items: center; padding: .1rem .45rem; font-size: .75rem; font-weight: 500; line-height: 1.4; background: var(--bg); color: var(--muted); border: 1px solid var(--line); border-radius: 3px; }
-  .built-tagline { margin: 0 0 .75rem; font-size: .9rem; line-height: 1.5; color: var(--fg); flex: 1; }
-  .built-links { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; margin: 0; font-size: .88rem; }
+  .built-title-row h3 a:hover, .built-title-row h3 a:focus-visible { color: var(--accent); text-decoration: underline; }
+  .built-role { display: inline-flex; align-items: center; padding: .1rem .45rem; font-size: .75rem; font-weight: 500; line-height: 1.4; background: var(--panel); color: var(--heading); border: 1px solid var(--line); border-radius: 3px; }
+  .built-tagline { margin: 0; font-size: .9rem; line-height: 1.5; color: var(--fg); }
+  .built-footer { background: var(--panel); border-top: 1px solid var(--line); padding: .65rem 1.15rem; }
+  .built-links { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin: 0; font-size: .875rem; }
+  .built-link-primary { font-weight: 600; }
+  .built-link-secondary { color: var(--muted); }
+  .built-link-secondary:hover, .built-link-secondary:focus-visible { color: var(--accent); }
   #publish { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1.5rem; }
   .publish { display: grid; grid-template-columns: 1fr 1.5fr; gap: 1.5rem; align-items: start; }
   .publish pre { margin: 0; background: var(--bg); }
