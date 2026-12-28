@@ -19,7 +19,7 @@ Pick one real upcoming public event page that does not yet publish OpenAjang JSO
 
 Have open:
 
-- `/builder/`
+- `/builder/` (built for single-event organizers; it generates a `urn:uuid:...` `id` and omits `publisher` and `same_as`, so edit those fields in the downloaded JSON or `/validator/`)
 - `/validator/` (specifically the `Compare` and `Conversions` tabs)
 - `packages/site/src/content/guides/store-and-refresh-events.md` (section "Reconciling converted and native identities")
 - `packages/site/src/content/guides/directory-feeds.md` (section "Safe bridge-to-native handoff")
@@ -34,6 +34,8 @@ Before starting, tell the tester to think aloud and note moments where they hesi
 Prompt for the tester: "A directory found this public event page before the organizer adopted OpenAjang. Build a converted OpenAjang 0.1 document for it, naming your directory in `publisher` and setting `updated_at`. First note whether the guide recommends omitting `id` or generating a UUID, then save a version with a generated UUID `id` (`urn:uuid:...`) as `converted.openajang.json` so you can test the cross-ID case next. Validate it in `/validator/`."
 
 Surfaces: `/builder/`, `/validator/`, `store-and-refresh-events.md`.
+
+Note for facilitators: `/builder/` omits `publisher` and `id` inputs, so testers can draft core event fields there and edit `publisher` or `id` in the JSON output or `/validator/`.
 
 Watch for:
 
