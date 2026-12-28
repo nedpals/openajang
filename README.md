@@ -229,21 +229,18 @@ npm install @openajang/core@next @openajang/resolver@next @openajang/feeds@next
 uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packages/python"
 ```
 
-## Built with OpenAjang
+## Implementations
 
-Two standalone projects implement the `0.1` draft outside this repository. OpenAjang is a format and specification, not a central service; listing a project does not imply endorsement or organizer verification, and live links below are independently hosted instances that can also be self-hosted.
+Third-party `0.1` projects outside this repository (see [Implementations](https://openajang.nedpals.xyz/implementations/) for full details and listing instructions):
 
-- [Tapok](https://tapok.nedpals.xyz) ([source, MIT](https://github.com/nedpals/tapok)): local-first personal event reader PWA for following OpenAjang event links and Atom feeds offline.
-- [Lintas](https://lintas.up.railway.app) ([source, MIT](https://github.com/nedpals/lintas)): event listing converter that serves OpenAjang Atom feeds and hosted JSON documents from public event pages. Its converted listings are unofficial and `unverified` until an organizer publishes a native `source-linked` file.
-
-See [Implementations](https://openajang.nedpals.xyz/implementations/) for full details, trust boundaries, and how to add a `0.1` project.
+- [Tapok](https://tapok.nedpals.xyz) ([source](https://github.com/nedpals/tapok)): local-first personal event reader for OpenAjang announcements and Atom feeds.
+- [Lintas](https://lintas.up.railway.app) ([source](https://github.com/nedpals/lintas)): converter turning public event listings into unofficial, `unverified` OpenAjang Atom feeds and JSON documents.
 
 ## Documentation
 
 - [Documentation site](https://openajang.nedpals.xyz/docs/)
 - [Event builder](https://openajang.nedpals.xyz/builder/)
 - [Validator](https://openajang.nedpals.xyz/validator/)
-- [Implementations](https://openajang.nedpals.xyz/implementations/)
 - [Core specification](SPEC.md)
 - [JSON Schema](schema/0.1/event.json)
 - [Example events](examples/)
