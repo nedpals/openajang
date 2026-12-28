@@ -1,7 +1,7 @@
 ---
 name: Tapok
 role: reader
-tagline: "Browse Davao events, follow Atom feeds, and save OpenAjang links offline without an account."
+tagline: "Personal event reader for following OpenAjang event links and community feeds offline."
 repo: https://github.com/nedpals/tapok
 live: https://tapok.nedpals.xyz
 license: MIT
@@ -11,10 +11,8 @@ screenshotAlt: "Tapok event reader showing the Davao events directory, filters, 
 screenshotWaitForMs: 1200
 ---
 
-Tapok is an installable PWA that saves events in IndexedDB. It uses `@openajang/core`, `@openajang/feeds`, and `@openajang/resolver` (`0.1.0-rc.8`), with a stateless Hono and Node proxy that checks for SSRF and pins DNS on cross-origin fetches.
+Open Tapok to browse events in Davao, follow community Atom feeds, or paste an OpenAjang event link. Saved events stay in your browser with no account, and Tapok checks organizer sites for date, venue, or cancellation updates.
 
-- Refreshes saved events with `ETag` and `Last-Modified`, and falls back to HTML rediscovery on `404`.
-- Compares changed origins, event IDs, and registration URLs side by side when sources conflict.
-- Labels feeds and events as native or bridged using origin checks and `openajang:provenance-unstable`.
-- Adds escaped Open Graph and Twitter meta tags to shared `/event?url=...` links.
-- Imports and exports OPML 2.0 lists and JSON backups, with a Dockerfile for self-hosting.
+- Shows whether a listing comes straight from the organizer or from a converter, and asks before switching if a link's source or registration URL changes.
+- Creates shareable event links with chat previews.
+- Exports and imports subscriptions as OPML or JSON backups, and can be self-hosted with Docker.
