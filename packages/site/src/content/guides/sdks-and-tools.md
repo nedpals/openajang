@@ -152,14 +152,14 @@ if (poll.status === 'modified') {
 
 What the package provides:
 
-- `selectFeedEntries` keeps up to 500 entries by last significant update by default. Set `recentDays` to apply an age window. `renderAtomFeed` and `formatEventSummary` produce deterministic UTF-8 Atom 1.0 XML and plain-text summaries.
+- `selectFeedEntries` keeps the 500 most recently updated entries by default. Set `recentDays` to apply an age window. `renderAtomFeed` emits deterministic UTF-8 Atom XML, and `formatEventSummary` supplies plain text for entries.
 - `parseAtomFeed` and `looksLikeAtomXml` parse Atom XML offline and reject `DOCTYPE`/`ENTITY` declarations, unknown entities, non-UTF-8 declarations, and excessive nesting or namespaces with `FeedParseError`. `inferredRole` classifies single-host converted or bridge feeds with third-party HTML event links as `'directory'`, and `idStatus` checks HTTP(S) entry IDs against the linked JSON document host when present.
 - `discoverAtomFeeds(html, baseUrl)` extracts deduplicated `application/atom+xml` alternate links from HTML5 `<head>` markup.
 - `fetchAtomFeed` polls with `If-None-Match` and `If-Modified-Since` and returns `{ status: 'modified', feed, validators, redirectChain }` or `{ status: 'not_modified', validators, redirectChain }`.
 - `hydrateFeedEntries` resolves usable entries with bounded concurrency, verifies `eventId(resolved.event) === entry.id` before returning `outcome: 'resolved'`, and appends a non-fatal relationship warning if `resolved.event.url` disagrees with the entry's `text/html` `eventUrl` after discovery URL normalization.
 - `inspectUrl` classifies a URL in one safe fetch as `event`, `feed`, or `unsupported`.
 
-Consumers manage their own subscriptions, stored events, and cross-source conflicts. See [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds) for subscription lifecycle guidance and the [feeds package README](https://github.com/nedpals/openajang/blob/master/packages/feeds/README.md) for API details.
+Consumers manage feed subscriptions, decide when to retire them, and resolve conflicts across sources. See [Directory feeds](/docs/directory-feeds/#subscription-lifecycle-withdrawal-replacement-and-multiple-feeds) for subscription lifecycle guidance and the [feeds package README](https://github.com/nedpals/openajang/blob/master/packages/feeds/README.md) for API details.
 
 ## Browser validator
 
