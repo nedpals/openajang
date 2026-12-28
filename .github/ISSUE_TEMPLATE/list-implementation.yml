@@ -1,5 +1,5 @@
 name: List an OpenAjang implementation
-description: Submit a third-party app, converter, directory, publisher, or library for /implementations/
+description: Submit an app, converter, directory, publisher, or library for /implementations/
 title: "List implementation: "
 labels:
   - documentation
@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Submit a third-party project for `/implementations/`. If you'd rather open a pull request, add a Markdown file directly in `packages/site/src/content/implementations/`.
+        Submit a project maintained outside this repository for `/implementations/`. If you'd rather open a pull request, add a Markdown file directly in `packages/site/src/content/implementations/`.
   - type: input
     id: name
     attributes:

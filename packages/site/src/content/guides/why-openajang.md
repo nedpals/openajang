@@ -134,7 +134,7 @@ The [conversion guide](/conversions/) covers the mappings OpenAjang implements t
 
 ## What has not been shown yet
 
-Third-party `0.1` tools exist outside this repository (see [Implementations](/implementations/)), though OpenAjang has not yet been field-tested with external organizers. Whether the fixed shape saves volunteer organizers effort is still an open question. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into your own tool.
+Standalone `0.1` tools exist outside this repository (see [Implementations](/implementations/)), though OpenAjang has not yet been field-tested by external organizers or independent teams. Whether the fixed shape saves volunteer organizers effort is still an open question. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into your own tool.
 
 ## Spec references
 

@@ -73,7 +73,7 @@ When multiple tools want to implement the same key, create a candidate profile d
 
 Each listed project lives in its own Markdown file under `packages/site/src/content/implementations/`, so separate pull requests do not conflict on a shared list.
 
-To add a third-party project that works with OpenAjang `0.1`:
+To add a project that works with OpenAjang `0.1`:
 
 - Use **Add an implementation** on `/implementations/` (or create `packages/site/src/content/implementations/<slug>.md` directly) with `name`, `role`, `tagline`, at least one public HTTPS URL (`live` or `repo`), and a short Markdown body.
 - Or submit the **List an OpenAjang implementation** issue form (`.github/ISSUE_TEMPLATE/list-implementation.yml`).
