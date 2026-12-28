@@ -22,7 +22,7 @@ You do not need a specialized library to publish or read OpenAjang events. Any s
 npm install @openajang/core@next @openajang/resolver@next @openajang/feeds@next
 ```
 
-The three packages share a version number, and that number is separate from the schema version (see [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) for the release process). For third-party apps and converters built with these packages, see [Implementations](/implementations/).
+The three packages share a version number, and that number is separate from the schema version (see [PUBLISHING.md](https://github.com/nedpals/openajang/blob/master/PUBLISHING.md) for the release process).
 
 ### @openajang/core
 
