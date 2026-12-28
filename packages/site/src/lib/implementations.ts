@@ -38,7 +38,7 @@ export interface ImplementationData {
   name: string;
   role: ImplementationRole;
   tagline: string;
-  repo: string;
+  repo?: string;
   live?: string;
   license?: string;
   trustNote?: string;

@@ -149,13 +149,19 @@ test('all implementation Markdown entries are valid, voice-clean, and match asse
     const raw = readFileSync(join(contentDir, file), 'utf8');
     const { data, body } = parseImplementationMarkdown(raw);
 
-    for (const key of ['name', 'role', 'tagline', 'repo']) {
+    for (const key of ['name', 'role', 'tagline']) {
       assert.equal(typeof data[key], 'string', `${file} missing string field "${key}"`);
       assert.ok((data[key] as string).trim().length > 0, `${file} has blank field "${key}"`);
     }
     assert.ok(allowedRoles.has(data.role as ImplementationRole), `${file} has invalid role "${data.role}"`);
     assert.ok((data.tagline as string).length <= 180, `${file} tagline exceeds 180 chars`);
-    assert.ok((data.repo as string).startsWith('https://'), `${file} repo must use https://`);
+    assert.ok(
+      data.live !== undefined || data.repo !== undefined,
+      `${file} must define at least one public https:// URL (live or repo)`,
+    );
+    if (data.repo !== undefined) {
+      assert.ok(typeof data.repo === 'string' && data.repo.startsWith('https://'), `${file} repo must use https://`);
+    }
     if (data.live !== undefined) {
       assert.ok(typeof data.live === 'string' && data.live.startsWith('https://'), `${file} live must use https://`);
     }

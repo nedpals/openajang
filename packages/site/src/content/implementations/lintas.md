@@ -14,8 +14,8 @@ screenshotWaitForMs: 1200
 
 Lintas reads Luma calendars and profiles, Bevy chapters, Meetup groups, public Facebook Page events tabs (best effort), `.ics` feeds, and Schema.org HTML pages. It runs on Node and SQLite with `@openajang/core`, `@openajang/feeds`, and `@openajang/resolver` (`0.1.0-rc.8`).
 
-- Resolves single event URLs at `/api/resolve` with zero SQLite writes, and serves `/feeds.opml` and `/api/openapi.json`.
+- Resolves single event URLs at `/api/resolve` without writing to SQLite, and serves `/feeds.opml` and `/api/openapi.json`.
 - Emits `openajang:provenance-unstable` (`method` `"converted"` or `"merged"`) with `publisher` set to `lintas`, plus `urn:lintas:*` IDs and `xyz.nedpals.lintas:ics-uid-v1` for opaque ICS UIDs.
 - Returns `410 Gone` only for retired, superseded IDs and keeps cancelled events at `200 OK` with `status: "cancelled"`.
 - Redirects with `302` to a website's own `/events.atom` feed instead of duplicating it.
-- Ships with a Dockerfile, per-source SQLite retention limits, and optional bearer-protected `/admin/*` refresh routes.
+- Includes a Dockerfile, per-source SQLite retention limits, and optional bearer-protected `/admin/*` refresh routes.

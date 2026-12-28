@@ -75,11 +75,12 @@ Each listed project lives in its own Markdown file under `packages/site/src/cont
 
 To add a third-party project that works with OpenAjang `0.1`:
 
-- Click **Add on GitHub** on `/implementations/` to create `packages/site/src/content/implementations/<slug>.md` with the four required frontmatter fields (`name`, `role`, `tagline`, `repo`) and a short Markdown body.
-- Or submit the **List an OpenAjang implementation** issue form (`.github/ISSUE_TEMPLATE/list-implementation.yml`) instead of opening a pull request.
-- Screenshots are optional. To capture a `1280x800` light-mode preview locally, run `pnpm run site:screenshots --only <slug>`, then check the site with `pnpm --filter @openajang/site run build && pnpm --filter @openajang/site run check:docs`.
+- Use **Add an implementation** on `/implementations/` (or create `packages/site/src/content/implementations/<slug>.md` directly) with `name`, `role`, `tagline`, at least one public HTTPS URL (`live` or `repo`), and a short Markdown body.
+- Or submit the **List an OpenAjang implementation** issue form (`.github/ISSUE_TEMPLATE/list-implementation.yml`).
+- Screenshots are optional. To capture a `1280x800` light-mode preview locally, run `pnpm run site:screenshots --only <slug>`.
+- Before opening a pull request, run `pnpm --filter @openajang/site run build && pnpm --filter @openajang/site run check:docs`.
 
-Listed projects must work with OpenAjang `0.1`, live outside this repository, and label converted or unofficial listings as `unverified` until an organizer publishes a native `source-linked` file. A listing does not mean endorsement or organizer verification.
+Listed projects must read, write, convert, or validate OpenAjang `0.1` event documents or Atom feeds, live outside this repository, and label converted or unofficial listings as `unverified` until an organizer publishes a native `source-linked` file. A listing does not mean endorsement or organizer verification.
 
 ## Voice and writing style
 

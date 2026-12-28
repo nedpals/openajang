@@ -11,7 +11,7 @@ screenshotAlt: "Tapok event reader showing the Davao events directory, filters, 
 screenshotWaitForMs: 1200
 ---
 
-Tapok stores saved events in IndexedDB as an installable PWA. A stateless Hono and Node proxy handles cross-origin fetches with SSRF checks and DNS pinning, built on `@openajang/core`, `@openajang/feeds`, and `@openajang/resolver` (`0.1.0-rc.8`).
+Tapok is an installable PWA that saves events in IndexedDB. It uses `@openajang/core`, `@openajang/feeds`, and `@openajang/resolver` (`0.1.0-rc.8`), with a stateless Hono and Node proxy that checks for SSRF and pins DNS on cross-origin fetches.
 
 - Refreshes saved events with `ETag` and `Last-Modified`, and falls back to HTML rediscovery on `404`.
 - Compares changed origins, event IDs, and registration URLs side by side when sources conflict.

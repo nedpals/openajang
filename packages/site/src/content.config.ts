@@ -34,8 +34,8 @@ const implementations = defineCollection({
       name: nonEmptyString,
       role: z.enum(implementationRoles),
       tagline: z.string().trim().min(1).max(180),
-      repo: httpsUrl,
       live: httpsUrl.optional(),
+      repo: httpsUrl.optional(),
       license: nonEmptyString.optional(),
       trustNote: nonEmptyString.optional(),
       featured: z.boolean().default(false),
@@ -46,6 +46,9 @@ const implementations = defineCollection({
       screenshotWaitForMs: z.number().int().min(0).max(30000).optional()
     })
     .strict()
+    .refine((data) => Boolean(data.live || data.repo), {
+      message: 'Provide at least one public https:// URL (live or repo).'
+    })
 });
 
 export const collections = { docs, guides, implementations };

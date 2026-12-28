@@ -174,10 +174,13 @@ for (const file of implementationFiles) {
       errors.push(`${label}: unknown frontmatter key "${key}"`);
     }
   }
-  for (const field of ['name', 'role', 'tagline', 'repo']) {
+  for (const field of ['name', 'role', 'tagline']) {
     if (!isNonEmptyString(data[field])) {
       errors.push(`${label}: missing or empty required frontmatter field "${field}"`);
     }
+  }
+  if (data.live === undefined && data.repo === undefined) {
+    errors.push(`${label}: provide at least one public https:// URL ("live" or "repo")`);
   }
   if (data.role !== undefined && !allowedImplementationRoles.has(data.role)) {
     errors.push(`${label}: invalid role "${data.role}" (expected one of: ${implementationRoles.join(', ')})`);
