@@ -2,6 +2,7 @@ import type { OpenAjangEvent } from '@openajang/core';
 
 export const ATOM_MEDIA_TYPE = 'application/atom+xml';
 export const ATOM_NAMESPACE = 'http://www.w3.org/2005/Atom';
+/** Previous default age window. Pass explicitly as `recentDays` to apply it. */
 export const DEFAULT_RECENT_DAYS = 90;
 export const DEFAULT_MAX_FEED_ENTRIES = 500;
 export const DEFAULT_MAX_PARSE_CHARACTERS = 4 * 1024 * 1024;
@@ -32,7 +33,7 @@ export interface AtomFeedConfig {
   readonly language?: string;
   /**
    * Optional monotonic feed-level revision timestamp (RFC 3339 date-time).
-   * Prevents feed `<updated>` from moving backwards when entries age out.
+   * Prevents feed `<updated>` from moving backwards when membership changes.
    * Must not advance on unchanged rebuilds.
    */
   readonly updatedAt?: string;
@@ -59,6 +60,8 @@ export interface FeedEntryInput {
 export interface RenderAtomFeedOptions {
   readonly config: AtomFeedConfig;
   readonly entries: readonly FeedEntryInput[];
+  /** Optional positive safe integer limit for the full UTF-8 XML document. Oversize output throws. */
+  readonly maxBytes?: number;
   /**
    * Validate each `entry.event` with `@openajang/core` `validate()` before rendering.
    * Defaults to `true`. Set to `false` only when inputs are already validated.
@@ -74,9 +77,9 @@ export interface RenderedAtomFeed {
 
 export interface FeedSelectionOptions {
   readonly now: Date | string | number;
-  /** Recent-change retention window in days. Defaults to 90. */
+  /** Optional age window in days since entry update. Upcoming and ongoing events remain eligible. */
   readonly recentDays?: number;
-  /** Maximum entries retained after filtering and sorting. Defaults to 500. */
+  /** Maximum entries retained, most recently updated first. Defaults to 500. */
   readonly maxEntries?: number;
   /**
    * Validate each `entry.event` with `@openajang/core` `validate()` before selection.
@@ -89,9 +92,8 @@ export interface FeedSelectionResult {
   readonly entries: readonly FeedEntryInput[];
   /**
    * Latest deterministic expiry instant (UTC RFC 3339 seconds) among valid entries
-   * that left the feed through retention (`null` when none expired). Pass to
-   * `config.updatedAt` (taking the max with any persisted revision) so feed `<updated>`
-   * advances monotonically on removals without consulting the wall clock.
+   * excluded by the age window (`null` when no window applies or none expired).
+   * Use to date age-based removals when tracking changes to the published feed.
    */
   readonly expiredUpdatedAt: string | null;
   readonly expiredExpiryMs: number | null;

@@ -11,7 +11,6 @@ import {
   ATOM_MEDIA_TYPE,
   ATOM_NAMESPACE,
   DEFAULT_MAX_FEED_ENTRIES,
-  DEFAULT_RECENT_DAYS,
   type AtomFeedConfig,
   type FeedEntryInput,
   type FeedSelectionOptions,
@@ -256,7 +255,8 @@ export function feedUpdatedAt(
 }
 
 /**
- * Validate, deduplicate, filter by retention window, sort, and cap feed entries.
+ * Validate, deduplicate, and cap feed entries in most-recently-updated order.
+ * Apply an age window when `recentDays` is supplied.
  * Invalid entries are skipped during selection.
  */
 export function selectFeedEntries(
@@ -267,8 +267,8 @@ export function selectFeedEntries(
     throw new Error('entries must be an array');
   }
   const nowMs = toNowMs(options.now);
-  const recentDays = options.recentDays ?? DEFAULT_RECENT_DAYS;
-  if (!Number.isFinite(recentDays) || recentDays < 0) {
+  const recentDays = options.recentDays ?? undefined;
+  if (recentDays !== undefined && (!Number.isFinite(recentDays) || recentDays < 0)) {
     throw new Error('recentDays must be a non-negative finite number');
   }
   const maxEntries = options.maxEntries ?? DEFAULT_MAX_FEED_ENTRIES;
@@ -276,7 +276,6 @@ export function selectFeedEntries(
     throw new Error('maxEntries must be a positive integer');
   }
   const shouldValidate = options.validate !== false;
-  const cutoff = nowMs - recentDays * DAY_MS;
 
   const valid: Array<{ entry: FeedEntryInput; id: string }> = [];
   for (const entry of entries) {
@@ -301,6 +300,15 @@ export function selectFeedEntries(
     unique.push(item);
   }
 
+  if (recentDays === undefined) {
+    return {
+      entries: unique.slice(0, maxEntries).map(({ entry }) => entry),
+      expiredUpdatedAt: null,
+      expiredExpiryMs: null
+    };
+  }
+
+  const cutoff = nowMs - recentDays * DAY_MS;
   const selected: FeedEntryInput[] = [];
   let expiredExpiryMs: number | null = null;
   for (const item of unique) {
@@ -339,10 +347,13 @@ function formatEntryTitle(event: OpenAjangEvent): string {
  * Strictly validate config and entries, then render a deterministic UTF-8 Atom 1.0 feed.
  */
 export function renderAtomFeed(options: RenderAtomFeedOptions): RenderedAtomFeed {
-  const { config, entries } = options;
+  const { config, entries, maxBytes } = options;
   validateConfig(config);
   if (!Array.isArray(entries)) {
     throw new Error('entries must be an array');
+  }
+  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) {
+    throw new RangeError('maxBytes must be a positive safe integer');
   }
   const shouldValidate = options.validate !== false;
 
@@ -442,8 +453,15 @@ export function renderAtomFeed(options: RenderAtomFeedOptions): RenderedAtomFeed
   }
 
   lines.push('</feed>', '');
+  const xml = lines.join('\n');
+  if (maxBytes !== undefined) {
+    const byteLength = new TextEncoder().encode(xml).byteLength;
+    if (byteLength > maxBytes) {
+      throw new RangeError(`Atom feed is ${byteLength} UTF-8 bytes and exceeds maxBytes (${maxBytes})`);
+    }
+  }
   return {
-    xml: lines.join('\n'),
+    xml,
     updatedAt,
     entryCount: validated.length
   };

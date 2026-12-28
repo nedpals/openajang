@@ -23,15 +23,13 @@ import { createFetchTransport } from '@openajang/feeds/fetch';
 
 ## Producer
 
-Use `selectFeedEntries` to validate, deduplicate, filter by retention window, sort, and cap entries, and `renderAtomFeed` to produce deterministic UTF-8 Atom 1.0 XML.
+Use `selectFeedEntries` to choose entries and `renderAtomFeed` to produce deterministic UTF-8 Atom 1.0 XML.
 
 ```ts
 import { selectFeedEntries, renderAtomFeed } from '@openajang/feeds/pure';
 
-const { entries, expiredUpdatedAt } = selectFeedEntries(candidates, {
-  now: '2026-10-01T00:00:00Z',
-  recentDays: 90,
-  maxEntries: 500
+const { entries } = selectFeedEntries(candidates, {
+  now: '2026-10-01T00:00:00Z'
 });
 
 const { xml, updatedAt, entryCount } = renderAtomFeed({
@@ -39,12 +37,20 @@ const { xml, updatedAt, entryCount } = renderAtomFeed({
     id: 'https://example.org/events.atom',
     title: 'Example Events',
     author: { name: 'Example Org', uri: 'https://example.org' },
-    selfUrl: 'https://example.org/events.atom',
-    updatedAt: expiredUpdatedAt ?? undefined
+    selfUrl: 'https://example.org/events.atom'
   },
-  entries
+  entries,
+  maxBytes: 2 * 1024 * 1024
 });
 ```
+
+`selectFeedEntries` validates entries and keeps the most recently updated entry per effective Event ID. The default cap is 500. Entries are ordered by `updatedAt` from newest to oldest, with ties broken by Event ID and Document URL. Past events can stay in the feed as long as there is room. When the feed fills, recent corrections and cancellations can displace unchanged upcoming or ongoing events. Set `maxEntries` to change the cap.
+
+Pass `recentDays: 90` to keep the previous age policy. An explicit window measures time since the last entry update. Upcoming and ongoing events stay eligible through their effective end. Cancelled and completed events follow the age window. Selection applies the count cap after filtering. `recentDays: 0` applies a zero-day window.
+
+Set `maxBytes` to check the size of the full XML document, including metadata and escaped text. The limit is a positive safe integer in UTF-8 bytes. If the output exceeds it, `renderAtomFeed` throws a `RangeError`. Shorten summaries or lower `maxEntries` before rendering again. Omit `maxBytes` to render without a producer byte limit. Consumers apply their own fetch and parse limits.
+
+If you track published membership, use `config.updatedAt` to keep the feed timestamp from moving backwards when entries drop out. With an age window, `expiredUpdatedAt` and `expiredExpiryMs` report the latest expiry among candidates excluded by age. Use the expiry timestamp when an age-based removal changes the published feed. Both fields are `null` without an age window. Base the HTTP `ETag` on the rendered XML and keep `Last-Modified` stable across identical rebuilds.
 
 `formatEventSummary(event)` builds the plain-text summary used by default for Atom consumers without OpenAjang support.
 
