@@ -1,0 +1,27 @@
+{
+  "site": {
+    "filename": "openajang-og.png",
+    "title": "An open format for public events",
+    "description": "Publish event data on your own website."
+  },
+  "docs": {
+    "filename": "openajang-og-docs.png",
+    "title": "Documentation",
+    "description": "Learn to publish, import, and keep event data current."
+  },
+  "spec": {
+    "filename": "openajang-og-spec.png",
+    "title": "Format reference",
+    "description": "Read the specification, extensions, feeds, and conversions."
+  },
+  "builder": {
+    "filename": "openajang-og-builder.png",
+    "title": "Event builder",
+    "description": "Create an OpenAjang event file ready to publish."
+  },
+  "validator": {
+    "filename": "openajang-og-validator.png",
+    "title": "Validate & Inspect",
+    "description": "Check an OpenAjang event file and preview how apps read it."
+  }
+}
