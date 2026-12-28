@@ -5,7 +5,8 @@ import { loadCanvasKit } from '@freshcoat-js/engine/node';
 import { renderTemplate, describeWarning } from '@freshcoat-js/coatfile/render';
 
 const site = new URL('../', import.meta.url);
-const template = JSON.parse(await readFile(new URL('templates/open-graph.coat.json', site), 'utf8'));
+const siteTemplate = JSON.parse(await readFile(new URL('templates/open-graph.coat.json', site), 'utf8'));
+const sectionTemplate = JSON.parse(await readFile(new URL('templates/open-graph-section.coat.json', site), 'utf8'));
 const cards = JSON.parse(await readFile(new URL('templates/open-graph-cards.json', site), 'utf8'));
 const logo = await readFile(new URL('src/assets/openajang-logo.svg', site));
 const font = await readFile(new URL('src/assets/fonts/MerriweatherSans.ttf', site));
@@ -15,8 +16,9 @@ const renderer = await createRenderer({
 });
 try {
   const logoSrc = `data:image/svg+xml;base64,${logo.toString('base64')}`;
-  for (const { filename, title, description } of Object.values(cards)) {
-    const [frame] = await renderTemplate(renderer, template, { title, description, logo: logoSrc }, {
+  for (const { filename, ...copy } of Object.values(cards)) {
+    const template = 'title' in copy ? sectionTemplate : siteTemplate;
+    const [frame] = await renderTemplate(renderer, template, { ...copy, logo: logoSrc }, {
       exports: [{ supersample: 2 }],
     });
     if (frame.warnings.length) {

@@ -1,6 +1,6 @@
 {
   "format_version": "1.0",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "id": "openajang-og",
   "name": "OpenAjang Open Graph",
   "description": "Social preview using the OpenAjang logo, palette and Merriweather Sans.",
@@ -18,14 +18,9 @@
         "type": "string",
         "format": "image",
         "title": "Logo"
-      },
-      "title": {
-        "type": "string",
-        "title": "Title"
       }
     },
     "required": [
-      "title",
       "description",
       "logo"
     ]
@@ -45,35 +40,20 @@
           "height": 630
         },
         "properties": {
-          "fill": "#2b2a47"
+          "fill": "#fff"
         }
       },
       "elements": [
-        {
-          "id": "brand-panel",
-          "type": "rect",
-          "pos": {
-            "x": 0,
-            "y": 0
-          },
-          "size": {
-            "width": 1200,
-            "height": 211
-          },
-          "properties": {
-            "fill": "#faf9f6"
-          }
-        },
         {
           "id": "logo",
           "type": "image",
           "pos": {
             "x": 72,
-            "y": 49
+            "y": 56
           },
           "size": {
-            "width": 372,
-            "height": 115
+            "width": 650,
+            "height": 200
           },
           "properties": {
             "src": "{{logo}}",
@@ -81,64 +61,18 @@
           }
         },
         {
-          "id": "version",
-          "type": "text",
-          "pos": {
-            "x": 740,
-            "y": 86
-          },
-          "size": {
-            "width": 388,
-            "height": 46
-          },
-          "properties": {
-            "value": "Working draft · 0.1",
-            "font": {
-              "family": "Merriweather Sans",
-              "size": 24,
-              "weight": 600
-            },
-            "color": "#5e5c65",
-            "align": "right",
-            "fit": "shrink"
-          }
-        },
-        {
-          "id": "accent",
+          "id": "rule",
           "type": "rect",
           "pos": {
             "x": 72,
-            "y": 251
-          },
-          "size": {
-            "width": 64,
-            "height": 6
-          },
-          "properties": {
-            "fill": "#d36138"
-          }
-        },
-        {
-          "id": "title",
-          "type": "text",
-          "pos": {
-            "x": 72,
-            "y": 286
+            "y": 296
           },
           "size": {
             "width": 1056,
-            "height": 92
+            "height": 3
           },
           "properties": {
-            "value": "{{title}}",
-            "font": {
-              "family": "Merriweather Sans",
-              "size": 63,
-              "weight": 700
-            },
-            "color": "#faf9f6",
-            "align": "left",
-            "fit": "shrink"
+            "fill": "#d36138"
           }
         },
         {
@@ -146,37 +80,22 @@
           "type": "text",
           "pos": {
             "x": 72,
-            "y": 397
+            "y": 338
           },
           "size": {
-            "width": 1056,
-            "height": 84
+            "width": 1010,
+            "height": 132
           },
           "properties": {
             "value": "{{description}}",
             "font": {
               "family": "Merriweather Sans",
-              "size": 32,
+              "size": 48,
               "weight": 400
             },
-            "color": "#dddce8",
+            "color": "#2b2a47",
             "align": "left",
             "fit": "shrink"
-          }
-        },
-        {
-          "id": "footer-rule",
-          "type": "rect",
-          "pos": {
-            "x": 72,
-            "y": 512
-          },
-          "size": {
-            "width": 1056,
-            "height": 1
-          },
-          "properties": {
-            "fill": "#6d6b84"
           }
         },
         {
@@ -184,20 +103,43 @@
           "type": "text",
           "pos": {
             "x": 72,
-            "y": 539
+            "y": 536
           },
           "size": {
-            "width": 1056,
-            "height": 43
+            "width": 750,
+            "height": 40
           },
           "properties": {
             "value": "openajang.nedpals.xyz",
             "font": {
               "family": "Merriweather Sans",
-              "size": 25,
-              "weight": 600
+              "size": 26,
+              "weight": 400
             },
-            "color": "#ffae8f",
+            "color": "#9b401f",
+            "align": "left",
+            "fit": "shrink"
+          }
+        },
+        {
+          "id": "version",
+          "type": "text",
+          "pos": {
+            "x": 850,
+            "y": 540
+          },
+          "size": {
+            "width": 300,
+            "height": 36
+          },
+          "properties": {
+            "value": "Working draft \u00b7 0.1",
+            "font": {
+              "family": "Merriweather Sans",
+              "size": 22,
+              "weight": 400
+            },
+            "color": "#626262",
             "align": "left",
             "fit": "shrink"
           }

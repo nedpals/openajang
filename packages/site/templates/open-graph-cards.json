@@ -1,8 +1,7 @@
 {
   "site": {
     "filename": "openajang-og.png",
-    "title": "An open format for public events",
-    "description": "Publish event data on your own website."
+    "description": "An open web format for public events, published on your own site."
   },
   "docs": {
     "filename": "openajang-og-docs.png",

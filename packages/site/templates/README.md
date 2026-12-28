@@ -1,10 +1,10 @@
 # Open Graph images
 
-`open-graph.coat.json` is a reusable [Freshcoat](https://github.com/dotside-studios/freshcoat)
-template that renders 1200 × 630 PNGs with the site's palette, logo, and
-Merriweather Sans font. Edit `open-graph-cards.json` to update the copy for
-the site, documentation, format reference, builder, and validator cards.
-The site uses the same copy for image alt text.
+The [Freshcoat](https://github.com/dotside-studios/freshcoat) templates render
+1200 × 630 PNGs with the site's palette, logo, and Merriweather Sans font.
+`open-graph.coat.json` is the general site card. `open-graph-section.coat.json`
+is used for documentation, format reference, builder, and validator cards.
+Edit `open-graph-cards.json` to update the copy and its matching image alt text.
 
 `pnpm run site:build` and `pnpm run site:dev` render it automatically after
 syncing public assets. To regenerate just the image after an initial sync, run

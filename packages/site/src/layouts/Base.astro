@@ -12,7 +12,7 @@ interface Props {
   surface?: 'directory';
   skipTarget?: string;
 }
-const { title, description = 'An open web format for public events, published on your own site.', sidebar = false, wide = false, workbench, surface, skipTarget = 'main-content' } = Astro.props;
+const { title, description = socialCards.site.description, sidebar = false, wide = false, workbench, surface, skipTarget = 'main-content' } = Astro.props;
 const examples = readdirSync(resolve(process.cwd(), '../../examples')).filter((f) => f.endsWith('.openajang.json'));
 const nav = [
   { href: '/docs/', label: 'Docs' },
@@ -33,7 +33,9 @@ const socialCard = socialCards[workbench ?? (
   isNavCurrent('/docs/') ? 'docs' : specRoutes.has(pathname) ? 'spec' : 'site'
 )];
 const ogImageURL = new URL(`/${socialCard.filename}`, canonicalURL);
-const ogImageAlt = `OpenAjang. ${socialCard.title}. ${socialCard.description}`;
+const ogImageAlt = 'title' in socialCard
+  ? `OpenAjang. ${socialCard.title}. ${socialCard.description}`
+  : `OpenAjang. ${socialCard.description}`;
 const resolveCommitSha = (): string | undefined => {
   const fromEnv = process.env.GITHUB_SHA ?? process.env.CF_PAGES_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA;
   if (fromEnv && /^[0-9a-f]{7,40}$/i.test(fromEnv.trim())) return fromEnv.trim();
