@@ -39,9 +39,12 @@ const { xml, updatedAt, entryCount } = renderAtomFeed({
     author: { name: 'Example Org', uri: 'https://example.org' },
     selfUrl: 'https://example.org/events.atom'
   },
-  entries
+  entries,
+  maxBytes: 2 * 1024 * 1024
 });
 ```
+
+`renderAtomFeed` checks the full XML document against `maxBytes` when you supply a positive safe integer. The limit counts UTF-8 bytes after escaping and includes feed metadata. Oversized output throws a `RangeError`. Shorten entry summaries or lower `maxEntries` and render again before publishing. The producer has no byte limit by default. Consumers still apply their own fetch and parse limits.
 
 **Upgrading from the 90-day default:** Pass `recentDays: 90` to keep the previous policy. An explicit window measures time since the entry's last significant update. Upcoming and ongoing events stay eligible through their effective end, except for cancelled and completed events, which follow the age window. The count cap applies after filtering. `recentDays: 0` still applies a window.
 

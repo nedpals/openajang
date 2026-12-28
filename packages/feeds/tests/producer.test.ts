@@ -441,6 +441,32 @@ test('renderAtomFeed rejects duplicate IDs, invalid URLs, bad timestamps, and re
   assert.equal(bypassed.entryCount, 1);
 });
 
+test('renderAtomFeed checks the full serialized UTF-8 byte count', () => {
+  const options = {
+    config: makeConfig(),
+    entries: [makeEntry({}, { summary: '会議 & café 🎟️'.repeat(512) })]
+  };
+  const rendered = renderAtomFeed(options);
+  const maxBytes = Buffer.byteLength(rendered.xml, 'utf8');
+  assert.ok(rendered.xml.includes('&amp;'));
+  assert.ok(maxBytes > rendered.xml.length);
+  assert.deepEqual(renderAtomFeed({ ...options, maxBytes }), rendered);
+  assert.throws(() => renderAtomFeed({ ...options, maxBytes: maxBytes - 1 }), {
+    name: 'RangeError',
+    message: `Atom feed is ${maxBytes} UTF-8 bytes and exceeds maxBytes (${maxBytes - 1})`
+  });
+  assert.throws(() => renderAtomFeed({ ...options, entries: [], maxBytes: 1 }), /exceeds maxBytes/);
+});
+
+test('renderAtomFeed requires a positive safe integer byte limit', () => {
+  for (const maxBytes of [0, -1, 1.5, Number.NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => renderAtomFeed({ config: makeConfig(), entries: [], maxBytes }), {
+      name: 'RangeError',
+      message: 'maxBytes must be a positive safe integer'
+    });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // selectFeedEntries
 // ---------------------------------------------------------------------------

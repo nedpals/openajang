@@ -347,10 +347,13 @@ function formatEntryTitle(event: OpenAjangEvent): string {
  * Strictly validate config and entries, then render a deterministic UTF-8 Atom 1.0 feed.
  */
 export function renderAtomFeed(options: RenderAtomFeedOptions): RenderedAtomFeed {
-  const { config, entries } = options;
+  const { config, entries, maxBytes } = options;
   validateConfig(config);
   if (!Array.isArray(entries)) {
     throw new Error('entries must be an array');
+  }
+  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) {
+    throw new RangeError('maxBytes must be a positive safe integer');
   }
   const shouldValidate = options.validate !== false;
 
@@ -450,8 +453,15 @@ export function renderAtomFeed(options: RenderAtomFeedOptions): RenderedAtomFeed
   }
 
   lines.push('</feed>', '');
+  const xml = lines.join('\n');
+  if (maxBytes !== undefined) {
+    const byteLength = new TextEncoder().encode(xml).byteLength;
+    if (byteLength > maxBytes) {
+      throw new RangeError(`Atom feed is ${byteLength} UTF-8 bytes and exceeds maxBytes (${maxBytes})`);
+    }
+  }
   return {
-    xml: lines.join('\n'),
+    xml,
     updatedAt,
     entryCount: validated.length
   };

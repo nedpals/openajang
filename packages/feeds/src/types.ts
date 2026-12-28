@@ -60,6 +60,8 @@ export interface FeedEntryInput {
 export interface RenderAtomFeedOptions {
   readonly config: AtomFeedConfig;
   readonly entries: readonly FeedEntryInput[];
+  /** Optional positive safe integer limit for the full UTF-8 XML document. Oversize output throws. */
+  readonly maxBytes?: number;
   /**
    * Validate each `entry.event` with `@openajang/core` `validate()` before rendering.
    * Defaults to `true`. Set to `false` only when inputs are already validated.

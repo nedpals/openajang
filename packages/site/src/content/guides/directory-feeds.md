@@ -156,6 +156,8 @@ Publish cancellations as ordinary entry updates. Keep the same `id`, advance `up
 
 Order entries by most recent significant update. Keep recently updated and cancelled entries long enough for your polling audience. Publish your entry limit and any age window. A feed with room can include past events from several years. In a busy feed, a burst of updates can push out older entries, including upcoming events. Keep source documents available according to your own publishing policy. Saved-event consumers can continue checking those documents directly.
 
+Check the serialized feed size before publishing. If you use the TypeScript SDK, set `maxBytes` when rendering. If the feed exceeds that budget, reduce the entry count or shorten summaries and try again.
+
 RFC 6721 tombstones and RFC 5005 paging are deferred optional capabilities. A tombstone removes only your directory's entry; it never sets event status or removes copies elsewhere.
 
 RSS 2.0 is available as an informative alternative ([Feeds §5](/feeds/#5-rss-alternative-informative)). Use a stable `guid` with `isPermaLink="false"` equal to the Event ID, a human `<link>`, a useful `<description>`, and a typed Atom-namespaced `atom:link` per item. Treat `pubDate` as publication time, not event start, and `lastBuildDate` as channel update time. Never mint a new GUID just to trigger a notification.
