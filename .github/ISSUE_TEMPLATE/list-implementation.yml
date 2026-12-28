@@ -1,0 +1,76 @@
+name: List an OpenAjang implementation
+description: Submit a third-party app, converter, directory, publisher, or library for /implementations/
+title: "List implementation: "
+labels:
+  - documentation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit a third-party project for `/implementations/`. If you'd rather open a pull request, add a Markdown file directly in `packages/site/src/content/implementations/`.
+  - type: input
+    id: name
+    attributes:
+      label: Project name
+      placeholder: Example Reader
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Primary role
+      options:
+        - reader
+        - converter
+        - publisher
+        - directory
+        - library
+    validations:
+      required: true
+  - type: input
+    id: tagline
+    attributes:
+      label: One-sentence tagline
+      description: One plain sentence, under 180 characters. Shown on the project card.
+      placeholder: Reads OpenAjang event files and Atom feeds in the browser.
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: Source repository URL
+      description: Public HTTPS URL.
+      placeholder: https://github.com/example/event-reader
+    validations:
+      required: true
+  - type: input
+    id: live
+    attributes:
+      label: Live URL (optional)
+      description: Public HTTPS URL, if hosted.
+      placeholder: https://reader.example.org
+    validations:
+      required: false
+  - type: input
+    id: license
+    attributes:
+      label: License (optional)
+      placeholder: MIT
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: Short description and OpenAjang features
+      description: What the project does, which OpenAjang 0.1 features or packages it uses, and any trust caveats (for example, if it converts or mirrors listings).
+      placeholder: |
+        A short paragraph and a few bullet points on what it supports.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This project works with OpenAjang 0.1, is maintained outside this repository, and labels any converted or unofficial listings as unverified.
+          required: true

@@ -234,6 +234,7 @@ uv pip install "git+https://github.com/nedpals/openajang.git#subdirectory=packag
 - [Documentation site](https://openajang.nedpals.xyz/docs/)
 - [Event builder](https://openajang.nedpals.xyz/builder/)
 - [Validator](https://openajang.nedpals.xyz/validator/)
+- [Implementations](https://openajang.nedpals.xyz/implementations/)
 - [Core specification](SPEC.md)
 - [JSON Schema](schema/0.1/event.json)
 - [Example events](examples/)
@@ -252,10 +253,9 @@ particularly useful on which fields are hard to write, which descriptions lead
 to wrong assumptions, and whether venue changes, postponements, and cancellations
 reach people who saved the event.
 
-This is a working draft. The proposed authoring website, hosted directory, and
-participant app are possible implementations, not shipped services in this
-repository. The immediate goal is a small contract that independent publishers
-and consumers can implement and test.
+This is a working draft. OpenAjang does not ship a hosted directory or
+participant app in this repository. The immediate goal is a small contract
+that independent publishers and consumers can implement and test.
 
 ## License
 
