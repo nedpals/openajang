@@ -23,17 +23,21 @@ We built useful features, but convincing organizers to maintain another event
 listing was still difficult. For participants, another account, another onboarding
 flow, and another place to remember created friction too.
 
-That shifted the question: **could an event be published where its organizer
+That shifted the question: **could an event stay where its organizer
 already works, while people follow it through the tools they choose?**
 
-OpenAjang explores that approach using ordinary web publishing: structured
-information at stable URLs, links between representations, and feeds for discovery.
-An organizer can keep registration on Google Forms or another service. A directory
-can collect event links. A participant can use a compatible consumer without the
-organizer having to recreate the event inside that consumer's platform.
+Choosing a registration platform should not decide which apps can discover the
+event. OpenAjang separates event distribution from event management and
+discovery using ordinary web publishing: standalone JSON files at stable URLs,
+HTML discovery links, and optional Atom feeds. Whether published on a community
+site, exported by an event platform, or translated by a converter bridge, one
+shared file lets apps follow updates without forcing organizers to maintain
+duplicate listings, and lets communities keep portable records even if a
+platform disappears.
 
-This depends on publishers exposing compatible data. It does not automatically
-extract events from Facebook or make an existing platform compatible.
+This depends on publishers or separate converter bridges exposing compatible
+data. OpenAjang itself does not scrape Facebook or make an existing platform
+compatible, and the format alone does not guarantee long-term retention.
 
 ## How it works
 
@@ -154,14 +158,20 @@ Share either the JSON URL or the event page URL, and keep the file updated in pl
 
 The [xkcd standards problem](https://xkcd.com/927/) is a fair concern.
 [Schema.org Event](https://schema.org/Event),
-[iCalendar](https://www.rfc-editor.org/rfc/rfc5545), and
-[JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already represent much of this
-information. Their capabilities are not the missing ingredient.
+[iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its
+[Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)),
+and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already represent much of
+this information, and projects like Elm City, Calagator, and hCalendar explored
+decentralized event publishing years ago.
 
-The hypothesis behind OpenAjang is narrower: a volunteer organizer or developer
-may find it easier to maintain one small, prescribed event document with direct
-registration fields and a predictable URL-import contract. It chooses one shape
-for common information and keeps specialized features outside the core.
+Every aggregator or directory that collects events from scattered platforms still
+ends up building its own internal normalized model and inventing fallbacks for
+missing end times, unpublished clock hours, or unannounced venues. OpenAjang
+tests externalizing that shared public-event record into one small JSON document
+with direct registration fields, URL discovery, and clear lifecycle rules.
+Because adoption is also a coordination problem, the format pairs native
+publishing with converter bridges and honest provenance rules so directories can
+work before every organizer adopts it natively.
 
 OpenAjang models public event announcements with a known date and attendance mode,
 including announcements where clock times or a physical venue are still unset. See
