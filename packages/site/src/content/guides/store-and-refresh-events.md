@@ -196,6 +196,17 @@ If an event arrived via HTML discovery, retain that page URL. Re-run discovery p
 
 Polling frequency is consumer policy. Slow down after repeated failures and for ended events, and display the last retrieval time wherever attendance or purchase decisions rely on freshness.
 
+## Archiving and historical snapshots
+
+Keep active refresh separate from long-term preservation. Active refresh tracks changes while an event is live; archiving retains a readable record after the event ends or the original host disappears.
+
+If your app or community archive preserves past events across platform migrations or shutdowns:
+
+- Store the normalized OpenAjang document alongside its provenance (`documentUrl`, `declaredEventUrl`, `sourceRelationship`, and retrieval time) and any conversion diagnostics. Keep the original upstream record too when your policy and licensing allow it.
+- Treat any retained copy whose original source is gone as a historical snapshot, never as an authoritative live update.
+- Expect externally hosted cover images and registration links to expire over time, and treat archived metadata as a record of what was announced, never proof that the event took place.
+- Respect each publisher's content licensing and privacy boundaries before republishing archived copies.
+
 ## Before you ship
 
 - Key records by exact effective Event ID and validate before saving. Opt into `validateForConsumer` or `validationMode: 'resilient'` so harmless slips never block `status: "cancelled"` updates. Never silently merge conflicting claims or unknown `openajang` versions.
