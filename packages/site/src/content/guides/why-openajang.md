@@ -174,7 +174,7 @@ Public event announcements stay useful after the event ends as a record of local
 
 Standalone OpenAjang documents make preservation simpler because each event is a small, machine-readable file with a stable Event ID. Even if an organizer moves from one event platform to another over several years, apps and community archives can store and query those records in one consistent shape without reconstructing each platform's web interface.
 
-The format does not preserve files on its own: someone still has to save the linked JSON documents while they stay online, external images and registration links can still disappear, and a saved copy becomes a historical snapshot once its source is gone. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots) for storage rules and limits.
+The format does not preserve files on its own. Saving an Atom feed alone still leaves gaps if the hosted JSON or a bridge goes offline, so apps and volunteer archives have to download the linked JSON files while they stay online. External cover images and registration links can still disappear, and event metadata records only what was announced; it does not prove an event took place. Once a source is gone, a saved copy is a historical snapshot and still subject to the publisher's licensing and privacy boundaries. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots) for storage details.
 
 ## What has not been shown yet
 
