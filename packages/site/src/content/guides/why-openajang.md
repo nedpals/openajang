@@ -15,13 +15,13 @@ Commercial event platforms bundle event management with platform-bound discovery
 | Event distribution | A shared public event record, URL discovery, and update rules. | OpenAjang documents, HTML discovery links, optional Atom feeds |
 | Event discovery | Helping attendees find, save, and follow events across organizers. | Event readers, local directories, calendar apps, newsletters |
 
-Choosing a commercial platform for reach, ticketing, or convenience is often the rational choice for an organizer. The friction starts when that choice also decides which independent apps can discover and track the event. OpenAjang leaves registration on the organizer's chosen provider while letting organizers, platforms, or converter bridges publish one readable record that any compatible app can follow.
+Picking a commercial platform for reach, ticketing, or convenience makes sense for most organizers. The friction starts when that choice also decides which independent apps can discover and track the event. OpenAjang leaves registration on the provider you already use, while a website, event platform, or converter bridge publishes one readable record any compatible app can follow.
 
 ## Why a small fixed format
 
-[Schema.org Event](https://schema.org/Event), [iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its [Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)), and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) can already store most fields an event listing needs. OpenAjang addresses a narrower practical problem: consistency across public event announcements.
+[Schema.org Event](https://schema.org/Event), [iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its [Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)), and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) can already store most fields an event listing needs. OpenAjang focuses on consistent public event announcements.
 
-Any directory or reader that collects events from scattered sites and feeds ends up normalizing them into an internal event model anyway. Without a shared model, every app invents its own fallbacks when an announcement has unpublished clock hours, no end time, an unconfirmed venue, or a postponement with no replacement date. OpenAjang moves that canonical public-event representation out of private app databases and into a small publishable file with clear authoring and reading rules.
+Any directory or reader that collects events from scattered sites and feeds ends up normalizing them into an internal event model anyway. Without a shared model, every app invents its own fallbacks when an announcement has unpublished clock hours, no end time, an unconfirmed venue, or a postponement with no replacement date. OpenAjang takes that shared event model out of private app databases and puts it in a small public JSON file with clear authoring and reading rules.
 
 Those rules are:
 
@@ -105,7 +105,7 @@ When you later add clock times to an unchanged date, keep `status` as `"schedule
 
 ## How it relates to Schema.org Event, iCalendar, and JSCalendar
 
-Existing standards overlap with OpenAjang while serving different primary jobs: iCalendar (RFC 5545, extended for richer event publishing by [RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)) and JSCalendar (RFC 8984) target calendaring and scheduling, Schema.org Event targets web markup and search, and RSS or Atom target content syndication. OpenAjang targets public event announcements and cross-app distribution.
+Existing standards overlap with OpenAjang because they grew out of different jobs. iCalendar (RFC 5545, extended for event publishing by [RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)) and JSCalendar (RFC 8984) were built for calendaring and scheduling, Schema.org Event for web markup and search, and RSS or Atom for content syndication. OpenAjang is built specifically for public event announcements and cross-app distribution.
 
 Treat OpenAjang as the editable source. Schema.org, JSCalendar, and iCalendar are generated from it. When an output format cannot represent a detail faithfully, the converter reports the loss in diagnostics or declines the export.
 
@@ -162,24 +162,24 @@ OpenAjang builds on more than two decades of work on open event formats, syndica
 | 2010s onward | [OpenActive](https://developer.openactive.io/publishing-data/data-feeds), [Mobilizon](https://mobilizon.org/), [Gancio](https://gancio.org/) | Open activity data feeds (OpenActive) and ActivityPub federated event publishing (Mobilizon and Gancio). |
 | 2021 | [JSCalendar (RFC 8984)](https://www.rfc-editor.org/rfc/rfc8984) and [RFC 9073](https://www.rfc-editor.org/rfc/rfc9073) | Modern JSON calendar model and iCalendar extensions for structured event publishing. |
 
-Two historical projects stand out for community calendars. Calagator shows that a locally focused directory can stay useful for years without becoming a global standard. Elm City tested a publishing model close to OpenAjang and ran into a practical obstacle: organizers who already had working publishing tools rarely switched workflows solely to support calendar syndication.
+Calagator shows that a locally focused directory can stay useful for years without becoming a global standard. Elm City tested a publishing model close to OpenAjang and ran into a practical obstacle: organizers who already had working publishing tools rarely switched workflows just to syndicate a calendar.
 
-That history points to a coordination and incentive problem alongside the data-format question. Organizers want reach and registration tools before adopting a new feed; attendees want broad event coverage before adopting a new reader. Podcasting relied on RSS, yet mainstream adoption accelerated when Apple built podcast discovery and subscriptions into iTunes in 2005. Public event syndication never had a comparable consumer catalyst across independent publishers.
+Adoption is a coordination problem as much as a format problem. Organizers want reach and registration tools before adopting a new feed; attendees want broad event coverage before adopting a new reader. Podcasting used RSS, yet wide adoption followed Apple building podcast discovery and subscriptions into iTunes in 2005. Public event syndication never had a comparable consumer catalyst across independent publishers.
 
-Because a file format cannot force organizers to change tools overnight, OpenAjang pairs native publishing with [converter bridges and native handoff](/docs/bridges-and-reconciliation/). Directories and readers can start with bridged listings from existing public pages and promote cleanly to native documents when an organizer adopts the format.
+A file format cannot make organizers switch tools overnight. OpenAjang pairs direct publishing with [converter bridges and native handoff](/docs/bridges-and-reconciliation/), so directories can cover existing public pages first and switch cleanly once an organizer publishes their own file.
 
 ## Preservation and portability
 
-Public event announcements stay useful after the event ends as a record of local community activity: which groups were active, where they gathered, and what topics they covered. Commercial platforms optimize for upcoming attendance and ticketing, and event pages disappear when services shut down or domains expire. When Yahoo shut down Upcoming.org in 2013, Archive Team volunteers had to process terabytes of archived web pages to recover more than 7.6 million historical events ([Upcoming.org Archive](https://archive.upcoming.org/about)).
+Public event announcements stay useful after the event ends as a record of local community activity: which groups were active, where they gathered, and what topics they covered. Commercial platforms focus on upcoming attendance and ticketing. Once an event passes, pages vanish when services shut down or domains expire. When Yahoo shut down Upcoming.org in 2013, Archive Team volunteers had to process terabytes of archived web pages to recover more than 7.6 million historical events ([Upcoming.org Archive](https://archive.upcoming.org/about)).
 
 Standalone OpenAjang documents make preservation simpler because each event is a small, machine-readable file with a stable Event ID. Even if an organizer moves from one event platform to another over several years, apps and community archives can store and query those records in one consistent shape without reconstructing each platform's web interface.
 
 Preservation still has clear limits:
 
-- The format guarantees no retention on its own. Apps or volunteer archives must download and keep the linked JSON documents while they remain online.
+- The format does not preserve files on its own. Apps or volunteer archives must download and keep the linked JSON documents while they remain online.
 - Saving an Atom feed alone (even with RFC 5005 archive links) leaves gaps if the hosted JSON files or converter bridge later go offline.
-- Externally hosted cover images and registration links can still disappear, and event metadata records only what was announced, never proof that an event took place.
-- Once the original source is gone, a saved copy is a historical snapshot and must never be treated as a live update. Archiving also respects each publisher's licensing terms and privacy boundaries. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots) for storage guidance.
+- Externally hosted cover images and registration links can still disappear. Event metadata records only what was announced; it does not prove an event took place.
+- Once the original source is gone, a saved copy is a historical snapshot and must never be treated as a live update. Archives also need to respect each publisher's licensing terms and privacy boundaries. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots) for storage guidance.
 
 ## What has not been shown yet
 
@@ -187,7 +187,7 @@ OpenAjang `0.1` has a working specification, lifecycle and provenance rules, con
 
 - External organizers publishing and maintaining OpenAjang files on their own.
 - Independent developer teams building consumers or exporters against the draft.
-- Whether the fixed public-event shape saves volunteer organizers and directory maintainers effort at scale.
+- Whether the fixed shape actually saves volunteer organizers and directory maintainers time.
 - Reliable cross-source deduplication and sustained long-term archiving across communities.
 
 Treat `0.1` as a practical experiment to test those questions in real workflows. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into your own tool.

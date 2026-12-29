@@ -85,7 +85,7 @@ OpenAjang serves two primary audiences across different pages on the site, plus 
 ## Differentiation
 
 - Separates three jobs that usually get bundled together: event management (registration, ticketing, attendees), event distribution (OpenAjang documents and optional feeds), and event discovery (readers, calendars, directories).
-- Externalizes the canonical public-event model that aggregators otherwise build privately inside each app, with conservative handling for unpublished clock times, unannounced venues, postponements, and registration states so apps avoid inventing durations or prices.
+- Turns the normalized public-event model that aggregators otherwise build privately inside each app into a shared file, with conservative handling for unpublished clock times, unannounced venues, postponements, and registration states so apps avoid inventing durations or prices.
 - Registration stays on the organizer's chosen provider (Google Forms, Luma, Eventbrite, or custom page), and bridges can convert existing public pages until an organizer publishes natively.
 - Standalone portable event files let consumers and community archives keep structured records across platform migrations or shutdowns (though the format alone does not guarantee retention, archived feeds alone do not preserve uncached JSON files, and external images or links can still expire).
 - Static hosting works out of the box, with direct URL import, optional Atom 1.0 feeds for discovery, and conversion adapters to Schema.org, JSCalendar, and single-event iCalendar with conversion limits reported explicitly.

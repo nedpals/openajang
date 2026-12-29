@@ -204,7 +204,7 @@ If your app or community archive preserves past events across platform migration
 
 - Store the normalized OpenAjang document alongside its provenance (`documentUrl`, `declaredEventUrl`, `sourceRelationship`, and retrieval time) and any conversion diagnostics. Keep the original upstream record too when your policy and licensing allow it.
 - Treat any retained copy whose original source is gone as a historical snapshot, never as an authoritative live update.
-- Expect externally hosted cover images and registration links to expire over time, and treat archived metadata as a record of what was announced, never proof that the event took place.
+- Expect externally hosted cover images and registration links to expire over time. Archived metadata records what was announced; it does not prove the event took place.
 - Respect each publisher's content licensing and privacy boundaries before republishing archived copies.
 
 ## Before you ship
