@@ -160,7 +160,7 @@ Check the serialized feed size before publishing. If you use the TypeScript SDK,
 
 RFC 6721 tombstones and RFC 5005 paging or archived feeds are deferred optional capabilities. A tombstone removes only your directory's entry; it never sets event status or removes copies elsewhere.
 
-Saving or archiving an Atom feed alone does not preserve event details if the linked JSON URLs go offline. Consumers and volunteer archives that want durable historical records must download and store the linked event JSON documents while those URLs stay online. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots).
+Saving or archiving an Atom feed alone does not preserve event details if the linked JSON URLs go offline; see [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots).
 
 RSS 2.0 is available as an informative alternative ([Feeds §5](/feeds/#5-rss-alternative-informative)). Use a stable `guid` with `isPermaLink="false"` equal to the Event ID, a human `<link>`, a useful `<description>`, and a typed Atom-namespaced `atom:link` per item. Treat `pubDate` as publication time, not event start, and `lastBuildDate` as channel update time. Never mint a new GUID just to trigger a notification.
 

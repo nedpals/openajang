@@ -202,6 +202,7 @@ Keep active refresh separate from long-term preservation. Active refresh tracks 
 
 If your app or community archive preserves past events across platform migrations or shutdowns:
 
+- Download and keep the linked event JSON documents while they remain online. Saving an Atom feed alone does not preserve event details if the linked URLs or a bridge later go offline.
 - Store the normalized OpenAjang document alongside its provenance (`documentUrl`, `declaredEventUrl`, `sourceRelationship`, and retrieval time) and any conversion diagnostics. Keep the original upstream record too when your policy and licensing allow it.
 - Treat any retained copy whose original source is gone as a historical snapshot, never as an authoritative live update.
 - Expect externally hosted cover images and registration links to expire over time. Archived metadata records what was announced; it does not prove the event took place.

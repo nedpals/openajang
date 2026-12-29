@@ -20,7 +20,7 @@ Treat a `source-linked` native document as the authoritative origin. Treat an `u
 
 Because the bridge is unverified against the organizer's page, downstream apps show the bridge's host and display `updated_at` as a listing update. They switch to the organizer's document once HTML discovery confirms a `source-linked` replacement.
 
-If a bridge goes offline, any uncached JSON files it hosted become unreachable, even if a consumer archived its Atom feed. Apps or volunteer archives that want those listings to outlive the host must save the fetched JSON locally with its source URL and retrieval time, then treat it as a historical snapshot once the source disappears ([Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots)).
+If a bridge goes offline, any uncached JSON files it hosted become unreachable, even if a consumer archived its Atom feed. To preserve bridged listings, store the fetched JSON documents locally rather than relying on the bridge URL ([Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots)).
 
 ## Three converter defaults that prevent cross-ID pain
 

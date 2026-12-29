@@ -87,7 +87,7 @@ OpenAjang serves two primary audiences across different pages on the site, plus 
 - Separates three jobs that usually get bundled together: event management (registration, ticketing, attendees), event distribution (OpenAjang documents and optional feeds), and event discovery (readers, calendars, directories).
 - Turns the normalized public-event model that aggregators otherwise build privately inside each app into a shared file, with conservative handling for unpublished clock times, unannounced venues, postponements, and registration states so apps avoid inventing durations or prices.
 - Registration stays on the organizer's chosen provider (Google Forms, Luma, Eventbrite, or custom page), and bridges can convert existing public pages until an organizer publishes natively.
-- Standalone portable event files let consumers and community archives keep structured records across platform migrations or shutdowns (though the format alone does not guarantee retention, archived feeds alone do not preserve uncached JSON files, and external images or links can still expire).
+- Standalone portable event files let consumers and community archives keep structured records across platform migrations or shutdowns, provided the linked JSON files are saved while online (see Objections for preservation limits).
 - Static hosting works out of the box, with direct URL import, optional Atom 1.0 feeds for discovery, and conversion adapters to Schema.org, JSCalendar, and single-event iCalendar with conversion limits reported explicitly.
 - Browser tools run locally without uploading event files.
 
@@ -119,7 +119,7 @@ OpenAjang serves two primary audiences across different pages on the site, plus 
 
 **How the problem is framed in repo writing:**
 - "convincing organizers to maintain another event listing was still difficult"
-- "could an event be published where its organizer already works, while people follow it through the tools they choose?"
+- "could an event stay where its organizer already works, while people follow it through the tools they choose?"
 - "each organizer has reasons for choosing where to publish: audience reach, control, cost, or simply what their volunteers can maintain"
 
 **How OpenAjang is described:**

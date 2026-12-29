@@ -173,10 +173,8 @@ problem as well as a format problem, it pairs organizer-hosted files with
 converter bridges and clear provenance rules so directories can work before every
 organizer publishes directly.
 
-In `0.1`, an event needs a known calendar date and attendance mode to publish,
-while clock times and physical venues can remain unset. See
-[Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/)
-for the 0.1 support table, prior art, and format comparisons.
+See [Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/) for the
+0.1 support table, prior art, and format comparisons.
 
 OpenAjang can also act as the editable source for generated Schema.org markup,
 JSCalendar outputs, and single-event iCalendar files, with conversion limits
