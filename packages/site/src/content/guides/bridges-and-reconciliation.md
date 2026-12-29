@@ -5,7 +5,7 @@ section: apps
 order: 5
 ---
 
-When an organizer does not yet publish an OpenAjang file, a converter or directory bridge can fill the gap from a public event page. This guide covers honest publishing for bridge maintainers, native handoffs for storing apps, and Atom feed migrations that keep saved events intact.
+When an organizer already uses a commercial platform or regular website, a converter or directory bridge can fill the gap from a public event page without asking them to change tools first. This guide covers honest publishing for bridge maintainers, native handoffs for storing apps, and Atom feed migrations that keep saved events intact.
 
 OpenAjang `0.1` requires no new HTTP headers, schema fields, or merge protocol for this workflow. Standard HTTP status codes, HTML discovery, and existing identity rules carry the entire handoff.
 
@@ -19,6 +19,8 @@ Treat a `source-linked` native document as the authoritative origin. Treat an `u
 | Converted or bridge (`unverified`) | Cache cautiously, refresh conservatively before active registration prompts, and keep `unverified` attribution visible. | Temporary stand-in. Check `saved.event.url` periodically and on `404`, `410`, or redirect, and promote to a `source-linked` native publisher if one appears. |
 
 Because the bridge is unverified against the organizer's page, downstream apps show the bridge's host and display `updated_at` as a listing update. They switch to the organizer's document once HTML discovery confirms a `source-linked` replacement.
+
+If a bridge goes offline, any uncached JSON files it hosted become unreachable, even if a consumer archived its Atom feed. To preserve bridged listings, save the fetched JSON documents locally with their source URLs and retrieval times, and treat them as historical snapshots once the bridge disappears ([Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots)).
 
 ## Three converter defaults that prevent cross-ID pain
 

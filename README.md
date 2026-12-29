@@ -23,17 +23,18 @@ We built useful features, but convincing organizers to maintain another event
 listing was still difficult. For participants, another account, another onboarding
 flow, and another place to remember created friction too.
 
-That shifted the question: **could an event be published where its organizer
+That shifted the question: **could an event stay where its organizer
 already works, while people follow it through the tools they choose?**
 
-OpenAjang explores that approach using ordinary web publishing: structured
-information at stable URLs, links between representations, and feeds for discovery.
-An organizer can keep registration on Google Forms or another service. A directory
-can collect event links. A participant can use a compatible consumer without the
-organizer having to recreate the event inside that consumer's platform.
+OpenAjang explores that approach using ordinary web publishing: standalone JSON
+files at stable URLs, HTML discovery links, and optional Atom feeds. An organizer
+can keep registration on Google Forms or another service. A community site, event service, or converter bridge can publish the event file,
+a directory can collect event links, and a participant can follow updates or
+keep a copy even if the original platform shuts down.
 
-This depends on publishers exposing compatible data. It does not automatically
-extract events from Facebook or make an existing platform compatible.
+This depends on publishers or separate converter bridges exposing compatible
+data. OpenAjang itself does not scrape Facebook or make an existing platform
+compatible, and the format alone does not guarantee long-term retention.
 
 ## How it works
 
@@ -154,22 +155,30 @@ Share either the JSON URL or the event page URL, and keep the file updated in pl
 
 The [xkcd standards problem](https://xkcd.com/927/) is a fair concern.
 [Schema.org Event](https://schema.org/Event),
-[iCalendar](https://www.rfc-editor.org/rfc/rfc5545), and
-[JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already represent much of this
-information. Their capabilities are not the missing ingredient.
+[iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its
+[Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)),
+and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already represent much of
+this information. Their capabilities are not the missing ingredient, and projects
+like Elm City, Calagator, and hCalendar explored decentralized event publishing
+years ago.
 
-The hypothesis behind OpenAjang is narrower: a volunteer organizer or developer
-may find it easier to maintain one small, prescribed event document with direct
-registration fields and a predictable URL-import contract. It chooses one shape
-for common information and keeps specialized features outside the core.
+The hypothesis behind OpenAjang is narrower: any directory or reader pulling
+events from scattered sites builds an internal event model anyway and guesses
+fallbacks for missing end times, unpublished clock hours, or unannounced venues.
+OpenAjang puts one small, prescribed shape for those common details in a public
+JSON file with direct registration fields and a predictable URL-import contract,
+keeping specialized features outside the core. Because adoption is a coordination
+problem as well as a format problem, it pairs organizer-hosted files with
+converter bridges and clear provenance rules so directories can work before every
+organizer publishes directly.
 
-OpenAjang models public event announcements with a known date and attendance mode,
-including announcements where clock times or a physical venue are still unset. See
-[Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/)
-for the 0.1 support table and format comparisons.
+See [Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/) for the
+0.1 support table, prior art, and format comparisons.
 
-OpenAjang can also act as the editable source for generated Schema.org markup,
-JSCalendar outputs, and single-event iCalendar files, with conversion limits
+OpenAjang sits alongside those standards as an editable source or shared
+intermediary format. Bridges can normalize existing pages and feeds into
+OpenAjang, and publishing tools can generate Schema.org markup, JSCalendar
+outputs, and single-event iCalendar files from it with conversion limits
 reported explicitly. Services consume OpenAjang directly without converting it first.
 
 The project earns its place only if it reduces publishing and integration work.
