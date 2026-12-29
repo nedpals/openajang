@@ -28,10 +28,9 @@ already works, while people follow it through the tools they choose?**
 
 OpenAjang explores that approach using ordinary web publishing: standalone JSON
 files at stable URLs, HTML discovery links, and optional Atom feeds. An organizer
-can keep registration on Google Forms or another service. A community site,
-platform, or converter bridge can publish the event file, a directory can collect
-event links, and a participant can follow updates or keep a copy even if the
-original platform shuts down.
+can keep registration on Google Forms or another service. A community site, event service, or converter bridge can publish the event file,
+a directory can collect event links, and a participant can follow updates or
+keep a copy even if the original platform shuts down.
 
 This depends on publishers or separate converter bridges exposing compatible
 data. OpenAjang itself does not scrape Facebook or make an existing platform

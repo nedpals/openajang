@@ -21,7 +21,7 @@ Picking a commercial platform for reach, ticketing, or convenience makes sense f
 
 [Schema.org Event](https://schema.org/Event), [iCalendar](https://www.rfc-editor.org/rfc/rfc5545), and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already cover most fields an event listing needs. OpenAjang fixes a small set of authoring and reading choices for one workflow: write a short JSON file, put your registration link in it, host it at a public URL, and let compatible apps read it.
 
-Any directory or reader that collects events from scattered sites and feeds ends up normalizing them into an internal event model anyway. Without a shared model, every app invents its own fallbacks for unpublished clock hours, missing end times, unconfirmed venues, or postponements without a replacement date. OpenAjang puts that shared public-event model in a small publishable file instead of locking it inside each app's database.
+Any directory or reader collecting events from scattered sites normalizes them into an internal schema anyway. Without a shared one, every app invents its own fallbacks for unpublished clock hours, missing end times, unconfirmed venues, or postponements without a replacement date. OpenAjang puts that common public-event shape in a small publishable file instead of keeping it private inside each app's database.
 
 Those choices are:
 
@@ -174,7 +174,7 @@ Public event announcements stay useful after the event ends as a record of local
 
 Standalone OpenAjang documents make preservation simpler because each event is a small, machine-readable file with a stable Event ID. Even if an organizer moves from one event platform to another over several years, apps and community archives can store and query those records in one consistent shape without reconstructing each platform's web interface.
 
-The format does not preserve files on its own. Saving an Atom feed alone still leaves gaps if the hosted JSON or a bridge goes offline, so apps and volunteer archives have to download the linked JSON files while they stay online. External cover images and registration links can still disappear, and event metadata records only what was announced; it does not prove an event took place. Once a source is gone, a saved copy is a historical snapshot and still subject to the publisher's licensing and privacy boundaries. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots) for storage details.
+The format does not preserve files on its own. Saving an Atom feed alone leaves gaps if the hosted JSON or a bridge goes offline, so apps and volunteer archives have to download the linked JSON files while they stay online. External cover images and registration links can disappear over time, and event metadata records only what was announced; it does not prove an event took place. Once a source is gone, a saved copy is a historical snapshot, and reusing it remains subject to the publisher's licensing and privacy boundaries. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots) for storage details.
 
 ## What has not been shown yet
 
@@ -182,7 +182,7 @@ The specification, conversion adapters, [reference tests](/docs/versioning-and-s
 
 - External organizers publishing and maintaining OpenAjang files on their own.
 - Independent developer teams building consumers or exporters against the draft.
-- Whether the fixed shape actually saves volunteer organizers and directory maintainers time.
+- Whether the fixed shape saves volunteer organizers and directory maintainers time.
 - Reliable cross-source deduplication and sustained long-term archiving across communities.
 
 Treat `0.1` as a practical experiment to test those questions in real workflows. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into your own tool.
