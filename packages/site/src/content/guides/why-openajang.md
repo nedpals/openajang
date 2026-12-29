@@ -19,11 +19,11 @@ Picking a commercial platform for reach, ticketing, or convenience makes sense f
 
 ## Why a small fixed format
 
-[Schema.org Event](https://schema.org/Event), [iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its [Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)), and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) can already store most fields an event listing needs. OpenAjang focuses on consistent public event announcements.
+[Schema.org Event](https://schema.org/Event), [iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its [Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)), and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already cover most fields an event listing needs. OpenAjang fixes a small set of authoring and reading choices for one workflow: write a short JSON file, put your registration link in it, host it at a public URL, and let compatible apps read it.
 
-Any directory or reader that collects events from scattered sites and feeds ends up normalizing them into an internal event model anyway. Without a shared model, every app invents its own fallbacks when an announcement has unpublished clock hours, no end time, an unconfirmed venue, or a postponement with no replacement date. OpenAjang takes that shared event model out of private app databases and puts it in a small public JSON file with clear authoring and reading rules.
+Any directory or reader that collects events from scattered sites and feeds ends up normalizing them into an internal event model anyway. Without a shared model, every app invents its own fallbacks for unpublished clock hours, missing end times, unconfirmed venues, or postponements without a replacement date. OpenAjang puts that shared public-event model in a small publishable file instead of locking it inside each app's database.
 
-Those rules are:
+Those choices are:
 
 - One JSON object shape for one public event occurrence or one overall edition of a multi-day event. No wrapper arrays or external contexts are needed to read the core.
 - A known calendar date and a known attendance mode (`physical`, `virtual`, or `hybrid`) as the minimum to publish, with direct support for unpublished clock times, an unannounced physical venue, and postponed dates.
@@ -114,7 +114,7 @@ Treat OpenAjang as the editable source. Schema.org, JSCalendar, and iCalendar ar
 | OpenAjang (`event.openajang.json`) | Editable source published at a stable URL for direct import and refresh. | One object shape, explicit registration states, and clear occurrence lifecycle. Requires a known date and mode; leaves recurrence rules and session schedules out. |
 | Schema.org Event (JSON-LD) | Generated output for web pages and search engines ([mapping](/conversions/#1-schemaorg-json-ld)). | Preserves date or date-time precision. Registration maps to a documented `potentialAction` convention. `completed` has no exact match. Generated markup does not guarantee search eligibility. |
 | JSCalendar (RFC 8984) | Generated output for timed calendar events ([mapping](/conversions/#2-jscalendar)). | Normalizes timed instants to UTC and computes exact durations. Declines date-only events, timed events without `ends_at`, and `postponed` events. |
-| iCalendar (`.ics`, RFC 5545 and RFC 9073) | Generated as a single-event file by the TypeScript and Python SDKs ([mapping](/conversions/#3-icalendar-and-reminders)). | Exports exact UTC instants and a stable `UID`. Declines date-only events, timed events without `ends_at`, and `postponed` events so exporters avoid inventing durations. Rescheduled and completed events become `CONFIRMED` with a note. User-created date reminders are separate actions, never lossless exports. |
+| iCalendar (`.ics`, RFC 5545) | Generated as a single-event file by the TypeScript and Python SDKs ([mapping](/conversions/#3-icalendar-and-reminders)). | Exports exact UTC instants and a stable `UID`. Declines date-only events, timed events without `ends_at`, and `postponed` events so exporters avoid inventing durations. Rescheduled and completed events become `CONFIRMED` with a note. User-created date reminders are separate actions, never lossless exports. |
 
 See the [conversion guide](/conversions/) for full mapping tables and reported losses.
 
@@ -183,7 +183,7 @@ Preservation still has clear limits:
 
 ## What has not been shown yet
 
-OpenAjang `0.1` has a working specification, lifecycle and provenance rules, conversion adapters, multi-implementation interoperability tests, and standalone tools listed on [Implementations](/implementations/). Several outcomes remain unproven:
+The specification, conversion adapters, reference tests, and standalone `0.1` tools ([Implementations](/implementations/)) exist today. Several outcomes remain unproven:
 
 - External organizers publishing and maintaining OpenAjang files on their own.
 - Independent developer teams building consumers or exporters against the draft.

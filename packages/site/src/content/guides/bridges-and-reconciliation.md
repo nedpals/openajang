@@ -5,7 +5,7 @@ section: apps
 order: 5
 ---
 
-When an organizer already publishes on a commercial platform or regular webpage, a converter or directory bridge can fill the gap without asking them to change tools first. This guide covers honest publishing for bridge maintainers, native handoffs for storing apps, and Atom feed migrations that keep saved events intact.
+When an organizer already uses a commercial platform or regular website, a converter or directory bridge can fill the gap from a public event page without asking them to change tools first. This guide covers honest publishing for bridge maintainers, native handoffs for storing apps, and Atom feed migrations that keep saved events intact.
 
 OpenAjang `0.1` requires no new HTTP headers, schema fields, or merge protocol for this workflow. Standard HTTP status codes, HTML discovery, and existing identity rules carry the entire handoff.
 

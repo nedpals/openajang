@@ -22,11 +22,11 @@ The **Homepage Demo (`/`)** and **Examples (`/examples/`)** act as entry points 
 
 ## Product Purpose
 
-OpenAjang is a small JSON format for publishing public events at a URL. It separates event distribution from event management and event discovery, giving organizers, platforms, bridges, and apps a shared record for public event announcements that apps can also keep as a portable archive.
+OpenAjang is a small JSON format for publishing public events at a URL. It separates event distribution from event management and event discovery so event information stays usable across compatible tools and portable archives without requiring organizers to maintain another listing or join a central service.
 
 ## Positioning
 
-Publishers host their own event documents using ordinary web infrastructure, or converter bridges translate existing public pages until an organizer publishes natively. Consumers import a URL directly or discover events through optional directory feeds, registration stays with the organizer's chosen provider, and choosing where to manage an event does not lock in which apps can discover it.
+Publishers host their own event documents using ordinary web infrastructure, or converter bridges translate existing public pages until an organizer publishes natively. Consumers import a URL directly or discover events through optional directory feeds, registration stays with the organizer's chosen provider, and where an event is managed does not limit which apps can discover it.
 
 ## Capabilities and Constraints
 

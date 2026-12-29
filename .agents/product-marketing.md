@@ -7,7 +7,7 @@
 
 **One-liner:** An open web format for public events, published as a JSON file at a URL on your own site.
 
-**What it does:** Organizers, platforms, or bridges publish a small `.openajang.json` file that links to the registration form already in use. Compatible apps and directories read that URL directly or discover it through an Atom feed, check the same URL for updates, and keep portable copies of event records. OpenAjang separates event distribution from event management and event discovery so choosing where to run an event does not decide which apps can discover it.
+**What it does:** Organizers, platforms, or bridges publish a small `.openajang.json` file that links to the registration form already in use, hosted on a regular website or static host like GitHub Pages. Compatible apps and directories read that URL directly or discover it through an Atom feed, check the same URL for updates, and keep portable copies of event records. OpenAjang separates event distribution from event management and event discovery so choosing where to run an event does not decide which apps can discover it.
 
 **Product category:** Open event data format and browser authoring/testing tools (similar to RSS for events).
 

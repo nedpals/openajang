@@ -26,13 +26,12 @@ flow, and another place to remember created friction too.
 That shifted the question: **could an event stay where its organizer
 already works, while people follow it through the tools they choose?**
 
-Picking a registration or ticketing site should not decide which apps can
-discover the event. OpenAjang separates event distribution from management and
-discovery using ordinary web publishing: standalone JSON files at stable URLs,
-HTML discovery links, and optional Atom feeds. A community site, an event
-platform, or a converter bridge can publish one shared file so apps follow
-updates without duplicate listings, and communities can keep a readable copy
-even if that platform disappears.
+OpenAjang explores that approach using ordinary web publishing: standalone JSON
+files at stable URLs, HTML discovery links, and optional Atom feeds. An organizer
+can keep registration on Google Forms or another service. A community site,
+platform, or converter bridge can publish the event file, a directory can collect
+event links, and a participant can follow updates or keep a copy even if the
+original platform shuts down.
 
 This depends on publishers or separate converter bridges exposing compatible
 data. OpenAjang itself does not scrape Facebook or make an existing platform
@@ -160,15 +159,17 @@ The [xkcd standards problem](https://xkcd.com/927/) is a fair concern.
 [iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its
 [Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)),
 and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already represent much of
-this information, and projects like Elm City, Calagator, and hCalendar explored
-decentralized event publishing years ago.
+this information. Their capabilities are not the missing ingredient, and projects
+like Elm City, Calagator, and hCalendar explored decentralized event publishing
+years ago.
 
-Every directory or reader that collects events from scattered sites ends up
-building its own internal event model and guessing fallbacks for missing end
-times, unpublished clock hours, or unannounced venues. OpenAjang turns that
-internal model into one small public JSON file with direct registration fields,
-URL discovery, and clear lifecycle rules. Because adoption is a coordination
-problem as well as a format problem, OpenAjang pairs organizer-hosted files with
+The hypothesis behind OpenAjang is narrower: any directory or reader pulling
+events from scattered sites builds an internal event model anyway and guesses
+fallbacks for missing end times, unpublished clock hours, or unannounced venues.
+OpenAjang puts one small, prescribed shape for those common details in a public
+JSON file with direct registration fields and a predictable URL-import contract,
+keeping specialized features outside the core. Because adoption is a coordination
+problem as well as a format problem, it pairs organizer-hosted files with
 converter bridges and clear provenance rules so directories can work before every
 organizer publishes directly.
 
