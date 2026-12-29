@@ -1,17 +1,29 @@
 ---
 title: Why OpenAjang, and how it compares
-description: What OpenAjang prescribes, what it leaves out, and how it relates to Schema.org, iCalendar, JSCalendar, Open Evnt, and OpenTechEvents.
+description: What OpenAjang prescribes, how it separates event distribution from management platforms, prior art and preservation limits, and how it compares with existing standards.
 section: overview
 order: 2
 ---
 
-OpenAjang is a small JSON format for publishing public events at URLs on your own site. Think of it like RSS for events: one predictable file lives on the organizer's domain, and any compatible app or directory can read it and check back for changes.
+OpenAjang is a small JSON format for publishing public events at URLs on your own site. Think of it like RSS for events: one predictable file lives at a public URL, and any compatible app or directory can read it and check back for changes.
+
+Commercial event platforms bundle event management with platform-bound discovery. OpenAjang separates three jobs that usually live inside one service:
+
+| Layer | Job | Examples |
+| --- | --- | --- |
+| Event management | Registration, ticketing, participant lists, notifications, and moderation. | Luma, Meetup, Eventbrite, Facebook Events, Google Forms, custom platforms |
+| Event distribution | A shared public event record, URL discovery, and update rules. | OpenAjang documents, HTML discovery links, optional Atom feeds |
+| Event discovery | Helping attendees find, save, and follow events across organizers. | Event readers, local directories, calendar apps, newsletters |
+
+Choosing a commercial platform for reach, ticketing, or convenience is often the rational choice for an organizer. The friction starts when that choice also decides which independent apps can discover and track the event. OpenAjang leaves registration on the organizer's chosen provider while letting organizers, platforms, or converter bridges publish one readable record that any compatible app can follow.
 
 ## Why a small fixed format
 
-[Schema.org Event](https://schema.org/Event), [iCalendar](https://www.rfc-editor.org/rfc/rfc5545), and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) already cover most fields an event listing needs. OpenAjang fixes a small set of authoring and reading choices for one workflow: write a short JSON file, put your registration link in it, host it at a public URL, and let compatible apps read it.
+[Schema.org Event](https://schema.org/Event), [iCalendar](https://www.rfc-editor.org/rfc/rfc5545) (including its [Event Publishing Extensions, RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)), and [JSCalendar](https://www.rfc-editor.org/rfc/rfc8984) can already store most fields an event listing needs. OpenAjang addresses a narrower practical problem: consistency across public event announcements.
 
-Those choices are:
+Any directory or reader that collects events from scattered sites and feeds ends up normalizing them into an internal event model anyway. Without a shared model, every app invents its own fallbacks when an announcement has unpublished clock hours, no end time, an unconfirmed venue, or a postponement with no replacement date. OpenAjang moves that canonical public-event representation out of private app databases and into a small publishable file with clear authoring and reading rules.
+
+Those rules are:
 
 - One JSON object shape for one public event occurrence or one overall edition of a multi-day event. No wrapper arrays or external contexts are needed to read the core.
 - A known calendar date and a known attendance mode (`physical`, `virtual`, or `hybrid`) as the minimum to publish, with direct support for unpublished clock times, an unannounced physical venue, and postponed dates.
@@ -93,6 +105,8 @@ When you later add clock times to an unchanged date, keep `status` as `"schedule
 
 ## How it relates to Schema.org Event, iCalendar, and JSCalendar
 
+Existing standards overlap with OpenAjang while serving different primary jobs: iCalendar (RFC 5545, extended for richer event publishing by [RFC 9073](https://www.rfc-editor.org/rfc/rfc9073)) and JSCalendar (RFC 8984) target calendaring and scheduling, Schema.org Event targets web markup and search, and RSS or Atom target content syndication. OpenAjang targets public event announcements and cross-app distribution.
+
 Treat OpenAjang as the editable source. Schema.org, JSCalendar, and iCalendar are generated from it. When an output format cannot represent a detail faithfully, the converter reports the loss in diagnostics or declines the export.
 
 | Format | Role in an OpenAjang workflow | Trade-offs and conversion limits |
@@ -100,7 +114,7 @@ Treat OpenAjang as the editable source. Schema.org, JSCalendar, and iCalendar ar
 | OpenAjang (`event.openajang.json`) | Editable source published at a stable URL for direct import and refresh. | One object shape, explicit registration states, and clear occurrence lifecycle. Requires a known date and mode; leaves recurrence rules and session schedules out. |
 | Schema.org Event (JSON-LD) | Generated output for web pages and search engines ([mapping](/conversions/#1-schemaorg-json-ld)). | Preserves date or date-time precision. Registration maps to a documented `potentialAction` convention. `completed` has no exact match. Generated markup does not guarantee search eligibility. |
 | JSCalendar (RFC 8984) | Generated output for timed calendar events ([mapping](/conversions/#2-jscalendar)). | Normalizes timed instants to UTC and computes exact durations. Declines date-only events, timed events without `ends_at`, and `postponed` events. |
-| iCalendar (`.ics`, RFC 5545) | Generated as a single-event file by the TypeScript and Python SDKs ([mapping](/conversions/#3-icalendar-and-reminders)). | Exports exact UTC instants and a stable `UID`. Declines date-only events, timed events without `ends_at`, and `postponed` events. Rescheduled and completed events become `CONFIRMED` with a note. User-created date reminders are separate actions, never lossless exports. |
+| iCalendar (`.ics`, RFC 5545 and RFC 9073) | Generated as a single-event file by the TypeScript and Python SDKs ([mapping](/conversions/#3-icalendar-and-reminders)). | Exports exact UTC instants and a stable `UID`. Declines date-only events, timed events without `ends_at`, and `postponed` events so exporters avoid inventing durations. Rescheduled and completed events become `CONFIRMED` with a note. User-created date reminders are separate actions, never lossless exports. |
 
 See the [conversion guide](/conversions/) for full mapping tables and reported losses.
 
@@ -132,9 +146,51 @@ All three formats publish event data as JSON. OpenAjang focuses on individual pu
 
 The [conversion guide](/conversions/) covers the mappings OpenAjang implements today.
 
+## Prior art and the coordination problem
+
+OpenAjang builds on more than two decades of work on open event formats, syndication, and community calendars.
+
+| Period | Initiative | Approach |
+| --- | --- | --- |
+| 1998 | [iCalendar (RFC 5545)](https://www.rfc-editor.org/rfc/rfc5545) | Standardized calendar and scheduling exchange (originally RFC 2445). |
+| 2001 | [RSS Events Module](https://www.w3.org/2001/sw/Europe/200210/calendar/vocab_usecases.html) | Extended RSS with structured event dates and locations. |
+| 2003 | [Upcoming.org](https://archive.upcoming.org/about) | Social event discovery offering RSS, iCalendar, and an open API. |
+| 2005 | [hCalendar](https://microformats.org/wiki/hcalendar) | Microformat embedding structured event metadata inside HTML. |
+| 2007 | [RFC 5005](https://www.rfc-editor.org/rfc/rfc5005) | Defined paged and archived feeds for syndicated web content. |
+| 2008 | [Calagator](https://calagator.org/about) | Volunteer-run open-source tech event directory for Portland with Atom, iCalendar, and browsable past events. |
+| 2008 to 2015 | [Elm City](https://blog.jonudell.net/elmcity-project-faq/) | Jon Udell's decentralized community calendar hub aggregating iCalendar feeds and platform adapters (revisited in [2024](https://thenewstack.io/an-llm-turbocharged-community-calendar-reboot/)). |
+| 2010s onward | [OpenActive](https://developer.openactive.io/publishing-data/data-feeds), [Mobilizon](https://mobilizon.org/), [Gancio](https://gancio.org/) | Open activity data feeds (OpenActive) and ActivityPub federated event publishing (Mobilizon and Gancio). |
+| 2021 | [JSCalendar (RFC 8984)](https://www.rfc-editor.org/rfc/rfc8984) and [RFC 9073](https://www.rfc-editor.org/rfc/rfc9073) | Modern JSON calendar model and iCalendar extensions for structured event publishing. |
+
+Two historical projects stand out for community calendars. Calagator shows that a locally focused directory can stay useful for years without becoming a global standard. Elm City tested a publishing model close to OpenAjang and ran into a practical obstacle: organizers who already had working publishing tools rarely switched workflows solely to support calendar syndication.
+
+That history points to a coordination and incentive problem alongside the data-format question. Organizers want reach and registration tools before adopting a new feed; attendees want broad event coverage before adopting a new reader. Podcasting relied on RSS, yet mainstream adoption accelerated when Apple built podcast discovery and subscriptions into iTunes in 2005. Public event syndication never had a comparable consumer catalyst across independent publishers.
+
+Because a file format cannot force organizers to change tools overnight, OpenAjang pairs native publishing with [converter bridges and native handoff](/docs/bridges-and-reconciliation/). Directories and readers can start with bridged listings from existing public pages and promote cleanly to native documents when an organizer adopts the format.
+
+## Preservation and portability
+
+Public event announcements stay useful after the event ends as a record of local community activity: which groups were active, where they gathered, and what topics they covered. Commercial platforms optimize for upcoming attendance and ticketing, and event pages disappear when services shut down or domains expire. When Yahoo shut down Upcoming.org in 2013, Archive Team volunteers had to process terabytes of archived web pages to recover more than 7.6 million historical events ([Upcoming.org Archive](https://archive.upcoming.org/about)).
+
+Standalone OpenAjang documents make preservation simpler because each event is a small, machine-readable file with a stable Event ID. Even if an organizer moves from one event platform to another over several years, apps and community archives can store and query those records in one consistent shape without reconstructing each platform's web interface.
+
+Preservation still has clear limits:
+
+- The format guarantees no retention on its own. Apps or volunteer archives must download and keep the linked JSON documents while they remain online.
+- Saving an Atom feed alone (even with RFC 5005 archive links) leaves gaps if the hosted JSON files or converter bridge later go offline.
+- Externally hosted cover images and registration links can still disappear, and event metadata records only what was announced, never proof that an event took place.
+- Once the original source is gone, a saved copy is a historical snapshot and must never be treated as a live update. Archiving also respects each publisher's licensing terms and privacy boundaries. See [Archiving and historical snapshots](/docs/store-and-refresh-events/#archiving-and-historical-snapshots) for storage guidance.
+
 ## What has not been shown yet
 
-Standalone `0.1` tools exist outside this repository (see [Implementations](/implementations/)), though OpenAjang has not yet been field-tested by external organizers or independent teams. Whether the fixed shape saves volunteer organizers effort is still an open question. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into your own tool.
+OpenAjang `0.1` has a working specification, lifecycle and provenance rules, conversion adapters, multi-implementation interoperability tests, and standalone tools listed on [Implementations](/implementations/). Several outcomes remain unproven:
+
+- External organizers publishing and maintaining OpenAjang files on their own.
+- Independent developer teams building consumers or exporters against the draft.
+- Whether the fixed public-event shape saves volunteer organizers and directory maintainers effort at scale.
+- Reliable cross-source deduplication and sustained long-term archiving across communities.
+
+Treat `0.1` as a practical experiment to test those questions in real workflows. You can help test it by [publishing an event](https://github.com/nedpals/openajang#help-test-the-draft) and importing it into your own tool.
 
 ## Spec references
 

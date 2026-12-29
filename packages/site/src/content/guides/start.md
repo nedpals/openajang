@@ -44,7 +44,7 @@ You want to accept an event URL from a visitor, save the event, refresh it, and 
 
 You want to understand the trade-offs, extension model, and stability guarantees before adopting `0.1`.
 
-- [Why OpenAjang, and how it compares](/docs/why-openajang/): what the format fixes, what it leaves out, and how it compares with Schema.org, iCalendar, JSCalendar, Open Evnt, and OpenTechEvents.
+- [Why OpenAjang, and how it compares](/docs/why-openajang/): what the format fixes, prior art and preservation limits, what it leaves out, and how it compares with Schema.org, iCalendar, JSCalendar, Open Evnt, and OpenTechEvents.
 - [Trust, provenance, and copycats](/docs/trust-and-provenance/): how OpenAjang separates valid JSON, source linkage, and organizer identity, what stops copycats, and where guarantees stop.
 - [Extensions](/docs/extensions/): adding structured detail while keeping the core listing accurate.
 - [Versioning and stability](/docs/versioning-and-stability/): what `0.1` commits to and how changes work.
@@ -61,7 +61,7 @@ flowchart TD
         Page -->|"link rel=alternate"| Doc
     end
 
-    subgraph Ecosystem["Ecosystem Consumers"]
+    subgraph Consumers["Apps and Directories"]
         App["Calendar & Discovery App"]
         Feed["Directory Atom Feed"]
     end
