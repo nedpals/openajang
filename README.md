@@ -175,8 +175,10 @@ organizer publishes directly.
 See [Why OpenAjang](https://openajang.nedpals.xyz/docs/why-openajang/) for the
 0.1 support table, prior art, and format comparisons.
 
-OpenAjang can also act as the editable source for generated Schema.org markup,
-JSCalendar outputs, and single-event iCalendar files, with conversion limits
+OpenAjang sits alongside those standards as an editable source or shared
+intermediary format. Bridges can normalize existing pages and feeds into
+OpenAjang, and publishing tools can generate Schema.org markup, JSCalendar
+outputs, and single-event iCalendar files from it with conversion limits
 reported explicitly. Services consume OpenAjang directly without converting it first.
 
 The project earns its place only if it reduces publishing and integration work.
