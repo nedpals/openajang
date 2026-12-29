@@ -1,13 +1,13 @@
 # Product marketing context
 
-**Document version:** v4
-**Last updated:** 2026-12-28
+**Document version:** v5
+**Last updated:** 2026-12-29
 
 ## Product overview
 
 **One-liner:** An open web format for public events, published as a JSON file at a URL on your own site.
 
-**What it does:** Organizers create a small `.openajang.json` file, link to the registration form they already use, and host it on a regular website or static host like GitHub Pages. Compatible apps and directories read that URL directly or discover it through an Atom feed, then check the same URL for updates.
+**What it does:** Organizers, platforms, or bridges publish a small `.openajang.json` file that links to the registration form already in use. Compatible apps and directories read that URL directly or discover it through an Atom feed, check the same URL for updates, and keep portable copies of event records. OpenAjang separates event distribution from event management and event discovery so choosing where to run an event does not decide which apps can discover it.
 
 **Product category:** Open event data format and browser authoring/testing tools (similar to RSS for events).
 
@@ -62,40 +62,45 @@ OpenAjang serves two primary audiences across different pages on the site, plus 
 
 ## Problems and pain points
 
-**Core problem:** Local event announcements are scattered across Facebook, community sites, and third-party services. Organizers do not want to maintain duplicate listings on every new event platform, and attendees tire of creating another account just to follow events.
+**Core problem:** Local event announcements are scattered across Facebook, Luma, Meetup, community websites, and other services. Organizers have good reasons to use those platforms for reach, registration, ticketing, notifications, and moderation, and they do not want to maintain duplicate listings elsewhere. Attendees tire of tracking multiple channels or creating another account to follow local events, and past community history disappears when event pages expire or platforms shut down.
 
 **Why current options fall short:**
-- General standards like Schema.org Event, iCalendar (RFC 5545), and JSCalendar (RFC 8984) cover broad use cases, which leaves small teams piecing together their own conventions for registration links, incomplete announcements, and URL import.
-- Hosted event platforms ask organizers to recreate event listings inside each platform's own workflow.
-- Raw social media posts cannot be fetched cleanly as structured event data.
+- General standards like Schema.org Event, iCalendar (RFC 5545 and RFC 9073), and JSCalendar (RFC 8984) can represent most event fields, yet they were designed primarily for web markup or personal calendaring. Every app that pulls events from scattered sources still ends up building its own internal normalized model and inventing fallbacks for missing end times, unconfirmed venues, postponements, or registration states.
+- Commercial event platforms bundle event management with platform-bound discovery, so choosing a registration tool often limits which independent apps can read the event cleanly.
+- Earlier decentralized event efforts (such as Elm City and hCalendar) showed that adoption is a coordination and incentive problem as much as a format problem: organizers rarely switch tools solely for syndication, so bridges and low-friction publishing matter alongside the spec.
+- Raw social media posts and JavaScript-heavy event pages are hard to archive reliably, and commercial platforms focus on upcoming attendance rather than long-term community history.
 
-**What it costs them:** Volunteer organizers lose time cross-posting updates when a time or venue changes. Developers spend time normalizing inconsistent markup and scraping brittle pages.
+**What it costs them:** Volunteer organizers lose time cross-posting updates when a time or venue changes. Developers rebuild the same normalization and fallback logic inside each aggregator or directory. Communities lose years of public event history when platforms close or domains lapse.
 
-**Emotional tension:** Organizers hesitate to adopt another tool their next cohort of volunteers will have to learn. Developers worry about supporting yet another format unless it reduces integration work.
+**Emotional tension:** Organizers hesitate to adopt another tool their next cohort of volunteers will have to learn. Developers worry about supporting yet another format unless it reduces integration work across apps.
 
 ## Competitive landscape
 
 - **Open JSON peers (checked December 27, 2026):** Open Evnt's 0.2 draft supports multilingual fields, partial dates down to year precision, and multiple occurrences at one venue. OpenTechEvents 0.6.0 defines event documents and JSON feeds for tech communities, with shared admission for multi-part events and fields for proposals, speakers, and recordings. [Open Evnt event spec](https://github.com/openevnt/evnt/blob/main/docs/spec/open-evnt-event.md) · [OpenTechEvents 0.6 spec](https://github.com/OpenTechEvents/opentechevents-spec/blob/main/spec/v0.6/README.md)
-- **Adjacent formats:** Schema.org Event serves web markup and search, while iCalendar (RFC 5545) and JSCalendar (RFC 8984) serve calendaring. The OpenAjang conversion guide explains which details carry across and where exports lose information. [Conversion guide](../CONVERSIONS.md)
-- **Secondary:** Hosted event platforms (Eventbrite, Luma, Facebook Events). They solve ticketing and discovery inside their own walled gardens, requiring organizers to move listings or maintain duplicates.
-- **Indirect:** Manual cross-posting across chat groups, social feeds, and static HTML pages. Free and familiar, but updates drift out of sync quickly.
+- **Adjacent standards:** Schema.org Event serves web markup and search. iCalendar (RFC 5545, extended for event publishing by RFC 9073) and JSCalendar (RFC 8984) serve calendaring and scheduling. ActivityPub projects such as Mobilizon and Gancio handle federated event publishing. The OpenAjang conversion guide explains which details carry across and where exports lose information. [Conversion guide](../CONVERSIONS.md)
+- **Historical precedents:** OpenAjang builds on more than two decades of prior work, including the RSS Events Module (2001), Upcoming.org (2003, later recovered by Archive Team after shutdown), hCalendar (2005), RFC 5005 feed archiving (2007), Calagator (2008 to present), Jon Udell's Elm City (2008 to 2015, revisited 2024), and OpenActive.
+- **Commercial event platforms:** Facebook Events, Luma, Meetup, and Eventbrite provide real value in audience reach, registration, ticketing, notifications, and moderation. Choosing them is often rational for an organizer; the drawback is that discovery and data reuse stay tied to each provider's platform.
+- **Indirect:** Manual cross-posting across chat groups, social feeds, and static HTML pages. Free and familiar, though updates drift out of sync quickly and past announcements vanish over time.
 
 ## Differentiation
 
-- One small, prescribed JSON shape for public event announcements, including announcements where clock times or a physical venue are still unset.
-- Registration stays on the organizer's chosen provider (Google Forms, Luma, Eventbrite, or custom page).
-- Static hosting works out of the box, with direct URL import and optional Atom 1.0 feeds for discovery.
-- Source format for generating Schema.org, JSCalendar, and single-event iCalendar outputs with conversion limits reported explicitly.
+- Separates three jobs that usually get bundled together: event management (registration, ticketing, attendees), event distribution (OpenAjang documents and optional feeds), and event discovery (readers, calendars, directories).
+- Externalizes the canonical public-event model that aggregators otherwise build privately inside each app, with conservative handling for unpublished clock times, unannounced venues, postponements, and registration states so apps avoid inventing durations or prices.
+- Registration stays on the organizer's chosen provider (Google Forms, Luma, Eventbrite, or custom page), and bridges can convert existing public pages until an organizer publishes natively.
+- Standalone portable event files let consumers and community archives keep structured records across platform migrations or shutdowns (though the format alone does not guarantee retention, archived feeds alone do not preserve uncached JSON files, and external images or links can still expire).
+- Static hosting works out of the box, with direct URL import, optional Atom 1.0 feeds for discovery, and conversion adapters to Schema.org, JSCalendar, and single-event iCalendar with conversion limits reported explicitly.
 - Browser tools run locally without uploading event files.
 
 ## Objections
 
 | Objection | Response |
 | --- | --- |
-| "Isn't this just another event standard (xkcd 927)?" | Schema.org, iCalendar, and JSCalendar already work well for broader tasks. OpenAjang tests a narrower bet: one small source document for common public event announcements and URL import, with adapters to convert into those other formats. It succeeds only if it cuts publishing and integration work. |
-| "Will this pull my events from Facebook automatically?" | No. Publishers need to expose compatible JSON data. OpenAjang does not scrape Facebook or convert existing platforms on its own. |
+| "Isn't this just another event standard (xkcd 927), and aren't iCalendar (plus RFC 9073), JSCalendar, and Schema.org already enough?" | Those standards can carry most event fields, yet they were built primarily for calendaring or web markup. Every aggregator combining scattered event sources still ends up building a normalized internal model for public announcements (unpublished hours, postponements, TBA venues, registration status). OpenAjang tests turning that shared layer into one small public contract with URL import, lifecycle rules, and conversion adapters. It earns its place only if it reduces publishing and integration work in practice. |
+| "People tried open event syndication before (like Elm City and hCalendar) and it never became universal. Why try again?" | OpenAjang does not claim to invent decentralized event publishing. Earlier projects showed that adoption is a coordination and incentive problem as much as a format problem: organizers already have working tools and rarely switch for syndication alone. OpenAjang keeps registration on existing platforms, supports static hosting for native publishers, and pairs the spec with converter bridges and honest provenance rules so directories can work before every organizer adopts it natively. |
+| "Will this pull my events from Facebook automatically?" | No. Publishers need to expose compatible JSON data. OpenAjang does not scrape Facebook or convert existing platforms on its own; standalone converter bridges can translate public pages into unverified OpenAjang feeds separately. |
 | "Does a valid file get my event listed in directories?" | No. Validation confirms the JSON meets the implemented checks. Organizer verification, directory inclusion, and live registration availability are separate checks. |
-| "Do I have to give up Google Forms or Eventbrite?" | No. Point `registration.url` at your existing registration or ticketing page and keep running sign-ups there. |
+| "Do I have to give up Google Forms, Luma, or Eventbrite?" | No. Point `registration.url` at your existing registration or ticketing page and keep running sign-ups there. |
+| "Does OpenAjang automatically preserve community event history?" | No. Standalone JSON files make preservation practical because records are portable and machine-readable without reconstructing a platform's interface, yet someone still has to save the linked JSON files while they are online. Saving an Atom feed alone is insufficient if the hosted JSON goes offline, externally hosted images and links can still expire, and archived copies remain historical snapshots rather than live updates. |
 | "How do apps know an event file is authoritative and not a copycat?" | OpenAjang uses observed HTTP retrieval and HTML discovery rather than a central registry. A file claiming another site's `url` stays `unverified` unless that event page links to it in its HTML `<head>` with a matching `url` or canonical link (`source-linked`), and storing consumers bind to the followed source origin so a copied Event ID from another host cannot overwrite a saved event or swap its `registration.url`. Observed HTTP provenance always takes precedence over self-asserted JSON fields. It cannot prove on its own whether a lookalike domain (such as `realconf-tickets.example`) belongs to the real organizer; UIs mitigate that by displaying the source host and registration domain, and directories apply out-of-band curation. |
 
 ## Anti-personas
@@ -192,6 +197,10 @@ The site uses a split register matched to each tool's reader.
 
 | Date | Learning | Evidence | Applies to | Status |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Frame OpenAjang around separating event management, distribution, and discovery, and treat commercial platforms fairly rather than dismissing them as walled gardens. | Positioning reconciliation against historical prior art (Elm City, Calagator, Upcoming.org) and organizer workflow incentives. | Homepage, README, `why-openajang.md`, `product-marketing.md` | active |
+| 2026-12-29 | Justify the dedicated JSON model as externalizing the canonical public-event representation aggregators otherwise build privately (while citing RFC 9073 honestly alongside RFC 5545/8984), and keep aggregator comparisons generic without naming or critiquing peer community projects in public site docs. | Positioning reconciliation (`why-openajang.md` and `README.md` audit); keeps public docs durable, neutral, and focused on architecture rather than critiquing peers. | `why-openajang.md`, README, `product-marketing.md` | active |
+| 2026-12-29 | Pair preservation benefits with explicit operational limits (format alone does not guarantee retention, archived feeds alone do not preserve uncached JSON files, external media and registration links can rot, archived copies are historical snapshots rather than live updates). | Preservation review across `why-openajang.md`, `store-and-refresh-events.md`, `directory-feeds.md`, and `bridges-and-reconciliation.md`. | `why-openajang.md`, app guides, `product-marketing.md` | active |
+| 2026-12-29 | Keep core guides tool-neutral (linking to `/implementations/` rather than centering maintainer-built apps), keep `0.1` framed as an honest real-world test with zero `0.2` rewrite speculation, and keep `"ecosystem"` off the site. | Positioning reconciliation and `check-docs.mjs` banned-phrase rules. | All site guides, Homepage, README | active |
 | 2026-12-27 | Address copycats and authority without a registry upfront in positioning and overview docs instead of burying the answer in resolver docs. | Docs audit and trust update (`ebafdcd`, `resolve-and-import-a-url.md`) showed readers raise spoofing and authority questions before adopting the format. | Homepage, README, `product-marketing.md`, overview guides | active |
 | 2026-12-28 | Do not give end-user participants a standalone landing CTA inside OpenAjang itself, since the spec repository ships no hosted participant app; keep audience cards on organizers, event platforms, and app/directory builders, explain attendee benefits under How it works, and link to standalone apps from `/implementations/`. | Cross-surface positioning audit matched the participant anti-persona against `index.astro` and `README.md`; updated 2026-12-28 as standalone apps are listed at `/implementations/`. | Homepage, README, site navigation | active |
 | 2026-12-28 | Pair every verification claim with its exact boundary (three reference implementations in this repo, standalone `0.1` projects listed separately on `/implementations/`, and external organizer or independent-team field-testing still open). | `TEST-REPORT.md` evidence-limits section, `/implementations/`, and `0.1` working-draft honesty rules. | Positioning, versioning docs, release notes | active |
@@ -200,6 +209,7 @@ The site uses a split register matched to each tool's reader.
 
 *Newest first. One line per revision: what changed and why.*
 
+- v5 (2026-12-29): Reconciled positioning around the 3-layer split (management, distribution, discovery), externalized canonical public-event representation, historical prior art and RFC 9073, fair commercial-platform framing, and preservation with honest limits; added four active positioning learnings.
 - v4 (2026-12-28): Added `/implementations/` directory to proof points, narrowed "Not yet available" accordingly, and updated learnings #2 and #3 for consistency.
 - v3 (2026-12-27) adds Open Evnt and OpenTechEvents to the competitive landscape based on the December spec review.
 - v2 (2026-12-27): Added converter/bridge maintainers, added the copycat and lookalike-domain objection, refreshed proof points from `TEST-REPORT.md` (`0.1.0-rc.8` TS, `0.1.0rc5` Python, `42/42` 3-adapter HTTP interop, live HTTPS, Validator Compare tab), and logged three active positioning/docs learnings.
